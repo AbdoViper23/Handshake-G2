@@ -42,22 +42,22 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [x] P3.7 E2E skeleton tests/e2e/hero.test.ts | client receives transcript msgs | `pnpm e2e`
 
 ## P4 Conflict check (M3, headline)
-- [ ] P4.1 GoogleAdapter interface + DemoGoogleAdapter (calendar/gmail/drive) | seed per docs/13 | tests
-- [ ] P4.2 Real googleapis adapter | same interface, fixture tests | tests
+- [x] P4.1 GoogleAdapter interface + DemoGoogleAdapter (calendar/gmail/drive) | seed per docs/13 | tests
+- [x] P4.2 Real googleapis adapter | same interface, fixture tests | tests
 - [x] P4.3 Conflict rules | overlap, adjacency not conflict, all-day, declined, transparent | critical test #3
 - [x] P4.4 Free slots | canonical docs/06 rule; seed gives 16:00 & 17:00 | critical test #8
-- [ ] P4.5 Counterpart from now-event | test
-- [ ] P4.6 chrono pre-filter + time resolution | critical test #4 | unit
-- [ ] P4.7 Claude client + FakeClaude | forced tool, zod, 1 retry, timeouts | unit
-- [ ] P4.8 Scheduling detector | thresholds 0.75, dedupe (5 min, booked slot), parallel day fetch, 60 s cache, latency log | unit
-- [ ] P4.9 Card builder + actions | option order D14, cursor default, create event sendUpdates none | critical test #7
-- [ ] P4.10 S3 CONFLICT, S3b toast, S4 SLOT OK | MockBridge tests
-- [ ] P4.11 E2E: conflict card Free 4:00/5:00, choose 4:00, no invite, latency logged | `pnpm e2e`
+- [x] P4.5 Counterpart from now-event | test
+- [x] P4.6 chrono pre-filter + time resolution | critical test #4 | unit
+- [x] P4.7 Claude client + FakeClaude | forced tool, zod, 1 retry, timeouts | unit
+- [x] P4.8 Scheduling detector | thresholds 0.75, dedupe (5 min, booked slot), parallel day fetch, 60 s cache, latency log | unit
+- [x] P4.9 Card builder + actions | option order D14, cursor default, create event sendUpdates none | critical test #7
+- [x] P4.10 S3 CONFLICT, S3b toast, S4 SLOT OK | MockBridge tests
+- [x] P4.11 E2E: conflict card Free 4:00/5:00, choose 4:00, no invite, latency logged | `pnpm e2e`
 
 ## P5 Promises and Review (M4, M5, M6)
-- [ ] P5.1 Commitment detector live + merge by dedupe_key | unit
-- [ ] P5.2 Final extraction (smart, report_scheduling_list) | unit
-- [ ] P5.3 Quote integrity | critical test #5
+- [x] P5.1 Commitment detector live + merge by dedupe_key | unit
+- [x] P5.2 Final extraction (smart, report_scheduling_list) | unit
+- [x] P5.3 Quote integrity | critical test #5
 - [ ] P5.4 Quick Note POST /v1/notes (PCM, Deepgram prerecorded or FakeStt) + S9 | test
 - [ ] P5.5 S5 REVIEW toggle, Flip owner (menu 6), hold save | MockBridge test
 - [ ] P5.6 Session commit | promises, meetings, invites only for kept meetings, reminders, reschedule draft item | test
@@ -116,10 +116,10 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [ ] CT1 No send without hold ≥600 ms + 2 s undo; tap during undo => cancel
 - [x] CT2 Root exit => shutDownPageContainer(1)
 - [x] CT3 Conflict detection: overlap, adjacent, all-day, declined, transparent
-- [ ] CT4 Time resolution: "Tuesday at three" on Wed => next Tue 15:00; "tomorrow morning" => 10:00
-- [ ] CT5 Quote integrity drops non-substring quotes
+- [x] CT4 Time resolution: "Tuesday at three" on Wed => next Tue 15:00; "tomorrow morning" => 10:00
+- [x] CT5 Quote integrity drops non-substring quotes
 - [ ] CT6 Token safety grep on apps/glasses/dist
-- [ ] CT7 Conflict cursor default on first free alt (or Keep)
+- [x] CT7 Conflict cursor default on first free alt (or Keep)
 - [x] CT8 Seed free slots = 16:00, 17:00
 - [x] CT9 Long-press debounce
 - [ ] CT10 Scripted demo end to end with FakeStt, S0 = Omar
@@ -152,3 +152,4 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - 11-25 03:14 | P2-review | b5e5369 | 9 findings fixed (stale replace, failed-swap send, S8 resume-send, double start, menu while live...) + 13 tests
 - P3 | 532827d | live pipeline: WS hello/PCM/resume, Deepgram client vs fake WS server, FakeStt, grace, stream-wav verified live against local server; e2e skeleton green. /v1/home + people built early (P8.1/8.2 server side). Live Deepgram smoke -> HUMAN_TODO (no key)
 - 11-25 06:32 | P3-review | 2d9cd39 | 9 findings fixed incl. CRITICAL crash on malformed sessionId, hello-close leak, Deepgram reconnect, discard; 9 regression tests
+- 11-25 06:39 | P4 | b715bb6 | conflict check e2e green: card Free 4:00/5:00 cursor 0, book 4:00 no invite, dedupe; server pipeline latency logged (<3 s in test, FakeClaude). Structured outputs instead of forced tools (D33). Live commitment detector + final extraction also done (P5.1-5.3)

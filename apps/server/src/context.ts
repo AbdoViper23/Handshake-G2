@@ -10,6 +10,7 @@ import type { LiveRegistry } from './live/registry.ts'
 import type { SessionPipeline } from './live/session.ts'
 import type { SttFactory } from './stt/types.ts'
 import type { LlmClient } from './ai/llm.ts'
+import type { NoteTranscriber } from './stt/prerecorded.ts'
 
 /** Everything a route or service needs. Built once in index.ts (or in tests with fakes). */
 export interface AppContext {
@@ -26,6 +27,10 @@ export interface AppContext {
   /** FakeStt for demo users (D29), Deepgram for linked users, null when not configured. */
   sttFor(user: User): SttFactory | null
   makePipeline(user: User): SessionPipeline
+  /** Quick Note transcription: scripted for demo users, Deepgram pre-recorded for linked users. */
+  noteSttFor(user: User): NoteTranscriber | null
   /** Called on GET /v1/home: runs the verifier for this user in the background (docs/02 M9: on app open). */
   onAppOpen(user: User): void
+  /** Notion mirror of a confirmed promise (S4); no-op when Notion is not configured. */
+  mirrorPromise(user: User, p: { id: string; direction: string; object: string; dueAt: Date | null; personLabel: string }): Promise<void>
 }

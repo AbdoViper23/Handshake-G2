@@ -10,6 +10,7 @@ import { AppError } from './lib/errors.ts'
 import { demoRoutes } from './routes/demo.ts'
 import { homeRoutes } from './routes/home.ts'
 import { liveRoutes } from './routes/live.ts'
+import { noteRoutes } from './routes/notes.ts'
 import { pairRoutes } from './routes/pair.ts'
 import { sessionRoutes } from './routes/sessions.ts'
 
@@ -81,6 +82,7 @@ export async function buildApp(
   demoRoutes(app, ctx)
   sessionRoutes(app, ctx)
   homeRoutes(app, ctx)
+  noteRoutes(app, ctx)
   liveRoutes(app, ctx)
   app.addHook('onClose', async () => ctx.live.disposeAll())
 

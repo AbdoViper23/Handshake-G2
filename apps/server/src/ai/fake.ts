@@ -143,14 +143,16 @@ function ymd(d: Date, tz: string): [number, number, number] {
 }
 
 const PROMISE = /\b(?:i'?ll|i will|i'?m going to|let me|i promised(?: to)?|(?:he|she|they)(?:'ll| will)|promised(?: to)?)\s+(send|share|forward|introduce|intro|email|get back to|follow up on|call)\s+(.*?)(?:[.!?]|$)/i
-const OBJECT_STOP = /\s+\b(by|before|on|tomorrow|today|next|this|later|tonight|from)\b.*$/i
+const OBJECT_STOP = /\s+\b(by|before|on|tomorrow|today|next|this|later|tonight|from|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b.*$/i
 
 export function fakeCommitments(c: ConversationContext): CommitmentItem[] {
   const cpLabels = counterpartLabels(c.lines)
   const items: CommitmentItem[] = []
   for (const l of c.lines) {
     for (const sentence of l.text.split(/(?<=[.!?])\s+|,\s+(?=(?:and\s+)?(?:he|she|i)\b)/i)) {
-      const m = sentence.match(PROMISE)
+      // Dictated shorthand: "promised the deck Thursday" = I owe sending the deck.
+      const short = c.mode === 'dictated' ? sentence.match(/\bpromised\s+(?:him|her|them)?\s*(?:the|a|an|our|my)\s+(.+?)(?:[.!?]|$)/i) : null
+      const m = sentence.match(PROMISE) ?? (short ? [short[0], 'send', short[1] ?? ''] : null)
       if (!m) continue
       const verb = (m[1] ?? '').toLowerCase()
       const rest = m[2] ?? ''

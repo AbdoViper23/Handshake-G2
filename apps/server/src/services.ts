@@ -15,12 +15,14 @@ import { LiveRegistry } from './live/registry.ts'
 import { deepgramFactory } from './stt/deepgram.ts'
 import { fakeSttFactory } from './stt/fake.ts'
 import type { SttFactory } from './stt/types.ts'
+import { deepgramNoteTranscriber, fakeNoteTranscriber, type NoteTranscriber } from './stt/prerecorded.ts'
 
 export interface ServiceOverrides {
   realGoogle?: RealWorkspaceFactory
   demoStt?: SttFactory
   liveStt?: SttFactory | null
   llm?: LlmClient
+  liveNoteStt?: NoteTranscriber | null
   commitDebounceMs?: number
 }
 
@@ -45,6 +47,15 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
     sttFor: user => (user.demo ? demoStt : liveStt),
     makePipeline: user =>
       new Pipeline({ user, llm, google: google.forUser(user), now: () => clock.nowFor(user.id), log, commitDebounceMs: o.commitDebounceMs }),
+    noteSttFor: user =>
+      user.demo
+        ? fakeNoteTranscriber
+        : o.liveNoteStt !== undefined
+          ? o.liveNoteStt
+          : config.deepgram
+            ? deepgramNoteTranscriber(config.deepgram.apiKey, config.deepgram.model)
+            : null,
     onAppOpen: () => {},
+    mirrorPromise: async () => {},
   }
 }

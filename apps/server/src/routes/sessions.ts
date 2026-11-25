@@ -1,7 +1,8 @@
 import { isUuid } from '../lib/crypto.ts'
 import { and, eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
-import { SessionStartReq, type ReviewRes, type SessionStartRes } from '@handshake/shared'
+import { SessionCommitReq, SessionStartReq, type ReviewRes, type SessionCommitRes, type SessionStartRes } from '@handshake/shared'
+import { commitSession } from '../promises/commit.ts'
 import { counterpartFromCalendar } from '../calendar/service.ts'
 import type { AppContext } from '../context.ts'
 import { people, sessionItems, sessions } from '../db/schema.ts'
@@ -64,6 +65,18 @@ export function sessionRoutes(app: FastifyInstance, ctx: AppContext): void {
     if (s.status !== 'review') throw new AppError('not_in_review', 404, 'Session has no pending review', 'Nothing to review.')
     const person = s.personId ? (await ctx.db.select().from(people).where(eq(people.id, s.personId)).limit(1))[0] : undefined
     return { sessionId: s.id, counterpart: person ? toPerson(person) : null, items: await loadReview(ctx.db, s.id) }
+  })
+
+  app.post<{ Params: { id: string } }>('/v1/sessions/:id/commit', async (req): Promise<SessionCommitRes> => {
+    const user = await requireUser(ctx, req)
+    const s = await findSession(ctx, user.id, req.params.id)
+    const body = SessionCommitReq.parse(req.body)
+    return commitSession(
+      { db: ctx.db, google: ctx.google.forUser(user), now: ctx.clock.nowFor(user.id), linkLabel: ctx.config.linkLabel, onPromiseSaved: p => ctx.mirrorPromise(user, p) },
+      user,
+      s.id,
+      body.decisions,
+    )
   })
 
   app.post<{ Params: { id: string } }>('/v1/sessions/:id/discard', async req => {

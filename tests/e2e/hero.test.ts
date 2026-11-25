@@ -42,8 +42,7 @@ describe('hero flow (docs/02 flows A-E)', () => {
   })
 
   it('tap books 4:00 PM without invites, toast, then back to the live screen', async () => {
-    const userId = [...(s.ctx.live as unknown as { sessions: Map<string, { user: { id: string } }> }).sessions.values()][0]?.user.id ?? ''
-    const world = s.ctx.demo.world(userId)
+    const world = s.ctx.demo.world(userId(s))
     s.bridge.tap()
     await until(() => s.bridge.text('body').includes('Booked Tue 4:00 PM with Omar'), 'booked toast')
     expect(s.bridge.text('body')).toContain('Invite goes out on review')
@@ -52,4 +51,37 @@ describe('hero flow (docs/02 flows A-E)', () => {
     await until(() => s.bridge.text('hdr').includes('REC'), 'back to live', 5000)
     expect(s.bridge.text('body')).toContain('Caught: 1 meeting')
   })
+
+  it('Flow B: promises both ways, End -> Review with 3 items', async () => {
+    await speak(s.bridge, 3) // "let's do four" (already booked), deck by Thursday, intro to Sara
+    await new Promise(r => setTimeout(r, 2500)) // commitment detector debounce (2 s)
+    s.bridge.tap() // Tap: end session
+    await until(() => s.bridge.text('hdr').includes('REVIEW'), 'review screen', 15_000)
+    expect(s.bridge.text('hdr')).toBe('DEMO | REVIEW | Omar (Acme) | 3 items')
+    expect(s.bridge.text('body').split('\n')).toEqual([
+      '> [x] Meet Tue 4:00 PM (send invite)',
+      '  [x] You owe: deck by Thu',
+      '  [x] Omar owes: intro to Sara',
+    ])
+    expect(s.bridge.micOn).toBe(false)
+  })
+
+  it('hold >= 600 ms saves: invite sent only now, reminder set, promises in the ledger, then Home', async () => {
+    const world = s.ctx.demo.world(userId(s))
+    expect(world.invitesSent).toEqual([])
+    await new Promise(r => setTimeout(r, 700)) // not a menu gesture (no tap right before)
+    s.bridge.holdStart()
+    await new Promise(r => setTimeout(r, 700))
+    s.bridge.holdEnd()
+    await until(() => s.bridge.text('body').includes('Saved 3. Reminder set for Thu.'), 'saved toast')
+    expect(world.invitesSent.map(i => i.emails)).toEqual([['omar@acme.example']])
+    expect(world.events.some(e => e.summary === 'Handshake: deck to Omar')).toBe(true)
+    await until(() => s.bridge.text('hdr').includes('HANDSHAKE'), 'home after save', 5000)
+    await until(() => s.bridge.text('body').includes('You owe: deck - due Thu'), 'deck loop on home')
+    expect(s.bridge.text('body')).toContain('Omar owes: intro to Sara')
+  })
 })
+
+function userId(st: Awaited<ReturnType<typeof startStack>>): string {
+  return [...(st.ctx.live as unknown as { sessions: Map<string, { user: { id: string } }> }).sessions.values()][0]?.user.id ?? ''
+}
