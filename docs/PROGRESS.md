@@ -110,7 +110,7 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [x] P13.1 Clean clone in /tmp: install, build, test, typecheck, lint, e2e, eval, pack | all green
 - [x] P13.2 Secret scan of history + apps/glasses/dist | critical test #6
 - [x] P13.3 Walk docs/10 demo script against /preview + e2e | notes
-- [ ] P13.4 HANDOFF.md + final commit "docs: handoff"
+- [x] P13.4 HANDOFF.md + final commit "docs: handoff"
 
 ## Critical tests (docs/09)
 - [x] CT1 No send without hold ≥600 ms + 2 s undo; tap during undo => cancel
@@ -131,7 +131,7 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [ ] SC4 Demo video (HUMAN_TODO)
 - [x] SC5 Demo mode works without any account
 - [ ] SC6 Production server up, /healthz, demo account relinked (HUMAN_TODO)
-- [ ] SC7 README eval numbers match eval/results.json
+- [x] SC7 README eval numbers match eval/results.json
 - [x] SC8 Feature requests in README
 - [ ] SC9 DoraHacks form (HUMAN_TODO)
 - [ ] SC10 BUIDL page check (HUMAN_TODO)
@@ -143,7 +143,7 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [x] QG4 Root exit test + no-send-without-hold test pass
 - [x] QG5 Every lens string fits per font helper
 - [x] QG6 Demo mode works with empty .env
-- [ ] QG7 Docs match code
+- [x] QG7 Docs match code
 
 ## Log
 - 11-25 02:53 | P1 | 1feb0b4 | foundation done: 33 unit tests green, server boots with empty .env in demo mode (healthz ok), migrations on PGlite. Postgres path untested locally (no Postgres here) -> HUMAN_TODO
@@ -164,3 +164,5 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - 11-25 07:14 | P11 | 90bfaac+b6dbcb2 | text-fit pass all screens, API rate limit, Notion mirror, preview demo controls, 17 screenshots via pnpm shots
 - 11-25 07:18 | P12 | bf131f1 | README 13 sections, LICENSE, Dockerfile+railway.json (docker build untested: no docker), handshake.ehpk packed (114 KB), dist secret test
 - 11-25 07:21 | P13 | clean clone in scratchpad: install --frozen-lockfile, build, typecheck, lint, test (181), e2e (11), eval, pack all green; secret scan history + dist clean
+- 11-25 11:33 | P10-12-review | 5ce841a | retention job, unlink revoke, scope check, D40; docs aligned with code (QG7). README claims no eval numbers; results.json labeled FakeClaude (SC7). Simulator verified end to end on the real SDK.
+- HANDOFF | final | docs/HANDOFF.md written; open items are HUMAN_TODO only (SC4, SC6, SC9, SC10: video, deploy, DoraHacks, BUIDL check)

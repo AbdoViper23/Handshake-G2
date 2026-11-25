@@ -105,7 +105,7 @@ G2 glasses ──BLE── Even app WebView (apps/glasses: Vite + TS + Even Hub 
 
 Why pending: no Anthropic key was available while building, and we do not report numbers we did not measure. The committed `results.json` comes from the deterministic stand-in and only proves the harness runs (`"liveClaude": false`). Run `pnpm eval` with a key to fill this table.
 
-What is measured today, with tests: 181 unit and integration tests plus 11 end-to-end tests (`pnpm verify`). The e2e test drives the real glasses app (on a mock bridge) against the real server through flows A-E. The steps are: conflict card with Free 4:00/5:00, booking without invites, review, hold to save, invites only after save, the late deck two days later, close with hold and countdown sending exactly one email, and the verifier closing Omar's promise. A Playwright test walks the same flow in the browser preview.
+What is measured today, with tests: 184 unit and integration tests plus 11 end-to-end tests (`pnpm verify`). The e2e test drives the real glasses app (on a mock bridge) against the real server through flows A-E. The steps are: conflict card with Free 4:00/5:00, booking without invites, review, hold to save, invites only after save, the late deck two days later, close with hold and countdown sending exactly one email, and the verifier closing Omar's promise. A Playwright test walks the same flow in the browser preview.
 
 Known failure modes we designed for: speaker labels are not identities (who-owes-whom comes from wording and is fixable on Review with "Flip owner"); spoken hours without am/pm are read as business hours; a card is dropped rather than guessed when Claude or Calendar is unavailable.
 

@@ -8,7 +8,7 @@ All Must items (M1-M10) work end to end in demo mode, with an empty `.env`.
 
 | See it | Command |
 |---|---|
-| Everything green (typecheck, lint, 181 unit/integration tests, 11 e2e) | `pnpm verify` |
+| Everything green (typecheck, lint, 184 unit/integration tests, 11 e2e) | `pnpm verify` |
 | The product works: flows A-E through the real glasses app and server | `pnpm e2e` (see `tests/e2e/hero.test.ts`) |
 | Browser preview with keyboard and demo buttons | `pnpm --filter @handshake/glasses build && pnpm --filter @handshake/server start`, open <http://localhost:8787/preview/> |
 | Simulator (verified here with the real SDK: pair, demo, conflict card, booking, review; see `docs/screenshots/sim-*.png`) | `pnpm dev`, then `npx evenhub-simulator http://localhost:5173` (tap = demo mode) |
