@@ -1,0 +1,20 @@
+{
+  "id": "sched-017",
+  "note": "Question to the user, not yet answered",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "Could you do Friday at noon?"
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "proposed",
+      "start_iso": "2026-11-27T12:00:00+04:00"
+    },
+    "commitments": []
+  }
+}

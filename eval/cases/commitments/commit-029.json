@@ -1,0 +1,24 @@
+{
+  "id": "commit-029",
+  "note": "Negative: non-native wish",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "Inshallah one day we work together."
+    },
+    {
+      "speaker": "S0",
+      "text": "Inshallah."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

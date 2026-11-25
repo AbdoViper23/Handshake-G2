@@ -1,0 +1,30 @@
+{
+  "id": "commit-014",
+  "note": "Counterpart says 'from our side'",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "From our side, I'll forward the security questionnaire this week."
+    },
+    {
+      "speaker": "S0",
+      "text": "Great, thanks."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": [
+      {
+        "direction": "counterpart_owes",
+        "dedupe_key": "forward security questionnaire",
+        "due_iso": null
+      }
+    ]
+  }
+}

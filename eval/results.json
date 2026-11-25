@@ -1,0 +1,130 @@
+{
+  "runAt": "2026-11-25T04:59:55.819Z",
+  "provider": "FakeClaude (deterministic rules, harness check only)",
+  "liveClaude": false,
+  "cases": {
+    "scheduling": 30,
+    "commitments": 30
+  },
+  "scheduling": {
+    "precision": 1,
+    "recall": 0.412,
+    "startExactMatch": 1,
+    "statusAccuracy": 0.633,
+    "tp": 7,
+    "fp": 0,
+    "fn": 10
+  },
+  "commitments": {
+    "precision": 0.769,
+    "recall": 0.5,
+    "directionAccuracy": 0.769,
+    "dueAccuracy": 1,
+    "predicted": 13,
+    "expected": 20
+  },
+  "latencyMs": {
+    "schedulingCall": {
+      "p50": 0,
+      "p90": 1
+    },
+    "commitmentsCall": {
+      "p50": 0,
+      "p90": 0
+    },
+    "note": "Claude call latency only. End-of-utterance-to-card latency comes from live session logs (\"scheduling card\" totalMs)."
+  },
+  "targets": {
+    "schedulingPrecision": 0.9,
+    "schedulingRecall": 0.8,
+    "commitmentPrecision": 0.85,
+    "commitmentRecall": 0.85,
+    "directionAccuracy": 0.9
+  },
+  "failures": [
+    {
+      "id": "sched-003",
+      "what": "missed: got none conf 0.4 (expected agreed)"
+    },
+    {
+      "id": "sched-006",
+      "what": "missed: got agreed conf 0.4 (expected agreed)"
+    },
+    {
+      "id": "sched-008",
+      "what": "missed: got none conf 0.4 (expected agreed)"
+    },
+    {
+      "id": "sched-010",
+      "what": "missed: got agreed conf 0.4 (expected agreed)"
+    },
+    {
+      "id": "sched-011",
+      "what": "missed: got none conf 0.4 (expected agreed)"
+    },
+    {
+      "id": "sched-012",
+      "what": "missed: got none conf 0.4 (expected agreed)"
+    },
+    {
+      "id": "sched-014",
+      "what": "missed: got none conf 0.4 (expected agreed)"
+    },
+    {
+      "id": "sched-015",
+      "what": "missed: got none conf 0.4 (expected agreed)"
+    },
+    {
+      "id": "sched-016",
+      "what": "missed: got none conf 0.4 (expected agreed)"
+    },
+    {
+      "id": "sched-018",
+      "what": "missed: got none conf 0.4 (expected agreed)"
+    },
+    {
+      "id": "sched-026",
+      "what": "status none != rejected"
+    },
+    {
+      "id": "commit-003",
+      "what": "missed 1 commitment(s)"
+    },
+    {
+      "id": "commit-006",
+      "what": "direction user_owes != counterpart_owes (share term sheet)"
+    },
+    {
+      "id": "commit-008",
+      "what": "direction user_owes != counterpart_owes (get back pricing)"
+    },
+    {
+      "id": "commit-009",
+      "what": "missed 1 commitment(s)"
+    },
+    {
+      "id": "commit-011",
+      "what": "missed 1 commitment(s)"
+    },
+    {
+      "id": "commit-012",
+      "what": "direction user_owes != counterpart_owes (share case study)"
+    },
+    {
+      "id": "commit-015",
+      "what": "missed 1 commitment(s)"
+    },
+    {
+      "id": "commit-016",
+      "what": "missed 1 commitment(s)"
+    },
+    {
+      "id": "commit-017",
+      "what": "missed 1 commitment(s)"
+    },
+    {
+      "id": "commit-018",
+      "what": "missed 1 commitment(s)"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "commit-022",
+  "note": "Negative: hypothetical",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "If we win the grant, we would hire two engineers."
+    },
+    {
+      "speaker": "S0",
+      "text": "Fingers crossed."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

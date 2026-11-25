@@ -1,0 +1,24 @@
+{
+  "id": "sched-025",
+  "note": "Negative: routine described",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "We usually do standups at 9:30."
+    },
+    {
+      "speaker": "S0",
+      "text": "Same here."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

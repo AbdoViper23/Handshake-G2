@@ -1,0 +1,24 @@
+{
+  "id": "sched-026",
+  "note": "Rejected proposal",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "Can we meet Monday at 3?"
+    },
+    {
+      "speaker": "S1",
+      "text": "Monday doesn't work for me, sorry."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "rejected",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

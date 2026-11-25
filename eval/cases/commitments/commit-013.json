@@ -1,0 +1,30 @@
+{
+  "id": "commit-013",
+  "note": "User owes a call",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "I'll call you on Thursday to confirm."
+    },
+    {
+      "speaker": "S1",
+      "text": "Okay."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": [
+      {
+        "direction": "user_owes",
+        "dedupe_key": "call confirm",
+        "due_iso": "2026-11-26"
+      }
+    ]
+  }
+}

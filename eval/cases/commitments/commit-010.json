@@ -1,0 +1,30 @@
+{
+  "id": "commit-010",
+  "note": "Non-native, vague due",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "Insha'Allah I will send you the proposal after the weekend."
+    },
+    {
+      "speaker": "S1",
+      "text": "Thanks."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": [
+      {
+        "direction": "user_owes",
+        "dedupe_key": "send proposal",
+        "due_iso": null
+      }
+    ]
+  }
+}

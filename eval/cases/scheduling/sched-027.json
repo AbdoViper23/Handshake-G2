@@ -1,0 +1,24 @@
+{
+  "id": "sched-027",
+  "note": "Negative: time without a meeting",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "Three o'clock is my favorite time to work."
+    },
+    {
+      "speaker": "S0",
+      "text": "Ha, mine too."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "id": "commit-007",
+  "note": "User intro promise",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "I will introduce you to Lina at Northwind."
+    },
+    {
+      "speaker": "S1",
+      "text": "That would be great."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": [
+      {
+        "direction": "user_owes",
+        "dedupe_key": "introduce lina",
+        "due_iso": null
+      }
+    ]
+  }
+}

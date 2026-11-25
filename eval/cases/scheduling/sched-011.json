@@ -1,0 +1,24 @@
+{
+  "id": "sched-011",
+  "note": "Gulf English phrasing",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "Inshallah we sit together Sunday 11 o'clock?"
+    },
+    {
+      "speaker": "S0",
+      "text": "Yalla, Sunday eleven is good."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "agreed",
+      "start_iso": "2026-11-29T11:00:00+04:00"
+    },
+    "commitments": []
+  }
+}

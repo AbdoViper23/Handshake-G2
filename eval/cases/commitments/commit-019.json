@@ -1,0 +1,24 @@
+{
+  "id": "commit-019",
+  "note": "Negative: opinion",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "I think your product is great."
+    },
+    {
+      "speaker": "S1",
+      "text": "Thanks, we work hard."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

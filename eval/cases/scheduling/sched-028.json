@@ -1,0 +1,24 @@
+{
+  "id": "sched-028",
+  "note": "Negative: third-party event",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "There is a webinar on Thursday at 4, you should join."
+    },
+    {
+      "speaker": "S1",
+      "text": "Maybe."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

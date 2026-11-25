@@ -1,0 +1,35 @@
+{
+  "id": "commit-009",
+  "note": "Two user promises in one line",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "I'll send the NDA today and I'll book the demo room."
+    },
+    {
+      "speaker": "S1",
+      "text": "Perfect."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": [
+      {
+        "direction": "user_owes",
+        "dedupe_key": "send nda",
+        "due_iso": "2026-11-25"
+      },
+      {
+        "direction": "user_owes",
+        "dedupe_key": "book demo room",
+        "due_iso": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "sched-021",
+  "note": "Negative: someone else's meeting",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "Sara has a meeting with the bank on Tuesday at 3."
+    },
+    {
+      "speaker": "S0",
+      "text": "Good, she needs that."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "sched-014",
+  "note": "Later today",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "Can we jump on a call today at 6?"
+    },
+    {
+      "speaker": "S1",
+      "text": "Six today is fine."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "agreed",
+      "start_iso": "2026-11-25T18:00:00+04:00"
+    },
+    "commitments": []
+  }
+}

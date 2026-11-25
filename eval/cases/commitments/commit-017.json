@@ -1,0 +1,30 @@
+{
+  "id": "commit-017",
+  "note": "Yes I will after a question",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "Omar, you'll share the numbers?"
+    },
+    {
+      "speaker": "S1",
+      "text": "Yes I will."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": [
+      {
+        "direction": "counterpart_owes",
+        "dedupe_key": "share numbers",
+        "due_iso": null
+      }
+    ]
+  }
+}

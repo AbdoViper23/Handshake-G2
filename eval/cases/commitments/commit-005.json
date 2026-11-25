@@ -1,0 +1,30 @@
+{
+  "id": "commit-005",
+  "note": "User promise after being asked by name",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "Karim, can you send me your deck?"
+    },
+    {
+      "speaker": "S0",
+      "text": "Sure, I'll send it tonight."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": [
+      {
+        "direction": "user_owes",
+        "dedupe_key": "send deck",
+        "due_iso": "2026-11-25"
+      }
+    ]
+  }
+}

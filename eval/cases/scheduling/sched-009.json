@@ -1,0 +1,24 @@
+{
+  "id": "sched-009",
+  "note": "Lunch with a spoken hour",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "Want to grab lunch Sunday at 1?"
+    },
+    {
+      "speaker": "S0",
+      "text": "Yes, let's do Sunday at one."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "agreed",
+      "start_iso": "2026-11-29T13:00:00+04:00"
+    },
+    "commitments": []
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "commit-027",
+  "note": "Negative: unanswered question",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "Will you send the deck?"
+    },
+    {
+      "speaker": "S0",
+      "text": "Let me think about what makes sense."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

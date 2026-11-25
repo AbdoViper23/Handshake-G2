@@ -1,0 +1,24 @@
+{
+  "id": "commit-030",
+  "note": "Negative: generic intention",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "We should do something together in 2027."
+    },
+    {
+      "speaker": "S1",
+      "text": "Agreed."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

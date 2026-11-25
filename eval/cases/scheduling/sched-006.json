@@ -1,0 +1,24 @@
+{
+  "id": "sched-006",
+  "note": "Tomorrow morning, default 10:00",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "Let's meet tomorrow morning."
+    },
+    {
+      "speaker": "S1",
+      "text": "Perfect, see you then."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "agreed",
+      "start_iso": "2026-11-26T10:00:00+04:00"
+    },
+    "commitments": []
+  }
+}

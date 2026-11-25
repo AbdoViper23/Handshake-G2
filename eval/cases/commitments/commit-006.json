@@ -1,0 +1,30 @@
+{
+  "id": "commit-006",
+  "note": "Counterpart promise after being asked by name",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "Omar, will you share the term sheet?"
+    },
+    {
+      "speaker": "S1",
+      "text": "Yes, I'll share it by Friday."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": [
+      {
+        "direction": "counterpart_owes",
+        "dedupe_key": "share term sheet",
+        "due_iso": "2026-11-27"
+      }
+    ]
+  }
+}

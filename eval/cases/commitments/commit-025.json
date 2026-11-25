@@ -1,0 +1,24 @@
+{
+  "id": "commit-025",
+  "note": "Negative: refusal",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "Can you send the source code?"
+    },
+    {
+      "speaker": "S0",
+      "text": "No, I can't share that."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

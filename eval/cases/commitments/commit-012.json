@@ -1,0 +1,30 @@
+{
+  "id": "commit-012",
+  "note": "Gulf English counterpart promise",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "Omar, the case study?"
+    },
+    {
+      "speaker": "S1",
+      "text": "Wallah I will share it with you Sunday."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": [
+      {
+        "direction": "counterpart_owes",
+        "dedupe_key": "share case study",
+        "due_iso": "2026-11-29"
+      }
+    ]
+  }
+}

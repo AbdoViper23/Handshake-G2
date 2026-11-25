@@ -1,0 +1,24 @@
+{
+  "id": "sched-020",
+  "note": "Negative: vague plan",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "Let's catch up sometime next week."
+    },
+    {
+      "speaker": "S1",
+      "text": "Sure, ping me."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

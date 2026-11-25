@@ -1,0 +1,28 @@
+{
+  "id": "sched-015",
+  "note": "Rejection then counter-proposal",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "Saturday at 10?"
+    },
+    {
+      "speaker": "S0",
+      "text": "I can't Saturday. What about Sunday at 10?"
+    },
+    {
+      "speaker": "S1",
+      "text": "Sunday at 10, done."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "agreed",
+      "start_iso": "2026-11-29T10:00:00+04:00"
+    },
+    "commitments": []
+  }
+}

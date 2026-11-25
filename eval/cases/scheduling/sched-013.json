@@ -1,0 +1,24 @@
+{
+  "id": "sched-013",
+  "note": "Day plus afternoon",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "Thursday afternoon for a quick sync?"
+    },
+    {
+      "speaker": "S0",
+      "text": "Thursday afternoon works."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "agreed",
+      "start_iso": "2026-11-26T14:00:00+04:00"
+    },
+    "commitments": []
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "sched-022",
+  "note": "Negative: past call",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "Last Monday at 10 the call went well."
+    },
+    {
+      "speaker": "S1",
+      "text": "It did."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

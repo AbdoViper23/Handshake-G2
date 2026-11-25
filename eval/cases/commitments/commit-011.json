@@ -1,0 +1,30 @@
+{
+  "id": "commit-011",
+  "note": "Egyptian English confirmation",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "Karim, you will send me the numbers, yes?"
+    },
+    {
+      "speaker": "S0",
+      "text": "Yes, I send you tomorrow morning."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": [
+      {
+        "direction": "user_owes",
+        "dedupe_key": "send numbers",
+        "due_iso": "2026-11-26"
+      }
+    ]
+  }
+}

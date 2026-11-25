@@ -1,0 +1,24 @@
+{
+  "id": "sched-030",
+  "note": "Negative: past, non-native phrasing",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "Yesterday we sat together at 5 and finished everything."
+    },
+    {
+      "speaker": "S1",
+      "text": "Yes, very productive."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "commit-028",
+  "note": "Negative: already done",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "Here is the link I promised, I just sent it."
+    },
+    {
+      "speaker": "S1",
+      "text": "Got it."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

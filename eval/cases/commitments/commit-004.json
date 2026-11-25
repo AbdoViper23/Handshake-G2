@@ -1,0 +1,26 @@
+{
+  "id": "commit-004",
+  "note": "User promise with tomorrow",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "I'll email you the contract tomorrow."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": [
+      {
+        "direction": "user_owes",
+        "dedupe_key": "email contract",
+        "due_iso": "2026-11-26"
+      }
+    ]
+  }
+}

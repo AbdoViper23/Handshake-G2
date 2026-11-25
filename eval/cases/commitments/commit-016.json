@@ -1,0 +1,35 @@
+{
+  "id": "commit-016",
+  "note": "Both directions, team phrasing",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "I'll send you the deck."
+    },
+    {
+      "speaker": "S1",
+      "text": "And our team will send the data room access."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": [
+      {
+        "direction": "user_owes",
+        "dedupe_key": "send deck",
+        "due_iso": null
+      },
+      {
+        "direction": "counterpart_owes",
+        "dedupe_key": "send data room access",
+        "due_iso": null
+      }
+    ]
+  }
+}

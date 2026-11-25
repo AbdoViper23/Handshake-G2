@@ -158,3 +158,4 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - P6 | 3d953f9 (+e58d0dc test typing) | close: prepare/send/cancel, atomic single send, e2e flows C+D green (late deck, hold, countdown, one email, receipt 2/2). Q8 resolved (D37). Added pnpm verify gate.
 - 11-25 06:53 | P7 | cd51883 | verifier + job + on-open + run endpoint; e2e flows A-E all green (9 e2e tests). Demo works with empty .env end to end.
 - 11-25 06:54 | P8 | 457692d | ask (Should S1) + person tests; advance flow covered by e2e flow C
+- 11-25 06:57 | P5/6-review | 9c05a5d | 8 findings fixed (retry duplicates, real retry on lens, past reminders, Gmail timeout double send, draft leaks, regex, stuck notes) + D38; 7 regression tests

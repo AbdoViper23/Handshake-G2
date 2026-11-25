@@ -1,0 +1,20 @@
+{
+  "id": "sched-005",
+  "note": "Proposal only",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "Can we do a call on Monday at 11?"
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "proposed",
+      "start_iso": "2026-11-30T11:00:00+04:00"
+    },
+    "commitments": []
+  }
+}

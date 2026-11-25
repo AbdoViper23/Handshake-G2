@@ -1,0 +1,24 @@
+{
+  "id": "commit-020",
+  "note": "Negative: past action",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "I sent you the deck yesterday."
+    },
+    {
+      "speaker": "S1",
+      "text": "Yes, I got it."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

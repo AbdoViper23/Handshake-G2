@@ -1,0 +1,24 @@
+{
+  "id": "sched-023",
+  "note": "Negative: hypothetical",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "If the deal closes we could meet on Thursday at two."
+    },
+    {
+      "speaker": "S0",
+      "text": "Let's see."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": []
+  }
+}

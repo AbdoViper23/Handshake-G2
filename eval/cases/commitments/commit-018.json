@@ -1,0 +1,30 @@
+{
+  "id": "commit-018",
+  "note": "Filler words",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "uh so yeah I'll, um, send over the, the one pager by tomorrow"
+    },
+    {
+      "speaker": "S1",
+      "text": "cool"
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": [
+      {
+        "direction": "user_owes",
+        "dedupe_key": "send one pager",
+        "due_iso": "2026-11-26"
+      }
+    ]
+  }
+}

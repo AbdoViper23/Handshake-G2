@@ -1,0 +1,30 @@
+{
+  "id": "commit-008",
+  "note": "Counterpart: let me get back to you",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "Omar, what about the pricing?"
+    },
+    {
+      "speaker": "S1",
+      "text": "Let me get back to you by Monday on the pricing."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "none",
+      "start_iso": null
+    },
+    "commitments": [
+      {
+        "direction": "counterpart_owes",
+        "dedupe_key": "get back pricing",
+        "due_iso": "2026-11-30"
+      }
+    ]
+  }
+}

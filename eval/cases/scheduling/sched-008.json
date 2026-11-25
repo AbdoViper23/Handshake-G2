@@ -1,0 +1,32 @@
+{
+  "id": "sched-008",
+  "note": "Time changed mid-conversation, last agreed wins",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    {
+      "speaker": "S0",
+      "text": "Friday at 4?"
+    },
+    {
+      "speaker": "S1",
+      "text": "Friday at 4 is good."
+    },
+    {
+      "speaker": "S0",
+      "text": "Actually can we push to 5?"
+    },
+    {
+      "speaker": "S1",
+      "text": "Sure, 5 then."
+    }
+  ],
+  "expected": {
+    "scheduling": {
+      "status": "agreed",
+      "start_iso": "2026-11-27T17:00:00+04:00"
+    },
+    "commitments": []
+  }
+}
