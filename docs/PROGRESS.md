@@ -72,9 +72,9 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [x] P6.6 E2E: deck email sent once only after hold + countdown | `pnpm e2e`
 
 ## P7 Verifier (M9)
-- [ ] P7.1 Gmail searches per docs/06, judge_fulfillment, close at ≥0.8 with evidence, never reopen manual | unit
-- [ ] P7.2 Job every 5 min + on app open + /v1/verify/run | test
-- [ ] P7.3 E2E: inject-email closes Omar intro, Home shows it | `pnpm e2e`
+- [x] P7.1 Gmail searches per docs/06, judge_fulfillment, close at ≥0.8 with evidence, never reopen manual | unit
+- [x] P7.2 Job every 5 min + on app open + /v1/verify/run | test
+- [x] P7.3 E2E: inject-email closes Omar intro, Home shows it | `pnpm e2e`
 
 ## P8 Home, Person, Ask (M7, S1)
 - [x] P8.1 /v1/home next meeting 60 min + open loops + counts | test
@@ -122,14 +122,14 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [x] CT7 Conflict cursor default on first free alt (or Keep)
 - [x] CT8 Seed free slots = 16:00, 17:00
 - [x] CT9 Long-press debounce
-- [ ] CT10 Scripted demo end to end with FakeStt, S0 = Omar
+- [x] CT10 Scripted demo end to end with FakeStt, S0 = Omar
 
 ## docs/10 submission checklist
 - [ ] SC1 Repo README complete, license file (repo publishing = HUMAN_TODO: local only)
 - [ ] SC2 No secrets in history
 - [ ] SC3 .ehpk built; app.json valid (edition 202601, no "Even" in name, version 1.0.0, only used permissions)
 - [ ] SC4 Demo video (HUMAN_TODO)
-- [ ] SC5 Demo mode works without any account
+- [x] SC5 Demo mode works without any account
 - [ ] SC6 Production server up, /healthz, demo account relinked (HUMAN_TODO)
 - [ ] SC7 README eval numbers match eval/results.json
 - [ ] SC8 Feature requests in README
@@ -142,7 +142,7 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [x] QG3 app.json valid, whitelist generated from config
 - [ ] QG4 Root exit test + no-send-without-hold test pass
 - [ ] QG5 Every lens string fits per font helper
-- [ ] QG6 Demo mode works with empty .env
+- [x] QG6 Demo mode works with empty .env
 - [ ] QG7 Docs match code
 
 ## Log
@@ -156,3 +156,4 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - 11-25 06:44 | P5 | 62f7253 | commit (invites only on save, reminders, drafts never sent, flip), quick note (demo + Deepgram prerecorded), e2e through review/save/home green
 - 11-25 06:50 | P4-review | 1da973d | 9 findings fixed (offset-less ISO, superseded meeting double invite, latency budget, action expiry...) + 9 tests
 - P6 | 3d953f9 (+e58d0dc test typing) | close: prepare/send/cancel, atomic single send, e2e flows C+D green (late deck, hold, countdown, one email, receipt 2/2). Q8 resolved (D37). Added pnpm verify gate.
+- 11-25 06:53 | P7 | cd51883 | verifier + job + on-open + run endpoint; e2e flows A-E all green (9 e2e tests). Demo works with empty .env end to end.
