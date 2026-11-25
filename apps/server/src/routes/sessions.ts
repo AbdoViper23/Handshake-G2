@@ -1,0 +1,75 @@
+import { and, eq } from 'drizzle-orm'
+import type { FastifyInstance } from 'fastify'
+import { SessionStartReq, type ReviewRes, type SessionStartRes } from '@handshake/shared'
+import { counterpartFromCalendar } from '../calendar/service.ts'
+import type { AppContext } from '../context.ts'
+import { people, sessionItems, sessions } from '../db/schema.ts'
+import { loadReview, saveReview } from '../live/persist.ts'
+import { LiveSession } from '../live/session.ts'
+import { AppError, Errors } from '../lib/errors.ts'
+import { getPerson, toPerson } from '../people/service.ts'
+import { requireUser } from './auth-helpers.ts'
+
+export async function findSession(ctx: AppContext, userId: string, id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw Errors.notFound('session')
+  const rows = await ctx.db.select().from(sessions).where(and(eq(sessions.id, id), eq(sessions.userId, userId))).limit(1)
+  const s = rows[0]
+  if (!s) throw Errors.notFound('session')
+  return s
+}
+
+export function sessionRoutes(app: FastifyInstance, ctx: AppContext): void {
+  app.post('/v1/sessions', async (req): Promise<SessionStartRes> => {
+    const user = await requireUser(ctx, req)
+    const body = SessionStartReq.parse(req.body ?? {})
+    const now = ctx.clock.nowFor(user.id)
+    let person = body.counterpartHint ? await getPerson(ctx.db, user.id, body.counterpartHint) : null
+    let calendarEventId: string | null = null
+    if (!person) {
+      try {
+        const found = await counterpartFromCalendar(ctx.db, user, ctx.google.forUser(user), now)
+        person = found?.person ?? null
+        calendarEventId = found?.event.id ?? null
+      } catch (err) {
+        // No counterpart is fine: the glasses show the "Who?" picker.
+        ctx.log.warn({ err: String(err) }, 'counterpart lookup failed')
+      }
+    }
+    const [row] = await ctx.db
+      .insert(sessions)
+      .values({ userId: user.id, personId: person?.id ?? null, startedAt: now, calendarEventId, status: 'live' })
+      .returning({ id: sessions.id })
+    if (!row) throw new Error('session insert failed')
+    const live = new LiveSession(
+      row.id,
+      user,
+      person,
+      ctx.sttFor(user),
+      ctx.makePipeline(user),
+      ctx.log,
+      async (s, items) => {
+        await saveReview(ctx.db, s.id, items, ctx.clock.nowFor(user.id))
+        ctx.live.retire(s)
+      },
+      now,
+    )
+    ctx.live.add(live)
+    return { sessionId: row.id, counterpart: person ? toPerson(person) : null }
+  })
+
+  app.get<{ Params: { id: string } }>('/v1/sessions/:id/review', async (req): Promise<ReviewRes> => {
+    const user = await requireUser(ctx, req)
+    const s = await findSession(ctx, user.id, req.params.id)
+    if (s.status !== 'review') throw new AppError('not_in_review', 404, 'Session has no pending review', 'Nothing to review.')
+    const person = s.personId ? (await ctx.db.select().from(people).where(eq(people.id, s.personId)).limit(1))[0] : undefined
+    return { sessionId: s.id, counterpart: person ? toPerson(person) : null, items: await loadReview(ctx.db, s.id) }
+  })
+
+  app.post<{ Params: { id: string } }>('/v1/sessions/:id/discard', async req => {
+    const user = await requireUser(ctx, req)
+    const s = await findSession(ctx, user.id, req.params.id)
+    await ctx.db.delete(sessionItems).where(eq(sessionItems.sessionId, s.id))
+    await ctx.db.update(sessions).set({ status: 'discarded' }).where(eq(sessions.id, s.id))
+    return { ok: true as const }
+  })
+}

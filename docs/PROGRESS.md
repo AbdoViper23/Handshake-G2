@@ -16,21 +16,21 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - Done when: server boots with empty .env in demo mode; unit tests pass.
 
 ## P2 Glasses shell
-- [ ] P2.1 Scaffold | from official asr template (record in README), Vite+TS, SDK installed | `pnpm --filter @handshake/glasses build`
-- [ ] P2.2 VERIFY SDK | resolve docs/05 VERIFY items from .d.ts; update docs/05 + docs/12 Q3/Q4, D15 | docs diff
-- [ ] P2.3 app.json | scripts/write-app-json.ts from VITE_API_BASE_URL; edition 202601, name Handshake, network + g2-microphone | `pnpm write:app-json` + test
-- [ ] P2.4 Bridge | typed wrapper over SDK + MockBridge, identical interface | typecheck + tests
-- [ ] P2.5 Input normalizer | CLICK undefined => tap; long press via sysEvent; menu | unit test
-- [ ] P2.6 Router + layout | screen stack, 3 containers (hdr/body/ftr), header ` | ` join, DEMO prefix | unit tests
-- [ ] P2.7 Text fit | measurement helper per font-measurement skill; every string fits | unit test
-- [ ] P2.8 S0 PAIR | polls /pair/status 2 s, tap = demo mode | MockBridge test
-- [ ] P2.9 S1 HOME | from /v1/home, variants A/B | MockBridge test
-- [ ] P2.10 S2 LIVE | REC timer, transcript tail ≤500 ms updates, counters | MockBridge test
-- [ ] P2.11 Menu items 1-6 re-sent on every rebuild (M10) | test
-- [ ] P2.12 Root exit | double tap on root => shutDownPageContainer(1) | critical test #2
-- [ ] P2.13 Persistence + resume | setLocalStorage token/screen; resume on visibilitychange/socket close/cold boot, never 4/5 | unit test
-- [ ] P2.14 Long-press debounce 400 ms | cancel on menu/4/release | critical test #9
-- [ ] P2.15 Simulator screenshot of Home | `npx evenhub-simulator ... --automation-port 9898` | PNG in docs/screenshots or HUMAN_TODO
+- [x] P2.1 Scaffold | from official asr template (record in README), Vite+TS, SDK installed | `pnpm --filter @handshake/glasses build`
+- [x] P2.2 VERIFY SDK | resolve docs/05 VERIFY items from .d.ts; update docs/05 + docs/12 Q3/Q4, D15 | docs diff
+- [x] P2.3 app.json | scripts/write-app-json.ts from VITE_API_BASE_URL; edition 202601, name Handshake, network + g2-microphone | `pnpm write:app-json` + test
+- [x] P2.4 Bridge | typed wrapper over SDK + MockBridge, identical interface | typecheck + tests
+- [x] P2.5 Input normalizer | CLICK undefined => tap; long press via sysEvent; menu | unit test
+- [x] P2.6 Router + layout | screen stack, 3 containers (hdr/body/ftr), header ` | ` join, DEMO prefix | unit tests
+- [x] P2.7 Text fit | measurement helper per font-measurement skill; every string fits | unit test
+- [x] P2.8 S0 PAIR | polls /pair/status 2 s, tap = demo mode | MockBridge test
+- [x] P2.9 S1 HOME | from /v1/home, variants A/B | MockBridge test
+- [x] P2.10 S2 LIVE | REC timer, transcript tail ≤500 ms updates, counters | MockBridge test
+- [x] P2.11 Menu items 1-6 re-sent on every rebuild (M10) | test
+- [x] P2.12 Root exit | double tap on root => shutDownPageContainer(1) | critical test #2
+- [x] P2.13 Persistence + resume | setLocalStorage token/screen; resume on visibilitychange/socket close/cold boot, never 4/5 | unit test
+- [x] P2.14 Long-press debounce 400 ms | cancel on menu/4/release | critical test #9
+- [x] P2.15 Simulator screenshot of Home | `npx evenhub-simulator ... --automation-port 9898` | PNG in docs/screenshots or HUMAN_TODO
 
 ## P3 Live pipeline (M2)
 - [ ] P3.1 /v1/live WS | hello auth, binary PCM, JSON msgs, 15 s ping | integration test
@@ -114,14 +114,14 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 
 ## Critical tests (docs/09)
 - [ ] CT1 No send without hold ≥600 ms + 2 s undo; tap during undo => cancel
-- [ ] CT2 Root exit => shutDownPageContainer(1)
+- [x] CT2 Root exit => shutDownPageContainer(1)
 - [x] CT3 Conflict detection: overlap, adjacent, all-day, declined, transparent
 - [ ] CT4 Time resolution: "Tuesday at three" on Wed => next Tue 15:00; "tomorrow morning" => 10:00
 - [ ] CT5 Quote integrity drops non-substring quotes
 - [ ] CT6 Token safety grep on apps/glasses/dist
 - [ ] CT7 Conflict cursor default on first free alt (or Keep)
 - [x] CT8 Seed free slots = 16:00, 17:00
-- [ ] CT9 Long-press debounce
+- [x] CT9 Long-press debounce
 - [ ] CT10 Scripted demo end to end with FakeStt, S0 = Omar
 
 ## docs/10 submission checklist
@@ -139,7 +139,7 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 ## Quality gates
 - [ ] QG1 typecheck, lint, unit, e2e, eval harness green from clean clone
 - [ ] QG2 Zero secrets in git history and apps/glasses/dist
-- [ ] QG3 app.json valid, whitelist generated from config
+- [x] QG3 app.json valid, whitelist generated from config
 - [ ] QG4 Root exit test + no-send-without-hold test pass
 - [ ] QG5 Every lens string fits per font helper
 - [ ] QG6 Demo mode works with empty .env
@@ -147,3 +147,5 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 
 ## Log
 - 11-25 02:53 | P1 | 1feb0b4 | foundation done: 33 unit tests green, server boots with empty .env in demo mode (healthz ok), migrations on PGlite. Postgres path untested locally (no Postgres here) -> HUMAN_TODO
+- 11-25 03:05 | P1-review | b079b78 | 5 review findings fixed (XFF spoof, prod PUBLIC_BASE_URL, log query strip, token expiry, standup ids) + gap tests
+- P2 | 68c62ad | glasses shell: 22 tests (root exit, normalizer, debounce, menu per rebuild, upgrade-vs-rebuild, D15); simulator runs here, docs/screenshots/sim-pair.png captured via real SDK bridge

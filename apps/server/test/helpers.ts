@@ -1,11 +1,9 @@
 import { buildApp } from '../src/app.ts'
-import { PairingService } from '../src/auth/pairing.ts'
 import { loadConfig } from '../src/config.ts'
 import type { AppContext } from '../src/context.ts'
 import { openDb } from '../src/db/client.ts'
-import { DemoRegistry } from '../src/demo/registry.ts'
-import { GoogleProvider } from '../src/google/provider.ts'
 import { Clock } from '../src/lib/clock.ts'
+import { makeContext, type ServiceOverrides } from '../src/services.ts'
 import { zonedTime } from '../src/lib/time.ts'
 
 /** Wednesday 2026-11-25 15:52 Asia/Dubai, the docs/07 example NOW. */
@@ -18,22 +16,16 @@ export interface TestEnv {
   close(): Promise<void>
 }
 
-export async function makeTestApp(env: Record<string, string> = {}, overrides: Partial<AppContext> = {}): Promise<TestEnv> {
+export async function makeTestApp(
+  env: Record<string, string> = {},
+  overrides: Partial<AppContext> = {},
+  services: ServiceOverrides = {},
+): Promise<TestEnv> {
   const config = loadConfig({ NODE_ENV: 'test', ...env })
   const handle = await openDb({})
   const time = { now: new Date(T0) }
   const clock = new Clock(() => time.now)
-  const demo = new DemoRegistry(clock)
-  const { app, ctx } = await buildApp(log => ({
-    config,
-    db: handle.db,
-    clock,
-    demo,
-    pairing: new PairingService(handle.db, config.tokenEncKey, () => clock.realNow()),
-    google: new GoogleProvider(demo, undefined),
-    log,
-    ...overrides,
-  }))
+  const { app, ctx } = await buildApp(log => ({ ...makeContext(config, handle.db, clock, log, services), ...overrides }))
   await app.ready()
   return {
     ctx,

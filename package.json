@@ -23,7 +23,9 @@
     "@eslint/js": "^10.0.1",
     "@evenrealities/evenhub-cli": "^0.2.0",
     "@evenrealities/evenhub-simulator": "^0.9.5",
+    "@handshake/shared": "workspace:*",
     "@types/node": "^26.6.6",
+    "@types/ws": "^8.18.2",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.14.0",
@@ -31,6 +33,7 @@
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "ws": "^8.23.0"
   }
 }

@@ -8,7 +8,10 @@ import type { HealthRes } from '@handshake/shared'
 import type { AppContext } from './context.ts'
 import { AppError } from './lib/errors.ts'
 import { demoRoutes } from './routes/demo.ts'
+import { homeRoutes } from './routes/home.ts'
+import { liveRoutes } from './routes/live.ts'
 import { pairRoutes } from './routes/pair.ts'
+import { sessionRoutes } from './routes/sessions.ts'
 
 export const VERSION = '1.0.0'
 
@@ -76,6 +79,10 @@ export async function buildApp(
   app.get('/healthz', async (): Promise<HealthRes> => ({ ok: true, demo: ctx.config.demoEnabled, version: VERSION }))
   pairRoutes(app, ctx)
   demoRoutes(app, ctx)
+  sessionRoutes(app, ctx)
+  homeRoutes(app, ctx)
+  liveRoutes(app, ctx)
+  app.addHook('onClose', async () => ctx.live.disposeAll())
 
   return { app, ctx }
 }
