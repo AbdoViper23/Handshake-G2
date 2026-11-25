@@ -66,10 +66,19 @@ export function fakeFetch(routes: Record<string, Handler>) {
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : init.body
     calls.push({ method, path: u.pathname, body })
     const key = `${method} ${u.pathname}`
-    const h = routes[key] ?? Object.entries(routes).find(([k]) => new RegExp(`^${k.replace(/:[^/]+/g, '[^/]+')}$`).test(key))?.[1]
-    if (!h) return new Response(JSON.stringify({ error: { code: 'not_found', message: key, lens: 'Not found.' } }), { status: 404 })
+    const h =
+      routes[key] ??
+      Object.entries(routes).find(([k]) => new RegExp(`^${k.replace(/:[^/]+/g, '[^/]+')}$`).test(key))?.[1]
+    if (!h)
+      return new Response(
+        JSON.stringify({ error: { code: 'not_found', message: key, lens: 'Not found.' } }),
+        { status: 404 },
+      )
     const r = h(body, init)
-    return new Response(JSON.stringify(r.json), { status: r.status ?? 200, headers: { 'content-type': 'application/json' } })
+    return new Response(JSON.stringify(r.json), {
+      status: r.status ?? 200,
+      headers: { 'content-type': 'application/json' },
+    })
   }) as typeof fetch
   return { fn, calls }
 }
@@ -101,7 +110,13 @@ export async function makeApp(opts: { token?: string | null; routes?: Record<str
     bridge.storage.set('hs.demo', '1')
   }
   const fetch = fakeFetch({ 'GET /v1/home': () => ({ json: sampleHome() }), ...opts.routes })
-  const app = new App({ bridge, env, apiBase: 'http://api.test', wsUrl: 'ws://api.test/v1/live', fetchImpl: fetch.fn })
+  const app = new App({
+    bridge,
+    env,
+    apiBase: 'http://api.test',
+    wsUrl: 'ws://api.test/v1/live',
+    fetchImpl: fetch.fn,
+  })
   await app.start()
   await flush()
   return { app, bridge, env, fetch }

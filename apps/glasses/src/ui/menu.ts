@@ -25,6 +25,7 @@ export type ScreenName =
   | 'receipt'
   | 'ask'
   | 'status'
+  | 'onboarding'
 
 /** `liveSession`: a live session is running (its screens, toasts or statuses). Undo/Close get no navigation items. */
 export function menuFor(screen: ScreenName, liveSession = false): MenuItem[] {

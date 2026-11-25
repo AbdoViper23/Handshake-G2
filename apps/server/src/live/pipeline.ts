@@ -10,9 +10,15 @@ import {
 import { conflictsFor, freeSlots, primaryOtherAttendee } from '../calendar/rules.ts'
 import type { PersonRow, User } from '../db/schema.ts'
 import type { CalEvent, GoogleWorkspace } from '../google/types.ts'
-import { addDays, formatDayTime, parseIsoInTz, startOfDay } from '../lib/time.ts'
+import { addDays, formatDayTime, formatWeekday, parseIsoInTz, startOfDay } from '../lib/time.ts'
 import { LlmUnavailable, TIMEOUTS, type LlmClient } from '../ai/llm.ts'
-import { COMMITMENTS_SYSTEM, SCHEDULING_SYSTEM, commitmentsUser, schedulingUser, type ConversationContext } from '../ai/prompts.ts'
+import {
+  COMMITMENTS_SYSTEM,
+  SCHEDULING_SYSTEM,
+  commitmentsUser,
+  schedulingUser,
+  type ConversationContext,
+} from '../ai/prompts.ts'
 import type { Utterance } from '../stt/types.ts'
 import { extractReview, type LiveHints } from './extraction.ts'
 import { buildConflictCard, buildSlotOkCard, prefilter, sameSlot } from './scheduling.ts'
@@ -90,7 +96,9 @@ export class Pipeline implements SessionPipeline {
       tz: this.tz,
       userName: this.d.user.name,
       counterpart: cp ? { name: cp.displayName, email: cp.email, company: cp.company } : null,
-      lines: s.utterances.slice(-last).map(u => ({ speaker: u.speaker, text: u.text, ...(u.roleHint ? { roleHint: u.roleHint } : {}) })),
+      lines: s.utterances
+        .slice(-last)
+        .map(u => ({ speaker: u.speaker, text: u.text, ...(u.roleHint ? { roleHint: u.roleHint } : {}) })),
       mode: 'live',
     }
   }
@@ -112,7 +120,13 @@ export class Pipeline implements SessionPipeline {
   async onUtterance(s: LiveSession, u: Utterance): Promise<void> {
     this.finalsSinceCommit++
     if (this.finalsSinceCommit >= 3) this.scheduleCommitments(s)
-    await this.detectScheduling(s, u)
+    let checking = false
+    try {
+      await this.detectScheduling(s, u, () => (checking = true))
+    } finally {
+      // Clear the lens "Checking calendar" line when the check ended without a card (a card replaces it).
+      if (checking) s.send({ type: 'checking', text: null })
+    }
   }
 
   async onUtteranceEnd(s: LiveSession): Promise<void> {
@@ -121,11 +135,16 @@ export class Pipeline implements SessionPipeline {
 
   // ---------------- scheduling (docs/07 §1) ----------------
 
-  private async detectScheduling(s: LiveSession, u: Utterance): Promise<void> {
+  private async detectScheduling(s: LiveSession, u: Utterance, onChecking: () => void): Promise<void> {
     const t0 = Date.now()
     const now = this.d.now()
     const pre = prefilter(u.text, now, this.tz)
     if (!pre.trigger) return
+    if (pre.day) {
+      // Perceived latency: the lens shows this at once, before Claude and the calendar answer (UX-AUDIT).
+      s.send({ type: 'checking', text: `Checking your calendar for ${formatWeekday(pre.day, this.tz)}...` })
+      onChecking()
+    }
     // Start the calendar fetch in parallel with Claude as soon as a day is known.
     const early = pre.day ? this.dayEvents(pre.day) : null
     early?.catch(() => {})
@@ -146,7 +165,13 @@ export class Pipeline implements SessionPipeline {
       throw err
     }
     const tLlm = Date.now()
-    if (!r || (r.status !== 'proposed' && r.status !== 'agreed') || r.confidence < SCHEDULING_THRESHOLD || !r.start_iso) return
+    if (
+      !r ||
+      (r.status !== 'proposed' && r.status !== 'agreed') ||
+      r.confidence < SCHEDULING_THRESHOLD ||
+      !r.start_iso
+    )
+      return
     if (!quoteInTranscript(r.quote, s.utterances)) return
     const slot = parseIsoInTz(r.start_iso, this.tz)
     if (!slot || slot <= now) return
@@ -155,7 +180,9 @@ export class Pipeline implements SessionPipeline {
     const title = this.eventTitle(s, r.title)
     let events: CalEvent[]
     try {
-      events = await (early && startOfDay(slot, this.tz).getTime() === pre.day?.getTime() ? early : this.dayEvents(slot))
+      events = await (early && startOfDay(slot, this.tz).getTime() === pre.day?.getTime()
+        ? early
+        : this.dayEvents(slot))
     } catch {
       s.send({ type: 'status', level: 'warn', text: 'Could not reach calendar. Not checked.' })
       return
@@ -165,15 +192,31 @@ export class Pipeline implements SessionPipeline {
     const conflict = conflictsFor(events, slot, end)[0] ?? null
     let card: CardState['card']
     if (conflict) {
-      card = buildConflictCard({ slot, conflict, alternatives: freeSlots(events, slot, durationMin, this.tz, now), tz: this.tz })
+      card = buildConflictCard({
+        slot,
+        conflict,
+        alternatives: freeSlots(events, slot, durationMin, this.tz, now),
+        tz: this.tz,
+      })
     } else if (r.status === 'agreed') {
       card = buildSlotOkCard({ slot, counterpartFirst: firstName(s.counterpart?.displayName), tz: this.tz })
     } else {
-      // Proposed and free: stay silent, it goes to Review (docs/07 decision rule).
+      // Proposed and free: no card, it goes to Review (docs/07 decision rule). The lens only acknowledges it.
       this.addPendingMeeting(slot, durationMin, title, r.quote, r.confidence)
+      s.counts.meetings = this.meetings.length
+      s.sendCounts(`meeting ${formatDayTime(slot, this.tz)} (free)`)
       return
     }
-    this.cards.set(card.cardId, { card, slot, durationMin, title, quote: r.quote, confidence: r.confidence, conflict, shownAt: Date.now() })
+    this.cards.set(card.cardId, {
+      card,
+      slot,
+      durationMin,
+      title,
+      quote: r.quote,
+      confidence: r.confidence,
+      conflict,
+      shownAt: Date.now(),
+    })
     this.shown.push({ slot, at: Date.now() })
     s.send({ type: 'card', card })
     const lat = { totalMs: Date.now() - t0, llmMs: tLlm - t0, calendarMs: tCal - tLlm }
@@ -193,9 +236,23 @@ export class Pipeline implements SessionPipeline {
     return cp && me ? `${cp} / ${me} - follow-up` : fallback || 'Follow-up'
   }
 
-  private addPendingMeeting(start: Date, durationMin: number, title: string, quote: string, confidence: number): void {
+  private addPendingMeeting(
+    start: Date,
+    durationMin: number,
+    title: string,
+    quote: string,
+    confidence: number,
+  ): void {
     if (this.meetings.some(m => sameSlot(m.start, start))) return
-    this.meetings.push({ id: randomUUID(), calendarEventId: null, start, durationMin, title, quote, confidence })
+    this.meetings.push({
+      id: randomUUID(),
+      calendarEventId: null,
+      start,
+      durationMin,
+      title,
+      quote,
+      confidence,
+    })
   }
 
   // ---------------- card actions (docs/03 S3/S4) ----------------
@@ -210,7 +267,8 @@ export class Pipeline implements SessionPipeline {
     }
     const other = st.conflict ? primaryOtherAttendee(st.conflict) : null
     const otherFirst = other ? firstName(other.name) : 'them'
-    if (opt.kind === 'keep') return { ok: true, text: `Kept ${other ? otherFirst : 'existing'}. Nothing booked.` }
+    if (opt.kind === 'keep')
+      return { ok: true, text: `Kept ${other ? otherFirst : 'existing'}. Nothing booked.` }
     if (opt.kind === 'skip') return { ok: true, text: 'Skipped. Nothing booked.' }
     const start = opt.startAt ? new Date(opt.startAt) : st.slot
     const end = new Date(start.getTime() + st.durationMin * 60_000)
@@ -234,15 +292,29 @@ export class Pipeline implements SessionPipeline {
     this.dayCache.clear()
     const pending = this.meetings.findIndex(m => !m.calendarEventId && sameSlot(m.start, start))
     if (pending >= 0) this.meetings.splice(pending, 1)
-    this.meetings.push({ id: randomUUID(), calendarEventId: ev.id, start, durationMin: st.durationMin, title: st.title, quote: st.quote, confidence: Math.max(st.confidence, 0.9) })
+    this.meetings.push({
+      id: randomUUID(),
+      calendarEventId: ev.id,
+      start,
+      durationMin: st.durationMin,
+      title: st.title,
+      quote: st.quote,
+      confidence: Math.max(st.confidence, 0.9),
+    })
     const who = firstName(cp?.displayName) ?? 'them'
     let text = `Booked ${formatDayTime(start, this.tz)} with ${who}\nInvite goes out on review`
     if (opt.kind === 'book_anyway' && st.conflict) {
-      this.notes.push({ id: randomUUID(), toName: other?.name ?? st.conflict.summary, toEmail: other?.email ?? null, eventTitle: st.conflict.summary, quote: st.quote })
+      this.notes.push({
+        id: randomUUID(),
+        toName: other?.name ?? st.conflict.summary,
+        toEmail: other?.email ?? null,
+        eventTitle: st.conflict.summary,
+        quote: st.quote,
+      })
       text = `Booked ${formatDayTime(start, this.tz)} with ${who}\nNote to ${otherFirst} saved for review`
     }
     s.counts.meetings = this.meetings.length
-    s.sendCounts()
+    s.sendCounts(`meeting ${formatDayTime(start, this.tz)}`)
     return { ok: true, text }
   }
 
@@ -292,19 +364,33 @@ export class Pipeline implements SessionPipeline {
       if (err instanceof LlmUnavailable) return
       throw err
     }
+    const before = new Set(this.commitments.keys())
     for (const item of r?.items ?? []) {
       if (!quoteInTranscript(item.quote, s.utterances)) continue
       mergeCommitment(this.commitments, item)
     }
+    const fresh = [...this.commitments.entries()].filter(([k]) => !before.has(k)).map(([, v]) => v)
     s.counts.promises = this.commitments.size
-    s.sendCounts()
+    s.sendCounts(fresh.length > 0 ? this.caughtLabel(fresh[fresh.length - 1]!, s) : undefined)
+  }
+
+  /** "deck by Thu" (you owe) or "Omar: intro to Sara" (they owe): the lens shows "Caught: <label>". */
+  private caughtLabel(c: CommitmentItem, s: LiveSession): string {
+    const dueDate = c.due_iso ? new Date(c.due_iso) : null
+    const due = dueDate && !Number.isNaN(dueDate.getTime()) ? ` by ${formatWeekday(dueDate, this.tz)}` : ''
+    if (c.direction === 'user_owes') return `${c.object}${due}`
+    return `${firstName(s.counterpart?.displayName) ?? 'they'} owes ${c.object}${due}`
   }
 
   // ---------------- end of session (docs/07 §3) ----------------
 
   async onEnd(s: LiveSession): Promise<ReviewItem[]> {
     if (this.commitTimer) clearTimeout(this.commitTimer)
-    const hints: LiveHints = { meetings: this.meetings, notes: this.notes, commitments: [...this.commitments.values()] }
+    const hints: LiveHints = {
+      meetings: this.meetings,
+      notes: this.notes,
+      commitments: [...this.commitments.values()],
+    }
     if (s.utterances.length === 0) return extractReview(this.d, null, hints)
     return extractReview(this.d, this.conversation(s, 400), hints)
   }
@@ -334,7 +420,8 @@ export function mergeCommitment(map: Map<string, CommitmentItem>, item: Commitme
     map.set(key, item)
     return
   }
-  const valid = (c: CommitmentItem) => (c.due_iso && !Number.isNaN(Date.parse(c.due_iso)) ? Date.parse(c.due_iso) : null)
+  const valid = (c: CommitmentItem) =>
+    c.due_iso && !Number.isNaN(Date.parse(c.due_iso)) ? Date.parse(c.due_iso) : null
   const a = valid(prev)
   const b = valid(item)
   const due = a !== null && b !== null ? (b > a ? item : prev) : b !== null ? item : a !== null ? prev : item

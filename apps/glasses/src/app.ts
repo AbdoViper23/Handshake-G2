@@ -9,9 +9,12 @@ import { HomeScreen } from './screens/home.ts'
 import { NoteScreen } from './screens/note.ts'
 import { PairScreen } from './screens/pair.ts'
 import { ReviewScreen } from './screens/review.ts'
-import { StatusScreen } from './screens/status.ts'
+import { OnboardingScreen } from './screens/onboarding.ts'
+import { StatusScreen, ToastScreen } from './screens/status.ts'
 import { Store } from './state/store.ts'
-import { buildPage, renderTexts, type Texts } from './ui/layout.ts'
+import type { PageSpec } from './bridge/types.ts'
+import { buildPage, layoutKey } from './ui/layout.ts'
+import { MODE, PAIR, STATUS } from './ui/copy.ts'
 import { MENU, menuFor } from './ui/menu.ts'
 
 export interface AppDeps {
@@ -33,11 +36,17 @@ export class App {
   readonly holds: HoldTracker
   token: string | null = null
   demo = false
+  onboarded = false
   lastHome: HomeRes | null = null
   live: LiveController | null = null
-  private starting = false
+  /** A session is being started (Home shows it at once, before the server answers). */
+  starting = false
   private stack: Screen[] = []
-  private rendered: { screen: Screen | null; texts: Texts | null; menuKey: string } = { screen: null, texts: null, menuKey: '' }
+  private rendered: { screen: Screen | null; page: PageSpec | null; key: string } = {
+    screen: null,
+    page: null,
+    key: '',
+  }
   private created = false
   private renderChain: Promise<void> = Promise.resolve()
   private audioSink: ((pcm: Uint8Array) => void) | null = null
@@ -60,6 +69,7 @@ export class App {
     const p = await this.store.load()
     this.token = p.token
     this.demo = p.demo
+    this.onboarded = p.onboarded
     this.lastHome = p.lastHome
     this.bridge.onEvent(e => void this.onRaw(e))
     this.env.onVisible(() => void this.resume('visible'))
@@ -156,12 +166,33 @@ export class App {
     if (t) this.renderThenEnter(t)
   }
 
-  /** S12: show what did not happen, then return. */
-  showStatus(text: string): void {
-    this.push(new StatusScreen(this, text))
+  /** S12: show what did not happen, then return. `mode` is the header word (default NOT DONE). */
+  showStatus(text: string, mode?: string): void {
+    this.push(new StatusScreen(this, text, mode))
   }
 
-  showError(e: unknown, fallback = 'Something went wrong. Nothing changed.'): void {
+  /** First run: the 3 gesture cards on top of Home, once per device (persisted). */
+  maybeOnboard(): void {
+    if (this.onboarded || !this.token) return
+    this.onboarded = true
+    this.push(new OnboardingScreen(this))
+  }
+
+  /** Pairing claimed on the companion page: confirm on the lens, then Home and the first-run cards. */
+  async linked(deviceToken: string): Promise<void> {
+    this.token = deviceToken
+    this.demo = false
+    await Promise.all([this.store.setToken(deviceToken), this.store.setDemo(false)])
+    this.goHome()
+    this.push(
+      new ToastScreen(this, [MODE.linked], [PAIR.linkedTitle, PAIR.linkedDetail], () => {
+        this.back()
+        this.maybeOnboard()
+      }),
+    )
+  }
+
+  showError(e: unknown, fallback: string = STATUS.generic): void {
     this.showStatus(e instanceof ApiFailure ? e.lens : fallback)
   }
 
@@ -169,34 +200,38 @@ export class App {
 
   /** Serialized: full rebuild on screen change, in-place upgrades for changed boxes otherwise. */
   render(): Promise<void> {
-    this.renderChain = this.renderChain.then(() => this.renderNow()).catch(e => this.log(`render error: ${String(e)}`))
+    this.renderChain = this.renderChain
+      .then(() => this.renderNow())
+      .catch(e => this.log(`render error: ${String(e)}`))
     return this.renderChain
   }
 
   private async renderNow(): Promise<void> {
     const s = this.top()
     if (!s) return
-    const texts = renderTexts(s.view(), this.demo)
-    const menu = menuFor(s.name, this.live !== null)
-    const menuKey = menu.map(m => m.id).join(',')
+    const page = buildPage(s.view(), this.demo, menuFor(s.name, this.live !== null))
+    const key = `${layoutKey(page)}#${page.menu.map(m => m.id).join(',')}`
     if (!this.created) {
-      const code = await this.bridge.createStartUpPage(buildPage(texts, menu))
+      const code = await this.bridge.createStartUpPage(page)
       if (code !== 0) {
         // Keep created=false so the next render retries; the mic needs the startup page (docs/05).
         this.log(`createStartUpPage failed: ${code}`)
         return
       }
       this.created = true
-    } else if (this.rendered.screen !== s || this.rendered.menuKey !== menuKey || !this.rendered.texts) {
-      await this.bridge.rebuildPage(buildPage(texts, menu))
+    } else if (this.rendered.screen !== s || this.rendered.key !== key || !this.rendered.page) {
+      // Screen change or new structure: one rebuild (re-sends the menu).
+      await this.bridge.rebuildPage(page)
     } else {
-      const prev = this.rendered.texts
-      if (prev.hdr !== texts.hdr) await this.bridge.upgradeText(1, 'hdr', texts.hdr)
-      if (prev.body !== texts.body || prev.bodyColor !== texts.bodyColor)
-        await this.bridge.upgradeText(2, 'body', texts.body, prev.bodyColor !== texts.bodyColor ? texts.bodyColor : undefined)
-      if (prev.ftr !== texts.ftr) await this.bridge.upgradeText(3, 'ftr', texts.ftr)
+      // Same structure: flicker-free upgrades of only the containers whose text or brightness changed.
+      const prev = new Map(this.rendered.page.boxes.map(b => [b.id, b]))
+      for (const b of page.boxes) {
+        const p = prev.get(b.id)
+        if (p && (p.content !== b.content || p.color !== b.color))
+          await this.bridge.upgradeText(b.id, b.name, b.content, p.color !== b.color ? b.color : undefined)
+      }
     }
-    this.rendered = { screen: s, texts, menuKey }
+    this.rendered = { screen: s, page, key }
   }
 
   // ---------- input ----------
@@ -287,6 +322,7 @@ export class App {
   async startSession(counterpartHint?: string): Promise<void> {
     if (!this.token || this.live || this.starting) return
     this.starting = true
+    void this.render()
     try {
       const res = await this.api.startSession(counterpartHint)
       const live = new LiveController(this, res.sessionId, res.counterpart)
@@ -296,7 +332,7 @@ export class App {
       await live.begin()
     } catch (e) {
       this.live = null
-      this.showError(e, 'Could not start. Nothing recorded.')
+      this.showError(e, STATUS.startFailed)
     } finally {
       this.starting = false
     }
@@ -309,8 +345,9 @@ export class App {
       this.demo = true
       await Promise.all([this.store.setToken(res.deviceToken), this.store.setDemo(true)])
       this.goHome()
+      this.maybeOnboard()
     } catch (e) {
-      this.showError(e, 'Demo not available. Try again.')
+      this.showError(e, STATUS.demoUnavailable)
     }
   }
 
@@ -334,7 +371,12 @@ export class App {
     this.token = null
     this.demo = false
     this.lastHome = null
-    await Promise.all([this.store.setToken(null), this.store.setDemo(false), this.store.setLastHome(null), this.store.setLiveSession(null)])
+    await Promise.all([
+      this.store.setToken(null),
+      this.store.setDemo(false),
+      this.store.setLastHome(null),
+      this.store.setLiveSession(null),
+    ])
     this.goHome()
   }
 

@@ -114,7 +114,11 @@ export class HoldTracker {
 
   release(): { durationMs: number; cancelled: boolean; wasArmed: boolean } | null {
     if (this.startedAt === null) return null
-    const res = { durationMs: this.timers.now() - this.startedAt, cancelled: this.cancelled, wasArmed: this.armed }
+    const res = {
+      durationMs: this.timers.now() - this.startedAt,
+      cancelled: this.cancelled,
+      wasArmed: this.armed,
+    }
     this.clear()
     this.startedAt = null
     this.armed = false

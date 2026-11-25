@@ -2,7 +2,10 @@ import type { AskRes } from '@handshake/shared'
 import type { App } from '../app.ts'
 import type { Input } from '../input.ts'
 import { ApiFailure } from '../net/api.ts'
-import type { View } from '../ui/layout.ts'
+import { ASK, MODE } from '../ui/copy.ts'
+import { wrap } from '../ui/fit.ts'
+import { COLOR, TEXT_W, type View } from '../ui/layout.ts'
+import { messageBlocks } from './status.ts'
 import { Screen, type HoldResult } from './base.ts'
 
 const MAX_BYTES = 15 * 32_000
@@ -24,11 +27,25 @@ export class AskScreen extends Screen {
   }
 
   view(): View {
-    if (this.state === 'listening') return { header: ['ASK'], body: ['Listening...', 'e.g. "What did I promise Omar?"'], footer: 'Release to ask' }
-    if (this.state === 'thinking') return { header: ['ASK'], body: ['Thinking...'], footer: '' }
-    if (this.error) return { header: ['ASK'], body: [this.error], footer: '2x: back' }
+    const header = [MODE.ask]
+    if (this.state === 'listening')
+      return { header, blocks: messageBlocks(ASK.listening, ASK.example), footer: ASK.listenFooter }
+    if (this.state === 'thinking')
+      return { header, blocks: messageBlocks(ASK.thinking, ASK.thinkingDetail), footer: ASK.thinkingFooter }
+    if (this.error)
+      return { header, blocks: messageBlocks(this.error, ASK.errorDetail), footer: ASK.errorFooter }
     const a = this.answer
-    return { header: ['ASK'], body: [...(a?.lines ?? []), `Source: ${a?.sourceLabel ?? ''}`], footer: 'Tap: back | 2x: back' }
+    const lines = (a?.lines ?? []).flatMap(l => wrap(l, 2, TEXT_W)).slice(0, 4)
+    return {
+      header,
+      blocks: [{ lines }, { lines: [ASK.source(a?.sourceLabel ?? '')], color: COLOR.secondary }],
+      footer: ASK.answerFooter,
+    }
+  }
+
+  /** After an answer or an error, holding again asks a new question. */
+  override onHoldArmed(): void {
+    if (this.state === 'answer') this.app.replace(this, new AskScreen(this.app, this.personId))
   }
 
   override async onEnter(): Promise<void> {

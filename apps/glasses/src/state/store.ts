@@ -8,6 +8,7 @@ const K = {
   lastHome: 'hs.lastHome',
   liveSession: 'hs.liveSession',
   pendingReview: 'hs.pendingReview',
+  onboarded: 'hs.onboarded',
 } as const
 
 export interface Persisted {
@@ -16,18 +17,21 @@ export interface Persisted {
   lastHome: HomeRes | null
   liveSession: string | null
   pendingReview: string | null
+  /** The 3-card onboarding was shown (or skipped) once on this device. */
+  onboarded: boolean
 }
 
 export class Store {
   constructor(private readonly bridge: Bridge) {}
 
   async load(): Promise<Persisted> {
-    const [token, demo, lastHome, liveSession, pendingReview] = await Promise.all([
+    const [token, demo, lastHome, liveSession, pendingReview, onboarded] = await Promise.all([
       this.bridge.getItem(K.token),
       this.bridge.getItem(K.demo),
       this.bridge.getItem(K.lastHome),
       this.bridge.getItem(K.liveSession),
       this.bridge.getItem(K.pendingReview),
+      this.bridge.getItem(K.onboarded),
     ])
     let home: HomeRes | null
     try {
@@ -41,6 +45,7 @@ export class Store {
       lastHome: home,
       liveSession: liveSession || null,
       pendingReview: pendingReview || null,
+      onboarded: onboarded === '1',
     }
   }
 
@@ -49,4 +54,5 @@ export class Store {
   setLastHome = (h: HomeRes | null) => this.bridge.setItem(K.lastHome, h ? JSON.stringify(h) : '')
   setLiveSession = (id: string | null) => this.bridge.setItem(K.liveSession, id ?? '')
   setPendingReview = (id: string | null) => this.bridge.setItem(K.pendingReview, id ?? '')
+  setOnboarded = (v: boolean) => this.bridge.setItem(K.onboarded, v ? '1' : '')
 }

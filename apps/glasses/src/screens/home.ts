@@ -1,16 +1,17 @@
 import type { HomeRes, PromiseView } from '@handshake/shared'
 import type { Input } from '../input.ts'
-import { ApiFailure, OFFLINE_LENS } from '../net/api.ts'
-import type { View } from '../ui/layout.ts'
-import { withCursor } from '../ui/layout.ts'
-import { firstName, personLabel, promiseLine } from '../ui/format.ts'
+import { ApiFailure } from '../net/api.ts'
+import { firstName, HOME, MODE, personAlts, promiseParts } from '../ui/copy.ts'
+import { firstFit, fitKeepTail } from '../ui/fit.ts'
+import { COLOR, CURSOR, INDENT, TEXT_W, type Block, type View } from '../ui/layout.ts'
 import { Cursor, Screen, type HoldResult } from './base.ts'
 
 const REFRESH_MS = 60_000
+const SOON_MIN = 60
 
 type Item = { kind: 'promise'; p: PromiseView } | { kind: 'listen' }
 
-/** S1 HOME (root). Variant A when a meeting starts within 60 min, else variant B. Renders cached data first. */
+/** S1 HOME (root). Variant A when a meeting is on or soon (its loops first), else variant B. Cached data first. */
 export class HomeScreen extends Screen {
   readonly name = 'home' as const
   private cursor = new Cursor()
@@ -28,31 +29,65 @@ export class HomeScreen extends Screen {
     return this.data?.nextMeeting ? [...loops, listen] : [listen, ...loops]
   }
 
+  /** "Now with Omar (Acme)", "Omar (Acme) in 10 min", "Omar (Acme) at 4:30 PM". */
+  private meetingTitle(d: HomeRes): string {
+    const nm = d.nextMeeting
+    if (!nm) return d.loops.length > 0 || d.recentlyKept.length > 0 ? HOME.noMeeting : HOME.allClear
+    const whos = nm.person ? personAlts(nm.person) : [nm.title]
+    const min = Math.round((Date.parse(nm.startAt) - Date.parse(d.now)) / 60_000)
+    const make = (who: string) =>
+      nm.inProgress || min <= 0
+        ? HOME.now(who)
+        : min <= SOON_MIN
+          ? HOME.inMin(who, min)
+          : HOME.at(who, nm.startLabel)
+    return firstFit(whos.map(make), TEXT_W)
+  }
+
+  private line(it: Item, selected: boolean): string {
+    const prefix = selected ? CURSOR : INDENT
+    if (it.kind === 'listen') return `${prefix}${HOME.listen}`
+    const { head, tail } = promiseParts(it.p, this.data?.nextMeeting?.person?.id ?? null)
+    return fitKeepTail(`${prefix}${head}`, tail, TEXT_W)
+  }
+
+  private context(d: HomeRes): string[] {
+    const out: string[] = []
+    const kept = d.recentlyKept[0]
+    if (kept) out.push(HOME.kept(firstName(kept.personName), kept.object))
+    const nm = d.nextMeeting
+    if (nm) {
+      if (nm.person && d.loops.length > 0)
+        out.push(HOME.openWith(d.loops.length, firstName(nm.person.displayName)))
+    } else if (
+      d.loops.length === 0 &&
+      d.recentlyKept.length === 0 &&
+      d.counts.dueToday + d.counts.owedToYou === 0
+    ) {
+      out.push(HOME.emptyDetail, HOME.emptyHint)
+    } else {
+      out.push(
+        HOME.counts(d.counts.dueToday, d.counts.owedToYou, d.counts.keptThisWeek, d.counts.totalThisWeek),
+      )
+    }
+    if (this.offline) out.unshift(HOME.offline)
+    return out.slice(0, 2)
+  }
+
   view(): View {
     const d = this.data
     const items = this.items()
     this.cursor.set(items.length, this.cursor.index)
-    const lines = withCursor(
-      items.map(it => (it.kind === 'listen' ? 'Start listening' : promiseLine(it.p))),
-      this.cursor.index,
-    )
-    const body: string[] = []
-    const kept = (d?.recentlyKept ?? []).slice(0, 1).map(k => `${firstName(k.personName)} kept: ${k.object}`)
-    if (d?.nextMeeting) {
-      const nm = d.nextMeeting
-      const who = nm.person ? personLabel(nm.person) : nm.title
-      body.push(`${nm.inProgress ? 'NOW' : 'NEXT'} ${nm.startLabel} - ${who}`, ...lines, ...kept)
-      if (d.counts.openLoopsToday > 0) body.push(`${d.counts.openLoopsToday} open loops today`)
-    } else {
-      body.push(...lines, ...kept)
-      if (d) {
-        body.push(`Due today: ${d.counts.dueToday} - Owed to you: ${d.counts.owedToYou}`)
-        body.push(`Kept this week: ${d.counts.keptThisWeek}/${d.counts.totalThisWeek}`)
-      }
-    }
-    if (this.offline) body.push(OFFLINE_LENS)
-    const footer = d?.nextMeeting ? 'Tap: open | Hold: note | 2x: exit' : 'Tap: listen | Hold: note | 2x: exit'
-    return { header: ['HANDSHAKE', d?.nowLabel ?? ''], body, footer }
+    const header = [MODE.app, ...(this.offline ? [MODE.offline] : []), d?.nowLabel ?? '']
+    const list = items.map((it, i) => this.line(it, i === this.cursor.index))
+    const title = this.app.starting ? HOME.starting : d ? this.meetingTitle(d) : HOME.loading
+    const blocks: Block[] = [{ lines: [title] }, { lines: list, capture: true, rows: 4 }]
+    if (d) blocks.push({ lines: this.context(d), color: COLOR.secondary, rows: 2 })
+    else if (this.offline) blocks.push({ lines: [HOME.offline], color: COLOR.secondary, rows: 2 })
+    const sel = items[this.cursor.index]
+    const tap =
+      !sel || sel.kind === 'listen' ? 'listen' : sel.p.direction === 'user_owes' ? 'send it' : 'details'
+    return { header, blocks, footer: HOME.footer(tap) }
   }
 
   private selected(): Item | undefined {
@@ -99,7 +134,7 @@ export class HomeScreen extends Screen {
         this.app.push(new CloseScreen(this.app, it.p))
       } else {
         const { PersonScreen } = await import('./person.ts')
-        this.app.push(new PersonScreen(this.app, it.p.personId))
+        this.app.push(new PersonScreen(this.app, it.p.personId, it.p.personName))
       }
       return
     } else return

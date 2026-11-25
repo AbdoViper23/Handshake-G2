@@ -1,12 +1,50 @@
+import { CURSOR, INDENT } from '../src/ui/layout.ts'
 import { describe, expect, it } from 'vitest'
 import type { ReviewItem } from '@handshake/shared'
 import { ReviewScreen } from '../src/screens/review.ts'
 import { flush, makeApp } from './harness.ts'
 
 const items: ReviewItem[] = [
-  { kind: 'meeting', id: 'm1', title: 'Follow-up with Omar', startAt: '2026-12-01T16:00:00+04:00', durationMin: 30, startLabel: 'Tue 4:00 PM', calendarEventId: 'ev1', sendInvite: true, confidence: 0.9, quote: null, keep: true, uncertain: false },
-  { kind: 'promise', id: 'p1', direction: 'user_owes', action: 'send', object: 'deck', dueAt: null, dueLabel: 'Thu', confidence: 0.9, quote: 'x', keep: true, uncertain: false },
-  { kind: 'promise', id: 'p2', direction: 'counterpart_owes', action: 'introduce', object: 'intro to Sara', dueAt: null, dueLabel: null, confidence: 0.6, quote: 'y', keep: false, uncertain: true },
+  {
+    kind: 'meeting',
+    id: 'm1',
+    title: 'Follow-up with Omar',
+    startAt: '2026-12-01T16:00:00+04:00',
+    durationMin: 30,
+    startLabel: 'Tue 4:00 PM',
+    calendarEventId: 'ev1',
+    sendInvite: true,
+    confidence: 0.9,
+    quote: null,
+    keep: true,
+    uncertain: false,
+  },
+  {
+    kind: 'promise',
+    id: 'p1',
+    direction: 'user_owes',
+    action: 'send',
+    object: 'deck',
+    dueAt: null,
+    dueLabel: 'Thu',
+    confidence: 0.9,
+    quote: 'x',
+    keep: true,
+    uncertain: false,
+  },
+  {
+    kind: 'promise',
+    id: 'p2',
+    direction: 'counterpart_owes',
+    action: 'introduce',
+    object: 'intro to Sara',
+    dueAt: null,
+    dueLabel: null,
+    confidence: 0.6,
+    quote: 'y',
+    keep: false,
+    uncertain: true,
+  },
 ]
 const omar = { id: 'p-omar', displayName: 'Omar Said', email: 'omar@acme.example', company: 'Acme' }
 
@@ -18,25 +56,35 @@ describe('S5 REVIEW', () => {
       routes: {
         'POST /v1/sessions/:id/commit': body => {
           committed = body
-          return { json: { saved: 3, invitesSent: 1, remindersSet: 1, draftsCreated: 0, failed: 0, toast: 'Saved 3. Reminder set for Thu.' } }
+          return {
+            json: {
+              saved: 3,
+              invitesSent: 1,
+              remindersSet: 1,
+              draftsCreated: 0,
+              failed: 0,
+              toast: 'Saved 3. Reminder set for Thu.',
+            },
+          }
         },
       },
     })
     h.app.push(new ReviewScreen(h.app, 's1', omar, items))
     await flush()
-    expect(h.bridge.text('hdr')).toBe('DEMO | REVIEW | Omar (Acme) | 3 items')
-    expect(h.bridge.text('body').split('\n')).toEqual([
-      '> [x] Meet Tue 4:00 PM (send invite)',
-      '  [x] You owe: deck by Thu',
-      '  [ ] Omar owes: intro to Sara?',
+    expect(h.bridge.text('hdr')).toBe('DEMO | REVIEW | Omar (Acme)')
+    expect(h.bridge.box('body').split('\n')).toEqual([
+      `${CURSOR}■ Meeting Tue 4:00 PM + invite`,
+      `${INDENT}■ You owe: deck by Thu`,
+      `${INDENT}□ Omar owes: intro to Sara (unsure)`,
     ])
+    expect(h.bridge.text('body')).toContain('Save 2 of 3?')
     expect(h.bridge.menuIds()).toContain(6)
     h.bridge.down()
     h.bridge.down()
     h.bridge.tap()
     h.bridge.menu(6)
     await flush()
-    expect(h.bridge.text('body')).toContain('> [x] You owe: intro to Sara?')
+    expect(h.bridge.text('body')).toContain(`${CURSOR}■ You owe: intro to Sara (unsure)`)
     // short hold: nothing saved
     await h.env.advance(1000)
     h.bridge.holdStart()
@@ -56,7 +104,8 @@ describe('S5 REVIEW', () => {
       ],
     })
     expect(h.bridge.text('body')).toContain('Saved 3. Reminder set for Thu.')
-    await h.env.advance(2000)
+    expect(h.bridge.text('body')).toContain('Invite sent to Omar')
+    await h.env.advance(2500)
     expect(h.bridge.text('hdr')).toContain('HANDSHAKE')
   })
 })
@@ -90,7 +139,12 @@ describe('P2 review regressions', () => {
     let starts = 0
     const h = await makeApp({
       token: 'tok',
-      routes: { 'POST /v1/sessions': () => (starts++, { json: { sessionId: '00000000-0000-0000-0000-00000000000a', counterpart: null } }) },
+      routes: {
+        'POST /v1/sessions': () => (
+          starts++,
+          { json: { sessionId: '00000000-0000-0000-0000-00000000000a', counterpart: null } }
+        ),
+      },
     })
     void h.app.startSession()
     void h.app.startSession()

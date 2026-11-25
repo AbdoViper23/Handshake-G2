@@ -1,21 +1,32 @@
 import type { App } from '../app.ts'
 import type { Input } from '../input.ts'
-import type { View } from '../ui/layout.ts'
+import { MODE, splitStatus, STATUS } from '../ui/copy.ts'
+import { wrap } from '../ui/fit.ts'
+import { COLOR, TEXT_W, type HeaderPart, type View } from '../ui/layout.ts'
 import { Screen } from './base.ts'
 
-/** S12: an error or status line that always says what did not happen. Tap or double tap returns. */
+/** Title (bright, up to 2 lines) plus detail (dim, up to `rows` lines). */
+export function messageBlocks(title: string, detail: string, rows = 3): View['blocks'] {
+  const blocks: View['blocks'] = [{ lines: wrap(title, 2, TEXT_W) }]
+  if (detail) blocks.push({ lines: wrap(detail, rows, TEXT_W), color: COLOR.secondary })
+  return blocks
+}
+
+/** S12: an error or status that says what did not happen and what to do next. Tap or double tap returns. */
 export class StatusScreen extends Screen {
   readonly name = 'status' as const
 
   constructor(
     app: App,
     private readonly text: string,
+    private readonly mode: string = MODE.notDone,
   ) {
     super(app)
   }
 
   view(): View {
-    return { header: ['HANDSHAKE'], body: this.text.split('\n'), footer: 'Tap: back' }
+    const { title, detail } = splitStatus(this.text)
+    return { header: [this.mode], blocks: messageBlocks(title, detail), footer: STATUS.footer }
   }
 
   override onInput(i: Input): void {
@@ -23,23 +34,25 @@ export class StatusScreen extends Screen {
   }
 }
 
-/** Short confirmation (S3b, Review saved). Leaves after `ms` by calling `then`. */
+/** Short confirmation (S3b, Review saved, Linked). Leaves after `ms` by calling `then`; a tap leaves at once. */
 export class ToastScreen extends Screen {
   readonly name = 'toast' as const
   private timer: unknown = null
 
   constructor(
     app: App,
-    private readonly header: string[],
+    private readonly header: HeaderPart[],
     private readonly lines: string[],
     private readonly then: () => void,
     private readonly ms = 2000,
+    private readonly footer = STATUS.footer,
   ) {
     super(app)
   }
 
   view(): View {
-    return { header: this.header, body: this.lines, footer: '' }
+    const [title = '', ...rest] = this.lines
+    return { header: this.header, blocks: messageBlocks(title, rest.join(' ')), footer: this.footer }
   }
 
   override onEnter(): void {

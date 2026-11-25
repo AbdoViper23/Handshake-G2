@@ -21,10 +21,19 @@ export const LiveServerMsg = z.discriminatedUnion('type', [
     type: z.literal('counts'),
     meetings: z.number().int(),
     promises: z.number().int(),
+    /** Short label of the item just caught, e.g. "deck by Thu" (the lens shows "Caught: deck by Thu"). */
+    last: z.string().max(80).optional(),
   }),
+  /** A time was heard and the calendar is being checked (text), or the check finished without a card (null). */
+  z.object({ type: z.literal('checking'), text: z.string().max(80).nullable() }),
   z.object({ type: z.literal('card'), card: Card }),
   z.object({ type: z.literal('card_result'), cardId: z.string(), ok: z.boolean(), text: z.string() }),
-  z.object({ type: z.literal('review'), sessionId: z.string(), counterpart: Person.nullable(), items: z.array(ReviewItem) }),
+  z.object({
+    type: z.literal('review'),
+    sessionId: z.string(),
+    counterpart: Person.nullable(),
+    items: z.array(ReviewItem),
+  }),
   z.object({ type: z.literal('status'), level: z.enum(['info', 'warn', 'error']), text: z.string() }),
   z.object({ type: z.literal('error'), code: z.string(), text: z.string() }),
 ])

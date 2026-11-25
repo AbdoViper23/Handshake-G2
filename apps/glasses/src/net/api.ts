@@ -42,7 +42,13 @@ export class Api {
     private readonly timeoutMs = API_TIMEOUT_MS,
   ) {}
 
-  private async req<T>(method: string, path: string, schema: z.ZodType<T>, body?: unknown, timeoutMs = this.timeoutMs): Promise<T> {
+  private async req<T>(
+    method: string,
+    path: string,
+    schema: z.ZodType<T>,
+    body?: unknown,
+    timeoutMs = this.timeoutMs,
+  ): Promise<T> {
     const headers: Record<string, string> = {}
     const t = this.token()
     if (t) headers.authorization = `Bearer ${t}`
@@ -58,10 +64,19 @@ export class Api {
     const timer = setTimeout(() => ctrl.abort(), timeoutMs)
     let res: Response
     try {
-      res = await this.fetchImpl(`${this.baseUrl}${path}`, { method, headers, body: payload, signal: ctrl.signal })
+      res = await this.fetchImpl(`${this.baseUrl}${path}`, {
+        method,
+        headers,
+        body: payload,
+        signal: ctrl.signal,
+      })
     } catch (e) {
       const aborted = (e as Error).name === 'AbortError'
-      throw new ApiFailure(aborted ? 'timeout' : 'offline', 0, aborted ? 'Server slow. Nothing changed.' : OFFLINE_LENS)
+      throw new ApiFailure(
+        aborted ? 'timeout' : 'offline',
+        0,
+        aborted ? 'Server slow. Nothing changed.' : OFFLINE_LENS,
+      )
     } finally {
       clearTimeout(timer)
     }
@@ -77,30 +92,59 @@ export class Api {
   }
 
   pairStart = () => this.req('POST', '/v1/pair/start', PairStartRes)
-  pairStatus = (pairId: string) => this.req('GET', `/v1/pair/status?pairId=${encodeURIComponent(pairId)}`, PairStatusRes)
+  pairStatus = (pairId: string) =>
+    this.req('GET', `/v1/pair/status?pairId=${encodeURIComponent(pairId)}`, PairStatusRes)
   demoSession = () => this.req('POST', '/v1/demo/session', DemoSessionRes)
   demoAdvance = (days: number) => this.req('POST', '/v1/demo/advance', DemoAdvanceRes, { days })
-  demoInjectEmail = (m: { from: string; subject: string; snippet: string }) => this.req('POST', '/v1/demo/inject-email', OkRes, m)
+  demoInjectEmail = (m: { from: string; subject: string; snippet: string }) =>
+    this.req('POST', '/v1/demo/inject-email', OkRes, m)
   demoReset = () => this.req('POST', '/v1/demo/reset', OkRes)
   home = () => this.req('GET', '/v1/home', HomeRes)
   person = (id: string) => this.req('GET', `/v1/people/${encodeURIComponent(id)}`, PersonRes)
   recentPeople = () => this.req('GET', '/v1/people/recent', RecentPeopleRes)
   startSession = (counterpartHint?: string) =>
     this.req('POST', '/v1/sessions', SessionStartRes, counterpartHint ? { counterpartHint } : {})
-  review = (sessionId: string) => this.req('GET', `/v1/sessions/${encodeURIComponent(sessionId)}/review`, ReviewRes)
+  review = (sessionId: string) =>
+    this.req('GET', `/v1/sessions/${encodeURIComponent(sessionId)}/review`, ReviewRes)
   commit = (sessionId: string, decisions: CommitDecision[]) =>
-    this.req('POST', `/v1/sessions/${encodeURIComponent(sessionId)}/commit`, SessionCommitRes, { decisions }, 20_000)
-  discard = (sessionId: string) => this.req('POST', `/v1/sessions/${encodeURIComponent(sessionId)}/discard`, OkRes)
+    this.req(
+      'POST',
+      `/v1/sessions/${encodeURIComponent(sessionId)}/commit`,
+      SessionCommitRes,
+      { decisions },
+      20_000,
+    )
+  discard = (sessionId: string) =>
+    this.req('POST', `/v1/sessions/${encodeURIComponent(sessionId)}/discard`, OkRes)
   note = (pcm: Uint8Array) => this.req('POST', '/v1/notes', ReviewRes, pcm, 30_000)
   closePrepare = (promiseId: string, fileId?: string | null) =>
-    this.req('POST', `/v1/promises/${encodeURIComponent(promiseId)}/close/prepare`, ClosePrepareRes, { fileId: fileId ?? null }, 25_000)
+    this.req(
+      'POST',
+      `/v1/promises/${encodeURIComponent(promiseId)}/close/prepare`,
+      ClosePrepareRes,
+      { fileId: fileId ?? null },
+      25_000,
+    )
   closeSend = (promiseId: string, draftId: string) =>
-    this.req('POST', `/v1/promises/${encodeURIComponent(promiseId)}/close/send`, CloseSendRes, { draftId }, 15_000)
+    this.req(
+      'POST',
+      `/v1/promises/${encodeURIComponent(promiseId)}/close/send`,
+      CloseSendRes,
+      { draftId },
+      15_000,
+    )
   closeCancel = (promiseId: string, draftId: string) =>
     this.req('POST', `/v1/promises/${encodeURIComponent(promiseId)}/close/cancel`, OkRes, { draftId })
-  ask = (question: string, personId?: string) => this.req('POST', '/v1/ask', AskRes, { question, personId }, 20_000)
+  ask = (question: string, personId?: string) =>
+    this.req('POST', '/v1/ask', AskRes, { question, personId }, 20_000)
   askAudio = (pcm: Uint8Array, personId?: string) =>
-    this.req('POST', `/v1/ask/audio${personId ? `?personId=${encodeURIComponent(personId)}` : ''}`, AskRes, pcm, 30_000)
+    this.req(
+      'POST',
+      `/v1/ask/audio${personId ? `?personId=${encodeURIComponent(personId)}` : ''}`,
+      AskRes,
+      pcm,
+      30_000,
+    )
   verifyRun = () => this.req('POST', '/v1/verify/run', VerifyRunRes, undefined, 30_000)
   unlink = () => this.req('POST', '/v1/unlink', OkRes)
 }

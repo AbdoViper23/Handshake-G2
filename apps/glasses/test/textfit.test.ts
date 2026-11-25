@@ -1,86 +1,122 @@
 import { describe, expect, it } from 'vitest'
-import type { ConflictCard, PromiseView, ReviewItem } from '@handshake/shared'
-import type { App } from '../src/app.ts'
-import type { Screen } from '../src/screens/base.ts'
-import { CardScreen } from '../src/screens/card.ts'
-import { CloseScreen, ReceiptScreen } from '../src/screens/close.ts'
-import { LiveScreen } from '../src/screens/live.ts'
-import { NoteScreen } from '../src/screens/note.ts'
-import { PairScreen } from '../src/screens/pair.ts'
-import { ReviewScreen } from '../src/screens/review.ts'
-import { StatusScreen, ToastScreen } from '../src/screens/status.ts'
-import { HomeScreen } from '../src/screens/home.ts'
-import { fits, textWidth, INNER_W } from '../src/ui/fit.ts'
-import { BODY, BODY_MAX_LINES, FTR, HDR, renderTexts } from '../src/ui/layout.ts'
-import { makeApp, sampleHome } from './harness.ts'
+import { MockBridge } from '../src/bridge/mock.ts'
+import { buildState, GALLERY } from '../src/dev/gallery.ts'
+import * as COPY from '../src/ui/copy.ts'
+import { fits, textWidth } from '../src/ui/fit.ts'
+import { buildPage, CONTENT_H, contentHeight, FRAME_W, TEXT_W } from '../src/ui/layout.ts'
+import { menuFor } from '../src/ui/menu.ts'
 
-// QG5: every lens string fits its container (font-measurement), for every screen and state, demo header included.
+// QG5 + UX audit: every lens state (the dev gallery: real screen code on docs/13 values and worst-case long
+// values) fits its containers with the LVGL glyph metrics (@evenrealities/pretext). No string may overflow.
 
-const omar = { id: 'p', displayName: 'Omar Said', email: 'omar@acme.example', company: 'Acme' }
-const longPerson = { id: 'q', displayName: 'Maximilian Alexander-Fitzgerald', email: 'maximilian.alexander@some-very-long-company-name.example', company: 'Some Very Long Company Name Holdings' }
-const deck: PromiseView = { id: 'x', direction: 'user_owes', action: 'send', object: 'deck', personId: 'p', personName: 'Omar Said', dueAt: null, dueLabel: '1d late', late: true, status: 'open', evidenceUrl: null, keptAt: null }
-const longPromise: PromiseView = { ...deck, object: 'the complete updated financial model with all appendices', personName: longPerson.displayName }
-const conflict: ConflictCard = {
-  type: 'conflict', cardId: 'c', slotStart: '2026-12-01T15:00:00+04:00', slotLabel: 'Tue 3:00 PM', busyLine: 'Busy: Sara - Acme sync 2:30-3:30',
-  options: [
-    { id: '1', kind: 'book_free', label: 'Free: 4:00 PM', startAt: null },
-    { id: '2', kind: 'book_free', label: 'Free: 5:00 PM', startAt: null },
-    { id: '3', kind: 'book_anyway', label: 'Book 3:00 anyway + note to Sara', startAt: null },
-    { id: '4', kind: 'keep', label: 'Keep Sara, skip', startAt: null },
-  ],
-  defaultIndex: 0, timeoutMs: 20000,
-}
-const review: ReviewItem[] = [
-  { kind: 'meeting', id: 'm', title: 't', startAt: '', durationMin: 30, startLabel: 'Tue 4:00 PM', calendarEventId: 'e', sendInvite: true, confidence: 0.9, quote: null, keep: true, uncertain: false },
-  { kind: 'reschedule_draft', id: 'r', toName: 'Sara Ali', toEmail: 'sara@acme.example', eventTitle: 'Acme sync with Sara', confidence: 0.9, quote: null, keep: true, uncertain: false },
-  { kind: 'promise', id: 'a', direction: 'user_owes', action: 'send', object: 'deck', dueAt: null, dueLabel: 'Thu', confidence: 0.9, quote: null, keep: true, uncertain: false },
-  { kind: 'promise', id: 'b', direction: 'counterpart_owes', action: 'introduce', object: 'intro to Sara', dueAt: null, dueLabel: null, confidence: 0.6, quote: null, keep: false, uncertain: true },
-  { kind: 'promise', id: 'c', direction: 'user_owes', action: 'share', object: 'the pricing numbers for the enterprise tier', dueAt: null, dueLabel: 'Dec 15', confidence: 0.6, quote: null, keep: false, uncertain: true },
-]
+const pages = GALLERY.map(st => {
+  const { app, screen } = buildState(new MockBridge(), st)
+  const view = screen.view()
+  return { st, view, page: buildPage(view, app.demo, menuFor(screen.name, app.live !== null)) }
+})
 
-function assertFits(app: App, s: Screen, label: string): string[] {
-  const t = renderTexts(s.view(), true)
-  expect(fits(t.hdr, HDR.w, HDR.h), `${label} header: ${t.hdr}`).toBe(true)
-  expect(fits(t.body, BODY.w, BODY.h), `${label} body`).toBe(true)
-  expect(fits(t.ftr, FTR.w, FTR.h), `${label} footer: ${t.ftr}`).toBe(true)
-  expect(t.body.split('\n').length).toBeLessThanOrEqual(BODY_MAX_LINES)
-  void app
-  return [t.hdr, ...t.body.split('\n'), t.ftr]
-}
+/** States that deliberately use worst-case values: only these may show "...". */
+const LONG = /long|worst/
 
-describe('text fit on every screen (QG5)', () => {
-  it('docs/03 example copy renders without truncation', async () => {
-    const { app } = await makeApp({ token: 'tok' })
-    const lines: string[] = []
-    app.lastHome = sampleHome({ loops: [deck, { ...deck, id: 'y', direction: 'counterpart_owes', object: 'intro to Sara', dueLabel: null }] })
-    lines.push(...assertFits(app, new HomeScreen(app), 'home A'))
-    app.lastHome = sampleHome({ nextMeeting: null, loops: [deck] })
-    lines.push(...assertFits(app, new HomeScreen(app), 'home B'))
-    lines.push(...assertFits(app, new CardScreen(app, conflict), 'conflict'))
-    lines.push(...assertFits(app, new ReviewScreen(app, 's', omar, review), 'review'))
-    lines.push(...assertFits(app, new ReceiptScreen(app, { to: 'omar@acme.example', object: 'deck', personName: 'Omar Said', kept: 7, total: 8 }), 'receipt'))
-    lines.push(...assertFits(app, new StatusScreen(app, 'Google link expired. Relink at handshake-api.up.railway.app/link'), 'status'))
-    lines.push(...assertFits(app, new ToastScreen(app, ['DONE'], ['Booked Tue 4:00 PM with Omar', 'Invite goes out on review'], () => {}), 'toast'))
-    // Only the deliberately long review line may be cut; everything from docs/03 must be whole.
-    const cut = lines.filter(l => l.endsWith('...') && !l.includes('pricing numbers'))
-    expect(cut).toEqual([])
+describe('every lens state fits (font-measurement)', () => {
+  it('covers every screen', () => {
+    const screens = new Set(pages.map(p => p.st.name.split('-')[0]))
+    for (const s of [
+      'pair',
+      'onboarding',
+      'home',
+      'live',
+      'conflict',
+      'slot',
+      'review',
+      'person',
+      'close',
+      'undo',
+      'receipt',
+      'note',
+      'ask',
+      'status',
+    ])
+      expect(screens, s).toContain(s)
+    expect(pages.length).toBeGreaterThanOrEqual(70)
   })
 
-  it('worst-case data is truncated, never wrapped or overflowing', async () => {
-    const { app } = await makeApp({ token: 'tok' })
-    app.lastHome = sampleHome({ nowLabel: '12:59 PM', nextMeeting: { ...sampleHome().nextMeeting!, person: longPerson }, loops: [longPromise, longPromise, longPromise], recentlyKept: [longPromise], counts: { openLoopsToday: 99, dueToday: 99, owedToYou: 99, keptThisWeek: 99, totalThisWeek: 99 } })
-    assertFits(app, new HomeScreen(app), 'home worst')
-    assertFits(app, new ReviewScreen(app, 's', longPerson, review), 'review worst')
-    assertFits(app, new CardScreen(app, { ...conflict, busyLine: 'Busy: Maximilian - Quarterly strategy offsite with the whole leadership team 10:30-12:30' }), 'conflict worst')
-    const close = new CloseScreen(app, longPromise)
-    assertFits(app, close, 'close preparing')
-    assertFits(app, new PairScreen(app), 'pair')
-    assertFits(app, new NoteScreen(app, { viaMenu: true }), 'note')
-    assertFits(app, new LiveScreen(app), 'live without session')
-    assertFits(app, new ReceiptScreen(app, { to: longPerson.email, object: longPromise.object, personName: longPerson.displayName, kept: 120, total: 125 }), 'receipt worst')
+  for (const { st, view, page } of pages) {
+    it(st.name, () => {
+      expect(contentHeight(view.blocks)).toBeLessThanOrEqual(CONTENT_H)
+      for (const b of page.boxes) {
+        const inset = b.padding + (b.border?.width ?? 0)
+        expect(fits(b.content, b.w, b.h, inset), `${st.name}/${b.name}: ${b.content}`).toBe(true)
+        expect(b.content.length, 'firmware text limit').toBeLessThan(1000)
+      }
+      expect(page.boxes.filter(b => b.capture)).toHaveLength(1)
+      const hdr = page.boxes.find(b => b.name === 'hdr')!.content
+      if (st.demo !== false) expect(hdr.startsWith('DEMO | '), `${st.name} header: ${hdr}`).toBe(true)
+      // Key words are never cut in normal states; only the deliberate worst cases may show "...".
+      if (!LONG.test(st.name)) {
+        const cut = page.boxes.flatMap(b => b.content.split('\n')).filter(l => l.endsWith('...'))
+        const allowed = cut.filter(l =>
+          /Checking|Starting|Writing|Loading|Getting|Wrapping|Booking|Saving|Thinking|Reconnecting|Waiting|Retrying|not booking/.test(
+            l,
+          ),
+        )
+        expect(
+          cut.filter(l => !allowed.includes(l)),
+          st.name,
+        ).toEqual([])
+      }
+    })
+  }
+
+  it('one footer grammar: "<Gesture> <verb>" joined by " | ", gestures in the order Tap, Swipe, Hold, Release, 2x', () => {
+    const order = ['Tap', 'Swipe', 'Hold', 'Release', '2x']
+    for (const { st, page } of pages) {
+      const ftr = page.boxes.find(b => b.name === 'ftr')!.content
+      const parts = ftr.split(' | ')
+      if (!order.includes(parts[0]!.split(' ')[0]!)) {
+        // Non-interactive states (working, wrapping up) say what happens next instead.
+        expect(ftr, st.name).toMatch(/^[A-Z][a-z]/)
+        continue
+      }
+      const gestures = parts.map(p => p.split(' ')[0]!)
+      for (const g of gestures) expect(order, `${st.name}: ${ftr}`).toContain(g)
+      expect(
+        [...gestures].sort((a, b) => order.indexOf(a) - order.indexOf(b)),
+        `${st.name}: ${ftr}`,
+      ).toEqual(gestures)
+      expect(ftr, st.name).not.toMatch(/:/)
+    }
   })
 
-  it('the widest menu-free header still leaves the DEMO prefix', () => {
-    expect(textWidth('DEMO | REVIEW | Omar (Acme) | 3 items')).toBeLessThanOrEqual(INNER_W)
+  it('every fixed string in copy.ts fits one lens line', () => {
+    const walk = (v: unknown, path: string, out: [string, string][]) => {
+      if (typeof v === 'string') out.push([path, v])
+      else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${path}[${i}]`, out))
+      else if (v && typeof v === 'object')
+        for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`, out)
+      return out
+    }
+    const strings = walk(COPY, 'copy', [])
+    expect(strings.length).toBeGreaterThan(60)
+    // Long paragraphs (onboarding bodies) are wrapped by the screen; everything else is one line.
+    for (const [path, s] of strings)
+      if (!/\.body$|\.demo$|\.live$/.test(path))
+        expect(textWidth(s), `${path}: ${s}`).toBeLessThanOrEqual(TEXT_W)
+  })
+
+  it('copy functions stay inside a frame line with realistic long values', () => {
+    const long = 'Maximilian'
+    const samples = [
+      COPY.CARD.clash('Wed 12:30 PM', long),
+      COPY.CARD.option({ id: '1', kind: 'book_free', label: 'Free: 11:00 AM', startAt: null }, long),
+      COPY.CARD.option({ id: '2', kind: 'keep', label: `Keep ${long}, skip`, startAt: null }, long),
+      COPY.LIVE.reconnecting,
+      COPY.REVIEW.invites(1, long),
+      COPY.CLOSE.countdown(2),
+      COPY.CLOSE.kept(120, 125, long),
+      COPY.HOME.counts(99, 99, 99, 120),
+      COPY.PERSON.keptRate(120, 125, long),
+    ]
+    for (const s of samples) expect(textWidth(s), s).toBeLessThanOrEqual(FRAME_W)
   })
 })

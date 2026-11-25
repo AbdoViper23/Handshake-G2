@@ -1,7 +1,8 @@
 import type { App } from '../app.ts'
 import type { Input } from '../input.ts'
 import { ApiFailure } from '../net/api.ts'
-import type { View } from '../ui/layout.ts'
+import { MODE, NOTE, rec, STATUS } from '../ui/copy.ts'
+import { COLOR, type View } from '../ui/layout.ts'
 import { clock } from '../ui/format.ts'
 import { Screen, type HoldResult } from './base.ts'
 import { ReviewScreen } from './review.ts'
@@ -29,11 +30,20 @@ export class NoteScreen extends Screen {
   }
 
   view(): View {
-    if (this.state === 'processing') return { header: ['NOTE'], body: ['Processing...'], footer: '' }
+    if (this.state === 'processing') {
+      return {
+        header: [MODE.note],
+        blocks: [{ lines: [NOTE.thinking] }, { lines: [NOTE.thinkingDetail], color: COLOR.secondary }],
+        footer: NOTE.thinkingFooter,
+      }
+    }
     return {
-      header: ['NOTE', `● ${clock(this.app.env.now() - this.startedAt)}`],
-      body: ['Listening...', 'Say what was agreed and promised.'],
-      footer: this.opts.viaMenu ? 'Tap: finish | 2x: cancel' : 'Release to finish',
+      header: [MODE.note, rec(clock(this.app.env.now() - this.startedAt))],
+      blocks: [
+        { lines: [this.opts.viaMenu ? NOTE.listeningTap : NOTE.listeningHold] },
+        { lines: [NOTE.prompt, NOTE.example], color: COLOR.secondary },
+      ],
+      footer: this.opts.viaMenu ? NOTE.tapFooter : NOTE.holdFooter,
     }
   }
 
@@ -91,16 +101,25 @@ export class NoteScreen extends Screen {
     }
     this.chunks = []
     if (pcm.length < MIN_BYTES) {
-      this.app.replace(this, new (await import('./status.ts')).StatusScreen(this.app, 'Too short. Nothing saved.'))
+      this.app.replace(
+        this,
+        new (await import('./status.ts')).StatusScreen(this.app, STATUS.tooShort, MODE.notSaved),
+      )
       return
     }
     try {
       const r = await this.app.api.note(pcm)
       await this.app.store.setPendingReview(r.sessionId)
-      this.app.replace(this, new ReviewScreen(this.app, r.sessionId, r.counterpart, r.items))
+      this.app.replace(
+        this,
+        new ReviewScreen(this.app, r.sessionId, r.counterpart, r.items, null, r.heard ?? null),
+      )
     } catch (e) {
       const { StatusScreen } = await import('./status.ts')
-      this.app.replace(this, new StatusScreen(this.app, e instanceof ApiFailure ? e.lens : 'Note failed. Nothing saved.'))
+      this.app.replace(
+        this,
+        new StatusScreen(this.app, e instanceof ApiFailure ? e.lens : STATUS.noteFailed, MODE.notSaved),
+      )
     }
   }
 }

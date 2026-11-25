@@ -95,7 +95,18 @@ export class MockBridge implements Bridge {
     this.emit({ audioEvent: { audioPcm: pcm } })
   }
 
+  /** 'hdr' and 'ftr' are those lines; 'body' is every content container top to bottom (the whole lens body). */
   text(name: 'hdr' | 'body' | 'ftr'): string {
+    const boxes = this.page?.boxes ?? []
+    if (name !== 'body') return boxes.find(b => b.name === name)?.content ?? ''
+    return boxes
+      .filter(b => b.name !== 'hdr' && b.name !== 'ftr')
+      .sort((a, b) => a.y - b.y)
+      .map(b => b.content)
+      .join('\n')
+  }
+  /** One container by name ('body' is the input container only). */
+  box(name: string): string {
     return this.page?.boxes.find(b => b.name === name)?.content ?? ''
   }
   menuIds(): number[] {

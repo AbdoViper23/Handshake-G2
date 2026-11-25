@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { CURSOR, INDENT } from '../../apps/glasses/src/ui/layout.ts'
 import { speak, startStack, until } from './harness.ts'
 
 // The definition of "the product works": flows A-E of docs/02 through the real glasses app (MockBridge),
@@ -14,9 +15,11 @@ describe('hero flow (docs/02 flows A-E)', () => {
   it('S0 PAIR -> tap -> demo Home with DEMO header and the meeting happening now', async () => {
     await until(() => s.bridge.text('body').includes('Enter code'), 'pair code')
     s.bridge.tap()
+    await until(() => s.bridge.text('hdr') === 'DEMO | WELCOME | 1 of 3', 'first-run cards')
+    s.bridge.double() // skip onboarding
     await until(() => s.bridge.text('hdr').startsWith('DEMO | HANDSHAKE'), 'demo home')
     await until(() => s.bridge.text('body').includes('Omar (Acme)'), 'next meeting on home')
-    expect(s.bridge.text('body')).toContain('> Start listening')
+    expect(s.bridge.text('body')).toContain('▶ Start listening')
   })
 
   it('Listen: REC header with Omar, mic on, transcript from the scripted conversation', async () => {
@@ -29,13 +32,14 @@ describe('hero flow (docs/02 flows A-E)', () => {
   })
 
   it('Flow A: conflict card with free alternatives, cursor on Free 4:00 PM (D14)', async () => {
-    expect(s.bridge.text('hdr')).toBe('DEMO | CONFLICT | Tue 3:00 PM')
+    expect(s.bridge.text('hdr')).toMatch(/^DEMO \| CONFLICT \| REC \d\d:\d\d$/)
     expect(s.bridge.text('body').split('\n')).toEqual([
-      'Busy: Sara - Acme sync 2:30-3:30',
-      '> Free: 4:00 PM',
-      '  Free: 5:00 PM',
-      '  Book 3:00 anyway + note to Sara',
-      '  Keep Sara, skip',
+      'Tue 3:00 PM clashes with Sara',
+      'Sara - Acme sync 2:30-3:30',
+      `${CURSOR}Book Omar at 4:00 PM`,
+      `${INDENT}Book Omar at 5:00 PM`,
+      `${INDENT}Book 3:00 anyway, note to Sara`,
+      `${INDENT}Keep Sara, don't book`,
     ])
     await speak(s.bridge, 1) // "Tuesday at three works for me." -> deduped, same card stays
     expect(s.bridge.text('hdr')).toContain('CONFLICT')
@@ -45,24 +49,31 @@ describe('hero flow (docs/02 flows A-E)', () => {
     const world = s.ctx.demo.world(userId(s))
     s.bridge.tap()
     await until(() => s.bridge.text('body').includes('Booked Tue 4:00 PM with Omar'), 'booked toast')
-    expect(s.bridge.text('body')).toContain('Invite goes out on review')
-    expect(world.events.some(e => e.summary === 'Omar / Karim - follow-up' && e.start.toISOString() === new Date('2026-12-01T16:00:00+04:00').toISOString())).toBe(true)
+    expect(s.bridge.text('body')).toContain('No invite yet')
+    expect(
+      world.events.some(
+        e =>
+          e.summary === 'Omar / Karim - follow-up' &&
+          e.start.toISOString() === new Date('2026-12-01T16:00:00+04:00').toISOString(),
+      ),
+    ).toBe(true)
     expect(world.invitesSent).toEqual([])
-    await until(() => s.bridge.text('hdr').includes('REC'), 'back to live', 5000)
-    expect(s.bridge.text('body')).toContain('Caught: 1 meeting')
+    await until(() => s.bridge.text('body').includes('1 meeting caught'), 'back to live', 6000)
+    expect(s.bridge.text('hdr')).toMatch(/REC \d\d:\d\d \| Omar \(Acme\)/)
   })
 
   it('Flow B: promises both ways, End -> Review with 3 items', async () => {
     await speak(s.bridge, 3) // "let's do four" (already booked), deck by Thursday, intro to Sara
     await new Promise(r => setTimeout(r, 2500)) // commitment detector debounce (2 s)
-    s.bridge.tap() // Tap: end session
+    s.bridge.tap() // Tap stop and review
     await until(() => s.bridge.text('hdr').includes('REVIEW'), 'review screen', 15_000)
-    expect(s.bridge.text('hdr')).toBe('DEMO | REVIEW | Omar (Acme) | 3 items')
-    expect(s.bridge.text('body').split('\n')).toEqual([
-      '> [x] Meet Tue 4:00 PM (send invite)',
-      '  [x] You owe: deck by Thu',
-      '  [x] Omar owes: intro to Sara',
+    expect(s.bridge.text('hdr')).toBe('DEMO | REVIEW | Omar (Acme)')
+    expect(s.bridge.box('body').split('\n')).toEqual([
+      `${CURSOR}■ Meeting Tue 4:00 PM + invite`,
+      `${INDENT}■ You owe: deck by Thu`,
+      `${INDENT}■ Omar owes: intro to Sara`,
     ])
+    expect(s.bridge.text('body')).toContain('Save 3 of 3?')
     expect(s.bridge.micOn).toBe(false)
   })
 
@@ -86,18 +97,18 @@ describe('hero flow (docs/02 flows A-E)', () => {
     s.app.goHome()
     await until(() => s.bridge.text('body').includes('You owe: deck - 1d late'), 'late deck on home')
     const body = s.bridge.text('body').split('\n')
-    expect(body[0]).toMatch(/^NEXT \d{1,2}:\d{2} [AP]M - Omar \(Acme\)$/)
-    expect(body[1]).toBe('> You owe: deck - 1d late')
-    expect(body[2]).toBe('  Omar owes: intro to Sara')
+    expect(body[0]).toMatch(/^Omar \(Acme\) in \d+ min$/)
+    expect(body[1]).toBe(`${CURSOR}You owe: deck - 1d late`)
+    expect(body[2]).toBe(`${INDENT}Omar owes: intro to Sara`)
   })
 
   it('Flow D: tap opens the real email, hold + 2 s countdown sends exactly one email', async () => {
     const world = s.ctx.demo.world(userId(s))
     s.bridge.tap()
     await until(() => s.bridge.text('body').includes('File: Acme_deck_v3'), 'close screen')
-    expect(s.bridge.text('hdr')).toBe('DEMO | SEND? | deck to Omar')
+    expect(s.bridge.text('hdr')).toBe('DEMO | READY TO SEND | deck to Omar')
     expect(s.bridge.text('body')).toContain('To: omar@acme.example')
-    expect(s.bridge.text('body')).toContain('Subj: The deck, as promised')
+    expect(s.bridge.text('body')).toContain('Subject: The deck, as promised')
     const sentBefore = world.sentMail().length
     await new Promise(r => setTimeout(r, 700))
     s.bridge.holdStart()
@@ -105,8 +116,8 @@ describe('hero flow (docs/02 flows A-E)', () => {
     s.bridge.holdEnd()
     await until(() => s.bridge.text('body').includes('Sending in 2'), 'undo countdown')
     expect(world.sentMail().length).toBe(sentBefore) // nothing sent during the undo window
-    await until(() => s.bridge.text('body').includes('Kept with Omar: 2/2'), 'receipt', 6000)
-    expect(s.bridge.text('body')).toContain('Sent to omar@acme.example')
+    await until(() => s.bridge.text('body').includes('2 of 2 kept with Omar'), 'receipt', 6000)
+    expect(s.bridge.text('body')).toContain('To: omar@acme.example')
     const sent = world.sentMail().filter(m => m.subject === 'The deck, as promised')
     expect(sent).toHaveLength(1)
     expect(sent[0]?.snippet).toContain('https://docs.google.com/presentation/d/demo-acme-deck-v3/view')
@@ -115,7 +126,11 @@ describe('hero flow (docs/02 flows A-E)', () => {
   it("Flow E: Omar's intro email arrives, the verifier closes his promise and Home shows it", async () => {
     s.bridge.tap() // receipt -> home
     await until(() => s.bridge.text('hdr').startsWith('DEMO | HANDSHAKE'), 'home')
-    await s.app.api.demoInjectEmail({ from: 'omar@acme.example', subject: 'Intro: Karim <> Sara', snippet: 'Karim, meet Sara, who runs ops at Acme. Sara, Karim is the founder I mentioned...' })
+    await s.app.api.demoInjectEmail({
+      from: 'omar@acme.example',
+      subject: 'Intro: Karim <> Sara',
+      snippet: 'Karim, meet Sara, who runs ops at Acme. Sara, Karim is the founder I mentioned...',
+    })
     expect(await s.app.api.verifyRun()).toMatchObject({ closed: 1 })
     s.app.goHome()
     await until(() => s.bridge.text('body').includes('Omar kept: intro to Sara'), 'kept line on home')
@@ -124,5 +139,8 @@ describe('hero flow (docs/02 flows A-E)', () => {
 })
 
 function userId(st: Awaited<ReturnType<typeof startStack>>): string {
-  return [...(st.ctx.live as unknown as { sessions: Map<string, { user: { id: string } }> }).sessions.values()][0]?.user.id ?? ''
+  return (
+    [...(st.ctx.live as unknown as { sessions: Map<string, { user: { id: string } }> }).sessions.values()][0]
+      ?.user.id ?? ''
+  )
 }

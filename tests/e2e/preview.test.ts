@@ -27,12 +27,14 @@ describe.skipIf(!built)('/preview in a real browser (S3)', () => {
   it('shows S0 PAIR, Enter enters demo mode, Enter starts listening, silent frames reach the conflict card', async () => {
     await expect.poll(lens, { timeout: 15_000 }).toContain('Enter code')
     await page.keyboard.press('Enter')
+    await expect.poll(lens, { timeout: 10_000 }).toContain('DEMO | WELCOME')
+    await page.keyboard.press('Backspace') // skip onboarding
     await expect.poll(lens, { timeout: 10_000 }).toContain('DEMO | HANDSHAKE')
     await expect.poll(lens, { timeout: 10_000 }).toContain('Start listening')
     await page.keyboard.press('Enter')
     await expect.poll(lens, { timeout: 10_000 }).toContain('REC')
-    await expect.poll(lens, { timeout: 20_000 }).toContain('CONFLICT | Tue 3:00 PM')
-    expect(await lens()).toContain('> Free: 4:00 PM')
+    await expect.poll(lens, { timeout: 20_000 }).toContain('Tue 3:00 PM clashes with Sara')
+    expect(await lens()).toContain('▶ Book Omar at 4:00 PM')
     await page.screenshot({ path: 'docs/screenshots/preview-conflict.png' })
   })
 })

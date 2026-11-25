@@ -3,10 +3,19 @@ import * as chrono from 'chrono-node'
 import type { CardOption, ConflictCard, SlotOkCard } from '@handshake/shared'
 import { primaryOtherAttendee } from '../calendar/rules.ts'
 import type { CalEvent } from '../google/types.ts'
-import { formatDayTime, formatShortTime, formatTime, startOfDay, toIsoWithOffset, tzOffsetMinutes } from '../lib/time.ts'
+import {
+  formatDayTime,
+  formatShortTime,
+  formatTime,
+  startOfDay,
+  toIsoWithOffset,
+  tzOffsetMinutes,
+} from '../lib/time.ts'
 
-export const SCHEDULING_KEYWORDS = /\b(meet|meeting|call|catch up|follow[- ]up|sync|coffee|lunch|dinner|works for me|let'?s do|let us do|how about|what about)\b/i
-const SPOKEN_TIME = /\b(at|do|around|make it|say)\s+(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|\d{1,2})\b|\b\d{1,2}(:\d{2})?\s*(am|pm|a\.m\.|p\.m\.)/i
+export const SCHEDULING_KEYWORDS =
+  /\b(meet|meeting|call|catch up|follow[- ]up|sync|coffee|lunch|dinner|works for me|let'?s do|let us do|how about|what about)\b/i
+const SPOKEN_TIME =
+  /\b(at|do|around|make it|say)\s+(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|\d{1,2})\b|\b\d{1,2}(:\d{2})?\s*(am|pm|a\.m\.|p\.m\.)/i
 
 export const CONFLICT_TIMEOUT_MS = 20_000
 export const SLOT_OK_TIMEOUT_MS = 10_000
@@ -16,7 +25,11 @@ export const SLOT_OK_TIMEOUT_MS = 10_000
  * or the text matches the scheduling keywords. Also returns the day to prefetch from the calendar.
  */
 export function prefilter(text: string, now: Date, tz: string): { trigger: boolean; day: Date | null } {
-  const results = chrono.parse(text, { instant: now, timezone: tzOffsetMinutes(now, tz) }, { forwardDate: true })
+  const results = chrono.parse(
+    text,
+    { instant: now, timezone: tzOffsetMinutes(now, tz) },
+    { forwardDate: true },
+  )
   // Prefer an explicit weekday ("next week, Tuesday" -> Tuesday, not next week's same weekday).
   const dated = results.find(r => r.start.isCertain('weekday')) ?? results.find(r => r.start.isCertain('day'))
   const timed = results.some(r => r.start.isCertain('hour'))
@@ -39,25 +52,44 @@ export function busyLine(ev: CalEvent, tz: string): string {
   const other = primaryOtherAttendee(ev)
   const first = other ? firstName(other.name) : null
   const range = `${formatShortTime(ev.start, tz)}-${formatShortTime(ev.end, tz)}`
-  return first ? `Busy: ${first} - ${shortSummary(ev.summary, first)} ${range}` : `Busy: ${shortSummary(ev.summary, null)} ${range}`
+  return first
+    ? `Busy: ${first} - ${shortSummary(ev.summary, first)} ${range}`
+    : `Busy: ${shortSummary(ev.summary, null)} ${range}`
 }
 
 /**
  * Conflict card (docs/03 S3, D14): free alternatives first, then "Book <time> anyway + note to <X>", then "Keep <X>, skip".
  * The cursor starts on the first free alternative, or on "Keep" when there is none. Never on a double-booking.
  */
-export function buildConflictCard(args: { slot: Date; conflict: CalEvent; alternatives: Date[]; tz: string }): ConflictCard {
+export function buildConflictCard(args: {
+  slot: Date
+  conflict: CalEvent
+  alternatives: Date[]
+  tz: string
+}): ConflictCard {
   const { slot, conflict, alternatives, tz } = args
   const other = primaryOtherAttendee(conflict)
   const first = other ? firstName(other.name) : null
-  const options: CardOption[] = alternatives.map(a => ({ id: randomUUID(), kind: 'book_free', label: `Free: ${formatTime(a, tz)}`, startAt: toIsoWithOffset(a, tz) }))
+  const options: CardOption[] = alternatives.map(a => ({
+    id: randomUUID(),
+    kind: 'book_free',
+    label: `Free: ${formatTime(a, tz)}`,
+    startAt: toIsoWithOffset(a, tz),
+  }))
   options.push({
     id: randomUUID(),
     kind: 'book_anyway',
-    label: first ? `Book ${formatShortTime(slot, tz)} anyway + note to ${first}` : `Book ${formatShortTime(slot, tz)} anyway`,
+    label: first
+      ? `Book ${formatShortTime(slot, tz)} anyway + note to ${first}`
+      : `Book ${formatShortTime(slot, tz)} anyway`,
     startAt: toIsoWithOffset(slot, tz),
   })
-  options.push({ id: randomUUID(), kind: 'keep', label: first ? `Keep ${first}, skip` : 'Keep existing, skip', startAt: null })
+  options.push({
+    id: randomUUID(),
+    kind: 'keep',
+    label: first ? `Keep ${first}, skip` : 'Keep existing, skip',
+    startAt: null,
+  })
   return {
     type: 'conflict',
     cardId: randomUUID(),
@@ -71,7 +103,11 @@ export function buildConflictCard(args: { slot: Date; conflict: CalEvent; altern
 }
 
 /** Free slot after an agreed time (docs/03 S4). Auto-dismiss default: not booked. */
-export function buildSlotOkCard(args: { slot: Date; counterpartFirst: string | null; tz: string }): SlotOkCard {
+export function buildSlotOkCard(args: {
+  slot: Date
+  counterpartFirst: string | null
+  tz: string
+}): SlotOkCard {
   const { slot, counterpartFirst, tz } = args
   return {
     type: 'slot_ok',
@@ -79,7 +115,12 @@ export function buildSlotOkCard(args: { slot: Date; counterpartFirst: string | n
     slotStart: toIsoWithOffset(slot, tz),
     slotLabel: formatDayTime(slot, tz),
     options: [
-      { id: randomUUID(), kind: 'book', label: `Book ${counterpartFirst ? `${counterpartFirst} ` : ''}${formatDayTime(slot, tz)}`, startAt: toIsoWithOffset(slot, tz) },
+      {
+        id: randomUUID(),
+        kind: 'book',
+        label: `Book ${counterpartFirst ? `${counterpartFirst} ` : ''}${formatDayTime(slot, tz)}`,
+        startAt: toIsoWithOffset(slot, tz),
+      },
       { id: randomUUID(), kind: 'skip', label: 'Skip', startAt: null },
     ],
     defaultIndex: 0,

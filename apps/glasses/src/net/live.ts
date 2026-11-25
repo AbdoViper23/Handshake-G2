@@ -26,7 +26,13 @@ export class LiveClient {
     ws.binaryType = 'arraybuffer'
     this.ws = ws
     ws.onopen = () => {
-      ws.send(JSON.stringify({ type: 'hello', token: this.token, sessionId: this.sessionId } satisfies LiveClientMsg))
+      ws.send(
+        JSON.stringify({
+          type: 'hello',
+          token: this.token,
+          sessionId: this.sessionId,
+        } satisfies LiveClientMsg),
+      )
       for (const m of this.queue) ws.send(m)
       this.queue = []
     }

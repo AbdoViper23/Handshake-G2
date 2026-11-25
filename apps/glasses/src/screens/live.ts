@@ -1,40 +1,71 @@
 import type { LiveServerMsg, Person } from '@handshake/shared'
 import type { Input } from '../input.ts'
-import { COLOR, type View } from '../ui/layout.ts'
-import { withCursor } from '../ui/layout.ts'
-import { clock, personLabel, plural } from '../ui/format.ts'
+import { CAUGHT_MS } from '../live-controller.ts'
+import { LIVE, MODE, personAlts, rec } from '../ui/copy.ts'
+import { fitWords, tailWords } from '../ui/fit.ts'
+import { COLOR, TEXT_W, withCursor, type View } from '../ui/layout.ts'
+import { clock } from '../ui/format.ts'
 import { Cursor, Screen } from './base.ts'
 
-/** S2 LIVE: REC timer, transcript tail, counters. Tap ends the session. "Who?" picker when no counterpart. */
+/**
+ * S2 LIVE: REC timer (1 Hz), one status line (listening, checking calendar, caught, reconnecting), the last words
+ * heard (dim) and what has been caught. Tap ends the session. "Who?" picker when there is no counterpart.
+ */
 export class LiveScreen extends Screen {
   readonly name = 'live' as const
   private timer: unknown = null
   private recent: Person[] = []
   private picker = new Cursor()
 
+  private pickerItems(): string[] {
+    return [...this.recent.map(p => personAlts(p)[0]!), LIVE.someoneElse]
+  }
+
   view(): View {
     const live = this.app.live
-    if (!live) return { header: ['REC'], body: ['Session ended.'], footer: 'Tap: home' }
-    const header = [`REC ${clock(this.app.env.now() - live.startedAt)}`, personLabel(live.counterpart)]
-    if (live.ending) return { header, body: ['Finishing...', 'Building your review.'], footer: '' }
-    const body: string[] = []
-    if (!live.counterpart && this.recent.length > 0) {
-      body.push('Who are you with?')
-      body.push(...withCursor(this.recent.map(p => personLabel(p)).slice(0, 4), this.picker.index))
-      return { header, body, footer: 'Tap: pick | Swipe: next | Menu: end' }
+    if (!live) return { header: [MODE.app], blocks: [{ lines: [LIVE.ended] }], footer: LIVE.endedFooter }
+    const who = personAlts(live.counterpart)
+    if (live.ending) {
+      return {
+        header: [MODE.saving, who],
+        blocks: [{ lines: [LIVE.endingTitle] }, { lines: [LIVE.endingDetail], color: COLOR.secondary }],
+        footer: LIVE.endingFooter,
+      }
     }
-    body.push(live.tail ? `...${live.tail.slice(-60)}` : 'Listening...')
-    body.push(`Caught: ${plural(live.counts.meetings, 'meeting')} - ${plural(live.counts.promises, 'promise')}`)
-    if (live.status) body.push(live.status)
-    return { header, body, footer: 'Tap: end session', bodyColor: COLOR.primary }
+    const header = [rec(clock(this.app.env.now() - live.startedAt)), who]
+    if (!live.counterpart && this.recent.length > 0) {
+      return {
+        header,
+        blocks: [
+          { lines: [LIVE.whoTitle] },
+          { lines: withCursor(this.pickerItems(), this.picker.index), frame: true },
+        ],
+        footer: LIVE.whoFooter,
+      }
+    }
+    const caught =
+      live.caught && this.app.env.now() - live.caught.at < CAUGHT_MS ? LIVE.caught(live.caught.text) : null
+    const status = live.status ?? live.checking ?? caught ?? LIVE.listening
+    const heard = live.tail ? tailWords(`"${live.tail}"`, 2, TEXT_W) : [LIVE.hint]
+    const counts = LIVE.counts(live.counts.meetings, live.counts.promises)
+    return {
+      header,
+      blocks: [
+        { lines: [fitWords(status, TEXT_W)], color: COLOR.primary },
+        { lines: heard, color: COLOR.secondary, rows: 2, capture: true },
+        { lines: [counts ? `${counts} caught` : LIVE.nothingYet], color: COLOR.secondary },
+      ],
+      footer: LIVE.footer,
+    }
   }
 
   override async onEnter(): Promise<void> {
+    // 1 Hz: only the header (REC timer) and an expiring "Caught" line change, so these are in-place upgrades.
     if (this.timer === null) this.timer = this.app.env.setInterval(() => void this.app.render(), 1000)
     if (this.app.live && !this.app.live.counterpart) {
       try {
         this.recent = (await this.app.api.recentPeople()).people.slice(0, 4)
-        this.picker.set(this.recent.length)
+        this.picker.set(this.recent.length + 1)
         await this.app.render()
       } catch {
         this.recent = []
@@ -61,6 +92,7 @@ export class LiveScreen extends Screen {
       else if (i.type === 'tap') {
         const p = this.recent[this.picker.index]
         if (p) live.setCounterpart(p)
+        else this.recent = [] // "Someone else": keep listening without a name
       } else return
       await this.app.render()
       return

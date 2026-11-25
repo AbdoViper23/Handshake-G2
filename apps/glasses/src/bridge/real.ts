@@ -63,7 +63,12 @@ export class RealBridge implements Bridge {
 
   upgradeText(id: number, name: string, content: string, color?: number): Promise<boolean> {
     return this.sdk.textContainerUpgrade(
-      new TextContainerUpgrade({ containerID: id, containerName: name, content, ...(color === undefined ? {} : { textColor: color }) }),
+      new TextContainerUpgrade({
+        containerID: id,
+        containerName: name,
+        content,
+        ...(color === undefined ? {} : { textColor: color }),
+      }),
     )
   }
 

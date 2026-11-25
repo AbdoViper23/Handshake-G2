@@ -1,9 +1,23 @@
 import { randomUUID } from 'node:crypto'
-import { ReportSession, type CommitmentItem, type ReviewItem, type ReviewMeeting, type ReviewPromise } from '@handshake/shared'
+import {
+  ReportSession,
+  type CommitmentItem,
+  type ReviewItem,
+  type ReviewMeeting,
+  type ReviewPromise,
+} from '@handshake/shared'
 import type { User } from '../db/schema.ts'
 import { LlmUnavailable, TIMEOUTS, type LlmClient } from '../ai/llm.ts'
 import { SESSION_SYSTEM, sessionUser, type ConversationContext } from '../ai/prompts.ts'
-import { dayDiff, formatDayTime, formatMonthDay, formatWeekday, parseIsoInTz, startOfDay, toIsoWithOffset } from '../lib/time.ts'
+import {
+  dayDiff,
+  formatDayTime,
+  formatMonthDay,
+  formatWeekday,
+  parseIsoInTz,
+  startOfDay,
+  toIsoWithOffset,
+} from '../lib/time.ts'
 import type { SessionLog } from './session.ts'
 import type { MeetingState, RescheduleNote } from './pipeline.ts'
 import { mergeCommitment, quoteInTranscript } from './pipeline.ts'
@@ -29,7 +43,9 @@ interface Deps {
 
 function hintLines(h: LiveHints, tz: string): string[] {
   return [
-    ...h.meetings.map(m => `meeting ${formatDayTime(m.start, tz)}${m.calendarEventId ? ' (already booked)' : ''}`),
+    ...h.meetings.map(
+      m => `meeting ${formatDayTime(m.start, tz)}${m.calendarEventId ? ' (already booked)' : ''}`,
+    ),
     ...h.commitments.map(c => `${c.direction}: ${c.dedupe_key}${c.due_text ? ` by ${c.due_text}` : ''}`),
   ]
 }
@@ -43,7 +59,11 @@ function shortDue(due: Date, now: Date, tz: string): string {
  * Final extraction (docs/07 §3) with the smart model over the whole text, merged with what live detection found.
  * Falls back to the live items when Claude is unavailable. Returns at most 5 items, meetings first.
  */
-export async function extractReview(d: Deps, ctx: ConversationContext | null, hints: LiveHints): Promise<ReviewItem[]> {
+export async function extractReview(
+  d: Deps,
+  ctx: ConversationContext | null,
+  hints: LiveHints,
+): Promise<ReviewItem[]> {
   const tz = d.user.tz
   const now = d.now()
   let final = null
@@ -77,15 +97,28 @@ export async function extractReview(d: Deps, ctx: ConversationContext | null, hi
     const start = parseIsoInTz(fm.start_iso, tz)
     if (!start || start <= now || !quoteInTranscript(fm.quote, lines)) continue
     const prev = perDay.get(dayOf(start))
-    if (!prev || fm.status === 'agreed' || prev.fm.status !== 'agreed') perDay.set(dayOf(start), { start, fm })
+    if (!prev || fm.status === 'agreed' || prev.fm.status !== 'agreed')
+      perDay.set(dayOf(start), { start, fm })
   }
   for (const { start, fm } of perDay.values()) {
     // A meeting already booked that day (e.g. 4:00 after "actually four is better") supersedes the final pass.
     if (bookedDays.has(dayOf(start))) continue
-    if (hints.meetings.some(m => sameSlot(m.start, start)) || meetings.some(m => sameSlot(new Date(m.startAt), start))) continue
+    if (
+      hints.meetings.some(m => sameSlot(m.start, start)) ||
+      meetings.some(m => sameSlot(new Date(m.startAt), start))
+    )
+      continue
     meetings.push(
       meetingItem(
-        { id: randomUUID(), calendarEventId: null, start, durationMin: fm.duration_min > 0 ? fm.duration_min : 30, title: fm.title, quote: fm.quote, confidence: fm.confidence },
+        {
+          id: randomUUID(),
+          calendarEventId: null,
+          start,
+          durationMin: fm.duration_min > 0 ? fm.duration_min : 30,
+          title: fm.title,
+          quote: fm.quote,
+          confidence: fm.confidence,
+        },
         tz,
         hasInvitee,
       ),

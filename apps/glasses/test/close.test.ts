@@ -4,23 +4,44 @@ import { CloseScreen } from '../src/screens/close.ts'
 import { flush, makeApp } from './harness.ts'
 
 const deck: PromiseView = {
-  id: 'pr-1', direction: 'user_owes', action: 'send', object: 'deck', personId: 'p-omar', personName: 'Omar Said',
-  dueAt: null, dueLabel: '1d late', late: true, status: 'open', evidenceUrl: null, keptAt: null,
+  id: 'pr-1',
+  direction: 'user_owes',
+  action: 'send',
+  object: 'deck',
+  personId: 'p-omar',
+  personName: 'Omar Said',
+  dueAt: null,
+  dueLabel: '1d late',
+  late: true,
+  status: 'open',
+  evidenceUrl: null,
+  keptAt: null,
 }
 
 function closeRoutes(log: string[], opts: { failPrepare?: () => boolean } = {}) {
   let n = 0
   return {
     'POST /v1/promises/:id/close/prepare': (body: unknown) => {
-      if (opts.failPrepare?.()) return { status: 504, json: { error: { code: 'timeout', message: 'x', lens: 'Server slow. Nothing changed.' } } }
+      if (opts.failPrepare?.())
+        return {
+          status: 504,
+          json: { error: { code: 'timeout', message: 'x', lens: 'Server slow. Nothing changed.' } },
+        }
       n++
       const fileId = (body as { fileId: string | null }).fileId
       log.push(`prepare:${fileId ?? 'auto'}`)
       return {
         json: {
-          draftId: `d${n}`, to: 'omar@acme.example', subject: 'The deck, as promised', firstLine: 'Hi Omar, great talking today.',
+          draftId: `d${n}`,
+          to: 'omar@acme.example',
+          subject: 'The deck, as promised',
+          firstLine: 'Hi Omar, great talking today.',
           file: { id: fileId ?? 'f1', name: fileId === 'f2' ? 'Acme_pricing_2026' : 'Acme_deck_v3' },
-          files: [{ id: 'f1', name: 'Acme_deck_v3' }, { id: 'f2', name: 'Acme_pricing_2026' }], fileShared: true,
+          files: [
+            { id: 'f1', name: 'Acme_deck_v3' },
+            { id: 'f2', name: 'Acme_pricing_2026' },
+          ],
+          fileShared: true,
         },
       }
     },
@@ -47,7 +68,7 @@ describe('close: no send without hold plus 2 s undo (critical test 1)', () => {
     const { bridge } = await openClose([])
     const body = bridge.text('body')
     expect(body).toContain('To: omar@acme.example')
-    expect(body).toContain('Subj: The deck, as promised')
+    expect(body).toContain('Subject: The deck, as promised')
     expect(body).toContain('"Hi Omar, great talking today."')
     expect(body).toContain('File: Acme_deck_v3')
   })
@@ -103,7 +124,7 @@ describe('close: no send without hold plus 2 s undo (critical test 1)', () => {
     expect(log.filter(l => l.startsWith('send'))).toEqual([])
     await env.advance(1000)
     expect(log.filter(l => l.startsWith('send'))).toEqual(['send:d1'])
-    expect(bridge.text('body')).toContain('Kept with Omar: 2/2')
+    expect(bridge.text('body')).toContain('2 of 2 kept with Omar')
     await env.advance(5000)
     expect(log.filter(l => l.startsWith('send'))).toHaveLength(1)
   })
@@ -135,7 +156,7 @@ describe('close: no send without hold plus 2 s undo (critical test 1)', () => {
     expect(log).toContain('cancel:d1')
     app.back()
     await env.advance(5000)
-    expect(bridge.text('body')).toContain('Not sent')
+    expect(bridge.text('body')).toContain('Nothing was sent')
     expect(log.filter(l => l.startsWith('send'))).toEqual([])
   })
 

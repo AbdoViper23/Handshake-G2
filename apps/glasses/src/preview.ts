@@ -57,7 +57,8 @@ export function mountPreview(bridge: MockBridge, getApp: () => App | null): void
     draw(ctx, bridge)
     // Screen readers and automated checks read the lens text here.
     if (textEl) textEl.textContent = (bridge.page?.boxes ?? []).map(b => b.content).join('\n')
-    if (menuEl) menuEl.textContent = ` (menu: ${(bridge.page?.menu ?? []).map(m => `${m.id} ${m.name}`).join(', ')})`
+    if (menuEl)
+      menuEl.textContent = ` (menu: ${(bridge.page?.menu ?? []).map(m => `${m.id} ${m.name}`).join(', ')})`
   }
 
   let frames: ReturnType<typeof setInterval> | null = null
@@ -67,7 +68,8 @@ export function mountPreview(bridge: MockBridge, getApp: () => App | null): void
       clearInterval(frames)
       frames = null
     }
-    if (micEl) micEl.textContent = bridge.micOn ? '● Mic on (silent frames drive the scripted demo)' : 'Mic off'
+    if (micEl)
+      micEl.textContent = bridge.micOn ? '● Mic on (silent frames drive the scripted demo)' : 'Mic off'
   }, 200)
 
   // Demo controls (docs/13 demo-only endpoints): advance the demo clock, inject Omar's email, reset the seed.
@@ -82,7 +84,11 @@ export function mountPreview(bridge: MockBridge, getApp: () => App | null): void
       try {
         if (b.dataset.act === 'later') await app.api.demoAdvance(2)
         else if (b.dataset.act === 'intro') {
-          await app.api.demoInjectEmail({ from: 'omar@acme.example', subject: 'Intro: Karim <> Sara', snippet: 'Karim, meet Sara, who runs ops at Acme. Sara, Karim is the founder I mentioned...' })
+          await app.api.demoInjectEmail({
+            from: 'omar@acme.example',
+            subject: 'Intro: Karim <> Sara',
+            snippet: 'Karim, meet Sara, who runs ops at Acme. Sara, Karim is the founder I mentioned...',
+          })
           await app.api.verifyRun()
         } else await app.api.demoReset()
         if (status) status.textContent = 'Done.'

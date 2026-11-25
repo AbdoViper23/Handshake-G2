@@ -79,16 +79,19 @@ export class LiveSession {
       this.send({ type: 'status', level: 'error', text: 'Transcription not set up. Nothing recorded.' })
       return
     }
-    const keyterms = [this.counterpart?.displayName, this.counterpart?.company].filter((k): k is string => !!k)
+    const keyterms = [this.counterpart?.displayName, this.counterpart?.company].filter(
+      (k): k is string => !!k,
+    )
     this.stt = this.sttFactory({
       keyterms,
       events: {
         onTranscript: (text, final) => this.queueTranscript(text, final),
-        onUtterance: u => this.enqueue(async () => {
-          const withHint: Utterance = this.roleHint ? { ...u, roleHint: this.roleHint } : u
-          this.utterances.push(withHint)
-          await this.pipeline.onUtterance(this, withHint)
-        }),
+        onUtterance: u =>
+          this.enqueue(async () => {
+            const withHint: Utterance = this.roleHint ? { ...u, roleHint: this.roleHint } : u
+            this.utterances.push(withHint)
+            await this.pipeline.onUtterance(this, withHint)
+          }),
         onUtteranceEnd: () => this.enqueue(() => this.pipeline.onUtteranceEnd(this)),
         onError: message => {
           this.log.warn({ sessionId: this.id, message }, 'stt error')
@@ -100,7 +103,9 @@ export class LiveSession {
 
   /** Detector work runs strictly in order so cards follow the conversation. */
   enqueue(fn: () => Promise<void>): void {
-    this.queue = this.queue.then(fn).catch(err => this.log.warn({ sessionId: this.id, err: String(err) }, 'pipeline error'))
+    this.queue = this.queue
+      .then(fn)
+      .catch(err => this.log.warn({ sessionId: this.id, err: String(err) }, 'pipeline error'))
   }
 
   /** Waits for all queued detector work (used by tests and before the final extraction). */
@@ -124,8 +129,14 @@ export class LiveSession {
     if (this.socket && this.socket.readyState === 1) this.socket.send(JSON.stringify(msg))
   }
 
-  sendCounts(): void {
-    this.send({ type: 'counts', meetings: this.counts.meetings, promises: this.counts.promises })
+  /** `last`: short label of what was just caught, shown on the lens as "Caught: <last>". */
+  sendCounts(last?: string): void {
+    this.send({
+      type: 'counts',
+      meetings: this.counts.meetings,
+      promises: this.counts.promises,
+      ...(last ? { last: last.slice(0, 80) } : {}),
+    })
   }
 
   private queueTranscript(text: string, final: boolean): void {
@@ -176,7 +187,12 @@ export class LiveSession {
         type: 'review',
         sessionId: this.id,
         counterpart: this.counterpart
-          ? { id: this.counterpart.id, displayName: this.counterpart.displayName, email: this.counterpart.email, company: this.counterpart.company }
+          ? {
+              id: this.counterpart.id,
+              displayName: this.counterpart.displayName,
+              email: this.counterpart.email,
+              company: this.counterpart.company,
+            }
           : null,
         items,
       })

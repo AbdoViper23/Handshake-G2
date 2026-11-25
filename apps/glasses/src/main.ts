@@ -7,7 +7,9 @@ import { browserEnv } from './env.ts'
 
 // Served by our server under /preview/: talk to the same origin. Otherwise the build-time values.
 const SAME_ORIGIN = location.pathname.startsWith('/preview')
-const API_BASE = SAME_ORIGIN ? location.origin : ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:8787')
+const API_BASE = SAME_ORIGIN
+  ? location.origin
+  : ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:8787')
 const WS_URL = SAME_ORIGIN
   ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/v1/live`
   : ((import.meta.env.VITE_WS_URL as string | undefined) ?? 'ws://localhost:8787/v1/live')
@@ -34,7 +36,13 @@ function statusPage(text: string): void {
 
 const { bridge, preview } = await pickBridge()
 const gallery = import.meta.env.DEV ? new URLSearchParams(location.search).get('gallery') : null
-const app = new App({ bridge, env: browserEnv, apiBase: API_BASE, wsUrl: WS_URL, log: m => console.info(`[handshake] ${m}`) })
+const app = new App({
+  bridge,
+  env: browserEnv,
+  apiBase: API_BASE,
+  wsUrl: WS_URL,
+  log: m => console.info(`[handshake] ${m}`),
+})
 if (preview) {
   const { mountPreview } = await import('./preview.ts')
   mountPreview(preview, () => app)

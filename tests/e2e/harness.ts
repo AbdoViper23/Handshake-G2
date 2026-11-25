@@ -29,11 +29,21 @@ export async function startStack(services: ServiceOverrides = {}) {
   const db = await openDb({})
   const started = Date.now()
   const clock = new Clock(() => new Date(T0.getTime() + (Date.now() - started)))
-  const { app: server, ctx } = await buildApp(log => makeContext(config, db.db, clock, log, { demoStt: fakeSttFactory(undefined, BYTES_PER_LINE), ...services }))
+  const { app: server, ctx } = await buildApp(log =>
+    makeContext(config, db.db, clock, log, {
+      demoStt: fakeSttFactory(undefined, BYTES_PER_LINE),
+      ...services,
+    }),
+  )
   await server.listen({ port: 0, host: '127.0.0.1' })
   const port = (server.server.address() as AddressInfo).port
   const bridge = new MockBridge()
-  const app = new App({ bridge, env: realEnv, apiBase: `http://127.0.0.1:${port}`, wsUrl: `ws://127.0.0.1:${port}/v1/live` })
+  const app = new App({
+    bridge,
+    env: realEnv,
+    apiBase: `http://127.0.0.1:${port}`,
+    wsUrl: `ws://127.0.0.1:${port}/v1/live`,
+  })
   return {
     server,
     ctx,

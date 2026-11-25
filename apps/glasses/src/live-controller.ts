@@ -1,8 +1,11 @@
 import type { Card, LiveServerMsg, Person } from '@handshake/shared'
 import type { App } from './app.ts'
 import { LiveClient } from './net/live.ts'
+import { LIVE } from './ui/copy.ts'
 
 const GRACE_MS = 120_000 // server keeps the session 120 s after a disconnect (docs/04)
+/** How long "Caught: ..." stays on the Live screen. */
+export const CAUGHT_MS = 5000
 
 /** Owns one live session on the glasses side: socket, mic, transcript tail, counters, cards. */
 export class LiveController {
@@ -12,6 +15,10 @@ export class LiveController {
   counts = { meetings: 0, promises: 0 }
   ending = false
   status: string | null = null
+  /** "Checking your calendar for Tue..." from the moment a date is heard until the card or a clear. */
+  checking: string | null = null
+  /** Last thing caught, shown as "Caught: ..." for CAUGHT_MS without taking focus. */
+  caught: { text: string; at: number } | null = null
   private client: LiveClient | null = null
   private stopped = false
   private dropStartedAt: number | null = null
@@ -73,7 +80,7 @@ export class LiveController {
       this.app.goHome()
       return
     }
-    this.status = 'Reconnecting...'
+    this.status = LIVE.reconnecting
     void this.app.render()
     const delay = Math.min(30_000, 1000 * 2 ** this.retry++)
     this.retryTimer = this.app.env.setTimeout(() => this.reconnect(), delay)
@@ -93,8 +100,13 @@ export class LiveController {
         return
       case 'counts':
         this.counts = { meetings: m.meetings, promises: m.promises }
+        if (m.last) this.caught = { text: m.last, at: this.app.env.now() }
+        break
+      case 'checking':
+        this.checking = m.text
         break
       case 'card':
+        this.checking = null
         void this.showCard(m.card)
         return
       case 'review':

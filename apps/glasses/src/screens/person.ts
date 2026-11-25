@@ -2,8 +2,9 @@ import type { PersonRes, PromiseView } from '@handshake/shared'
 import type { App } from '../app.ts'
 import type { Input } from '../input.ts'
 import { ApiFailure } from '../net/api.ts'
-import type { View } from '../ui/layout.ts'
-import { firstName } from '../ui/format.ts'
+import { firstName, MODE, PERSON, personAlts, promiseParts } from '../ui/copy.ts'
+import { firstFit, fitKeepTail } from '../ui/fit.ts'
+import { COLOR, CURSOR, FRAME_W, INDENT, TEXT_W, type View } from '../ui/layout.ts'
 import { Cursor, Screen } from './base.ts'
 
 /** S6 PERSON: what you owe them and what they owe you, with your keep rate. Hold asks a question (S11). */
@@ -16,6 +17,8 @@ export class PersonScreen extends Screen {
   constructor(
     app: App,
     private readonly personId: string,
+    /** Known name (from the promise that was tapped) so the title is right while loading. */
+    private readonly knownName: string | null = null,
   ) {
     super(app)
   }
@@ -26,21 +29,48 @@ export class PersonScreen extends Screen {
 
   view(): View {
     const d = this.data
-    if (!d) return { header: ['PERSON'], body: [this.error ?? 'Loading...'], footer: '2x: back' }
-    const header = [firstName(d.person.displayName).toUpperCase(), d.person.company ?? '', `kept ${d.kept}/${d.total}`]
-    const sel = this.items()[this.cursor.index]
-    const line = (p: PromiseView) => `${p === sel ? '> ' : '  '}${p.object}${p.dueLabel ? ` - ${p.dueLabel}` : ' - pending'}`
-    const body = ['YOU OWE', ...(d.youOwe.length ? d.youOwe.slice(0, 2).map(line) : ['  nothing open'])]
-    body.push('THEY OWE', ...(d.theyOwe.length ? d.theyOwe.slice(0, 2).map(line) : ['  nothing open']))
-    return { header, body, footer: 'Tap: act | Hold: ask | 2x: back' }
+    const name = d ? personAlts(d.person) : this.knownName ? [firstName(this.knownName)] : [PERSON.loading]
+    const title = firstFit(
+      d?.person.company ? [`${d.person.displayName}, ${d.person.company}`, ...name] : name,
+      TEXT_W,
+    )
+    if (!d) {
+      const blocks: View['blocks'] = [
+        { lines: [title] },
+        { lines: [this.error ?? PERSON.loading], color: COLOR.secondary, capture: true },
+      ]
+      if (this.error) blocks.push({ lines: [PERSON.errorDetail], color: COLOR.secondary })
+      return { header: [MODE.person], blocks, footer: PERSON.footer(null) }
+    }
+    const items = this.items()
+    const first = firstName(d.person.displayName)
+    const lines = items.map((p, i) => {
+      const { head, tail } = promiseParts(p, d.person.id)
+      return fitKeepTail(
+        `${i === this.cursor.index ? CURSOR : INDENT}${head}`,
+        tail || (p.direction === 'counterpart_owes' ? PERSON.waiting : ''),
+        FRAME_W,
+      )
+    })
+    const sel = items[this.cursor.index]
+    return {
+      header: [MODE.person],
+      blocks: [
+        { lines: [title] },
+        { lines: lines.length ? lines : [PERSON.nothingOpen], frame: true },
+        { lines: [PERSON.keptRate(d.kept, d.total, first)], color: COLOR.secondary },
+      ],
+      footer: PERSON.footer(sel ? (sel.direction === 'user_owes' ? 'send it' : 'details') : null),
+    }
   }
 
   override async onEnter(): Promise<void> {
     try {
       this.data = await this.app.api.person(this.personId)
       this.cursor.set(this.items().length, this.cursor.index)
+      this.error = null
     } catch (e) {
-      this.error = e instanceof ApiFailure ? e.lens : 'Could not load. Try again.'
+      this.error = e instanceof ApiFailure ? e.lens : 'Could not load.'
     }
     if (this.app.top() === this) await this.app.render()
   }
@@ -55,7 +85,8 @@ export class PersonScreen extends Screen {
         const { CloseScreen } = await import('./close.ts')
         this.app.push(new CloseScreen(this.app, p))
       } else if (p) {
-        this.app.showStatus(`${firstName(p.personName)} owes: ${p.object}\nPending. Gmail is checked every 5 min.`)
+        const msg = PERSON.pending(firstName(p.personName), p.object)
+        this.app.showStatus(`${msg.title}\n${msg.detail}`, MODE.waiting)
       }
       return
     } else return
@@ -67,4 +98,3 @@ export class PersonScreen extends Screen {
     this.app.push(new AskScreen(this.app, this.personId))
   }
 }
-

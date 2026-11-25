@@ -1,10 +1,10 @@
-import type { Person } from '@handshake/shared'
+import type { ConflictCard, HomeRes, Person, PromiseView, SlotOkCard } from '@handshake/shared'
 import { App } from '../app.ts'
 import type { Bridge, RawEvent } from '../bridge/types.ts'
 import type { Env } from '../env.ts'
 import { normalize } from '../input.ts'
 import { LiveController } from '../live-controller.ts'
-import type { Screen } from '../screens/base.ts'
+import { Cursor, type Screen } from '../screens/base.ts'
 import { CardScreen } from '../screens/card.ts'
 import { CloseScreen, ReceiptScreen, UndoScreen } from '../screens/close.ts'
 import { HomeScreen } from '../screens/home.ts'
@@ -14,8 +14,10 @@ import { PairScreen } from '../screens/pair.ts'
 import { PersonScreen } from '../screens/person.ts'
 import { ReviewScreen } from '../screens/review.ts'
 import { AskScreen } from '../screens/ask.ts'
+import { OnboardingScreen } from '../screens/onboarding.ts'
+import { CARD, LIVE, MODE, PAIR, REVIEW, STATUS } from '../ui/copy.ts'
 import { StatusScreen, ToastScreen } from '../screens/status.ts'
-import { buildPage, renderTexts } from '../ui/layout.ts'
+import { buildPage } from '../ui/layout.ts'
 import { menuFor } from '../ui/menu.ts'
 import * as F from './fixtures.ts'
 
@@ -68,49 +70,95 @@ const pair = (app: App, p: Record<string, unknown>) =>
     ...p,
   })
 
+const home =
+  (h: HomeRes | null, patch: Record<string, unknown> = {}) =>
+  (app: App) => ((app.lastHome = h), set(new HomeScreen(app), patch))
+const card =
+  (c: ConflictCard | SlotOkCard, patch: Record<string, unknown> = {}) =>
+  (app: App, env: GalleryEnv) => (live(app, env), set(new CardScreen(app, c), patch))
+const close = (p: PromiseView, patch: Record<string, unknown>) => (app: App) =>
+  set(new CloseScreen(app, p), patch)
+const undo = (patch: Record<string, unknown>) => (app: App, env: GalleryEnv) =>
+  set(new UndoScreen(app, F.deck, F.draft, new CloseScreen(app, F.deck)), { startedAt: env.t, ...patch })
+const onboarding = (cardIndex: number) => (app: App) => set(new OnboardingScreen(app), { card: cardIndex })
+const tail = "Great, and I'll introduce you to Sara from our ops team."
+
 export const GALLERY: GalleryState[] = [
-  // S0 PAIR
+  // S0 PAIR and first run
   { name: 'pair-loading', demo: false, make: app => new PairScreen(app) },
-  { name: 'pair-code', demo: false, make: app => pair(app, {}) },
+  { name: 'pair-code', demo: false, make: app => pair(app, { note: PAIR.waiting }) },
   {
     name: 'pair-long-host',
     demo: false,
-    make: app => pair(app, { linkLabel: 'handshake-production-7f3a.up.railway.app/link' }),
+    make: app =>
+      pair(app, { note: PAIR.waiting, linkLabel: 'handshake-production-7f3a.up.railway.app/link' }),
   },
-  { name: 'pair-offline', demo: false, make: app => pair(app, { code: null, note: 'Offline. Retrying...' }) },
-  // S1 HOME
-  { name: 'home-loading', make: app => ((app.lastHome = null), new HomeScreen(app)) },
-  { name: 'home-now-omar', make: app => ((app.lastHome = F.home()), new HomeScreen(app)) },
-  { name: 'home-loops', make: app => ((app.lastHome = F.homeLoops()), new HomeScreen(app)) },
-  { name: 'home-kept', make: app => ((app.lastHome = F.homeKept()), new HomeScreen(app)) },
-  { name: 'home-nothing-soon', make: app => ((app.lastHome = F.homeNothingSoon()), new HomeScreen(app)) },
-  { name: 'home-empty', make: app => ((app.lastHome = F.homeEmpty()), new HomeScreen(app)) },
-  { name: 'home-long', make: app => ((app.lastHome = F.homeWorst()), new HomeScreen(app)) },
+  { name: 'pair-offline', demo: false, make: app => pair(app, { code: null, note: PAIR.offline }) },
   {
-    name: 'home-offline',
-    make: app => ((app.lastHome = F.homeLoops()), set(new HomeScreen(app), { offline: true })),
-  },
-  {
-    name: 'home-live-account',
+    name: 'pair-starting-demo',
     demo: false,
-    make: app => ((app.lastHome = { ...F.homeLoops(), demo: false }), new HomeScreen(app)),
+    make: app => pair(app, { note: PAIR.waiting, startingDemo: true }),
   },
+  {
+    name: 'linked-toast',
+    demo: false,
+    make: app => new ToastScreen(app, [MODE.linked], [PAIR.linkedTitle, PAIR.linkedDetail], () => {}),
+  },
+  { name: 'onboarding-1', make: onboarding(0) },
+  { name: 'onboarding-2', make: onboarding(1) },
+  { name: 'onboarding-3', make: onboarding(2) },
+  // S1 HOME
+  { name: 'home-loading', make: home(null) },
+  { name: 'home-now-omar', make: home(F.home()) },
+  { name: 'home-loops', make: home(F.homeLoops()) },
+  {
+    name: 'home-loops-cursor',
+    make: home(F.homeLoops(), { cursor: set(new Cursor(), { index: 1, count: 3 }) }),
+  },
+  { name: 'home-kept', make: home(F.homeKept()) },
+  { name: 'home-nothing-soon', make: home(F.homeNothingSoon()) },
+  { name: 'home-empty', make: home(F.homeEmpty()) },
+  { name: 'home-long', make: home(F.homeWorst()) },
+  { name: 'home-offline', make: home(F.homeLoops(), { offline: true }) },
+  { name: 'home-live-account', demo: false, make: home({ ...F.homeLoops(), demo: false }) },
+  { name: 'home-starting', make: app => ((app.starting = true), home(F.home())(app)) },
   // S2 LIVE
   { name: 'live-start', make: (app, env) => (live(app, env, {}, F.omar, 3000), new LiveScreen(app)) },
   {
-    name: 'live-caught',
+    name: 'live-checking',
+    make: (app, env) => (
+      live(
+        app,
+        env,
+        {
+          tail: 'Can we follow up next week, Tuesday at three?',
+          checking: 'Checking your calendar for Tue...',
+        },
+        F.omar,
+        21_000,
+      ),
+      new LiveScreen(app)
+    ),
+  },
+  {
+    name: 'live-caught-ack',
     make: (app, env) => (
       live(app, env, {
-        tail: "Great, and I'll introduce you to Sara from our ops team.",
-        counts: { meetings: 1, promises: 2 },
+        tail: "I'll send you the deck by Thursday.",
+        counts: { meetings: 1, promises: 1 },
+        caught: { text: 'deck by Thu', at: env.t - 1000 },
       }),
       new LiveScreen(app)
     ),
   },
   {
+    name: 'live-caught',
+    make: (app, env) => (live(app, env, { tail, counts: { meetings: 1, promises: 2 } }), new LiveScreen(app)),
+  },
+  {
     name: 'live-reconnecting',
     make: (app, env) => (
-      live(app, env, { tail: 'Tuesday at three works for me.', status: 'Reconnecting...' }),
+      live(app, env, { tail: 'Tuesday at three works for me.', status: LIVE.reconnecting }),
       new LiveScreen(app)
     ),
   },
@@ -118,11 +166,10 @@ export const GALLERY: GalleryState[] = [
     name: 'live-who',
     make: (app, env) => {
       live(app, env, {}, null, 12_000)
-      const s = new LiveScreen(app)
-      set(s, { recent: [F.omar, F.lina, F.youssef, F.sara] })
-      const picker = (s as unknown as { picker: { set(n: number): void } }).picker
-      picker.set(4)
-      return s
+      return set(new LiveScreen(app), {
+        recent: [F.omar, F.lina, F.youssef, F.sara],
+        picker: set(new Cursor(), { index: 0, count: 5 }),
+      })
     },
   },
   {
@@ -148,32 +195,71 @@ export const GALLERY: GalleryState[] = [
       new LiveScreen(app)
     ),
   },
-  // S3 CONFLICT, S4 SLOT OK, S3b toast
-  { name: 'conflict', make: (app, env) => (live(app, env), new CardScreen(app, F.conflict)) },
+  // S3 CONFLICT, S4 SLOT OK, S3b toasts
+  { name: 'conflict', make: card(F.conflict) },
+  { name: 'conflict-cursor', make: card(F.conflict, { cursor: set(new Cursor(), { index: 3, count: 4 }) }) },
+  { name: 'conflict-working', make: card(F.conflict, { chosen: F.conflict.options[0] }) },
+  { name: 'conflict-no-free', make: card(F.conflictNoFree) },
   {
-    name: 'conflict-working',
-    make: (app, env) => (live(app, env), set(new CardScreen(app, F.conflict), { pending: true })),
+    name: 'conflict-long',
+    make: (app, env) => (live(app, env, {}, F.longPerson), new CardScreen(app, F.conflictWorst)),
   },
-  { name: 'conflict-no-free', make: (app, env) => (live(app, env), new CardScreen(app, F.conflictNoFree)) },
-  { name: 'conflict-long', make: (app, env) => (live(app, env), new CardScreen(app, F.conflictWorst)) },
-  { name: 'slot-ok', make: (app, env) => (live(app, env), new CardScreen(app, F.slotOk)) },
+  { name: 'slot-ok', make: card(F.slotOk) },
   {
     name: 'booked-toast',
     make: (app, env) => (
       live(app, env),
-      new ToastScreen(app, ['DONE'], ['Booked Tue 4:00 PM with Omar', 'Invite goes out on review'], () => {})
+      new ToastScreen(
+        app,
+        [MODE.booked, 'REC 02:14'],
+        [
+          'Booked Tue 4:00 PM with Omar',
+          `${CARD.resultLine('Invite goes out on review')} ${CARD.untouched('book_free', 'Sara')}`,
+        ],
+        () => {},
+        2500,
+        CARD.toastFooter,
+      )
+    ),
+  },
+  {
+    name: 'kept-toast',
+    make: (app, env) => (
+      live(app, env),
+      new ToastScreen(
+        app,
+        [MODE.notBooked, 'REC 02:14'],
+        ['Kept Sara. Nothing booked.', ''],
+        () => {},
+        2500,
+        CARD.toastFooter,
+      )
     ),
   },
   {
     name: 'not-booked-toast',
     make: (app, env) => (
       live(app, env),
-      new ToastScreen(app, ['NOT DONE'], ['Could not reach calendar. Not booked.'], () => {})
+      new ToastScreen(
+        app,
+        [MODE.notBooked, 'REC 02:14'],
+        ['Could not reach calendar. Not booked.', ''],
+        () => {},
+        2500,
+        CARD.toastFooter,
+      )
     ),
   },
   // S5 REVIEW
   { name: 'review', make: app => new ReviewScreen(app, 's', F.omar, F.reviewItems) },
   { name: 'review-full', make: app => new ReviewScreen(app, 's', F.omar, F.reviewFull) },
+  {
+    name: 'review-unsure-selected',
+    make: app =>
+      set(new ReviewScreen(app, 's', F.omar, F.reviewFull), {
+        cursor: set(new Cursor(), { index: 3, count: 5 }),
+      }),
+  },
   {
     name: 'review-saving',
     make: app => set(new ReviewScreen(app, 's', F.omar, F.reviewItems), { saving: true }),
@@ -181,47 +267,82 @@ export const GALLERY: GalleryState[] = [
   {
     name: 'review-error',
     make: app =>
-      new ReviewScreen(app, 's', F.omar, F.reviewItems, 'Saved 2. 1 not saved. Hold to try again.'),
+      new ReviewScreen(app, 's', F.omar, F.reviewItems.slice(1), 'Saved 1. 2 not saved. Hold to try again.'),
   },
   { name: 'review-empty', make: app => new ReviewScreen(app, 's', F.omar, []) },
   { name: 'review-no-person', make: app => new ReviewScreen(app, 's', null, F.reviewItems.slice(1)) },
+  {
+    name: 'review-note-heard',
+    make: app =>
+      new ReviewScreen(
+        app,
+        's',
+        F.omar,
+        F.reviewItems.slice(1, 2),
+        null,
+        'Met Omar, I promised to send him the deck by Thursday.',
+      ),
+  },
   { name: 'review-long', make: app => new ReviewScreen(app, 's', F.longPerson, F.reviewFull) },
   {
     name: 'saved-toast',
-    make: app => new ToastScreen(app, ['SAVED'], ['Saved 3. Reminder set for Thu.'], () => {}),
+    make: app =>
+      new ToastScreen(
+        app,
+        [MODE.saved],
+        ['Saved 3. Reminder set for Thu.', 'Invite sent to Omar'],
+        () => {},
+        2500,
+        REVIEW.savedFooter,
+      ),
   },
   // S6 PERSON
-  { name: 'person-loading', make: app => new PersonScreen(app, F.omar.id) },
-  { name: 'person', make: app => set(new PersonScreen(app, F.omar.id), { data: F.personOmar }) },
-  { name: 'person-empty', make: app => set(new PersonScreen(app, F.sara.id), { data: F.personEmpty }) },
-  { name: 'person-long', make: app => set(new PersonScreen(app, F.longPerson.id), { data: F.personWorst }) },
+  { name: 'person-loading', make: app => new PersonScreen(app, F.omar.id, F.omar.displayName) },
   {
-    name: 'person-error',
-    make: app => set(new PersonScreen(app, F.omar.id), { error: 'Offline. Nothing changed.' }),
-  },
-  // S7 CLOSE, S8 UNDO, S10 RECEIPT
-  { name: 'close-preparing', make: app => new CloseScreen(app, F.deck) },
-  { name: 'close', make: app => set(new CloseScreen(app, F.deck), { draft: F.draft }) },
-  { name: 'close-private-file', make: app => set(new CloseScreen(app, F.deck), { draft: F.draftPrivate }) },
-  { name: 'close-no-file', make: app => set(new CloseScreen(app, F.deck), { draft: F.draftNoFile }) },
-  { name: 'close-long', make: app => set(new CloseScreen(app, F.longPromise), { draft: F.draftWorst }) },
-  {
-    name: 'close-error',
-    make: app => set(new CloseScreen(app, F.deck), { error: 'Google link expired. Nothing sent.' }),
-  },
-  { name: 'undo-2', make: app => new UndoScreen(app, F.deck, F.draft, new CloseScreen(app, F.deck)) },
-  {
-    name: 'undo-1',
-    make: app => set(new UndoScreen(app, F.deck, F.draft, new CloseScreen(app, F.deck)), { remaining: 1 }),
-  },
-  {
-    name: 'undo-cancelled',
+    name: 'person',
     make: app =>
-      set(new UndoScreen(app, F.deck, F.draft, new CloseScreen(app, F.deck)), {
-        cancelled: true,
-        done: true,
+      set(new PersonScreen(app, F.omar.id), {
+        data: F.personOmar,
+        cursor: set(new Cursor(), { index: 0, count: 2 }),
       }),
   },
+  { name: 'person-empty', make: app => set(new PersonScreen(app, F.sara.id), { data: F.personEmpty }) },
+  {
+    name: 'person-long',
+    make: app =>
+      set(new PersonScreen(app, F.longPerson.id), {
+        data: F.personWorst,
+        cursor: set(new Cursor(), { index: 0, count: 4 }),
+      }),
+  },
+  {
+    name: 'person-error',
+    make: app =>
+      set(new PersonScreen(app, F.omar.id, F.omar.displayName), { error: 'Offline. Could not load.' }),
+  },
+  {
+    name: 'person-pending',
+    make: app =>
+      new StatusScreen(
+        app,
+        'Omar owes: intro to Sara\nNot kept yet. Gmail is checked every 5 minutes.',
+        MODE.waiting,
+      ),
+  },
+  // S7 CLOSE, S8 UNDO, S10 RECEIPT
+  { name: 'close-preparing', make: close(F.deck, {}) },
+  { name: 'close', make: close(F.deck, { draft: F.draft }) },
+  { name: 'close-holding', make: close(F.deck, { draft: F.draft, holding: true }) },
+  { name: 'close-private-file', make: close(F.deck, { draft: F.draftPrivate }) },
+  { name: 'close-no-file', make: close(F.deck, { draft: F.draftNoFile }) },
+  { name: 'close-long', make: close(F.longPromise, { draft: F.draftWorst }) },
+  {
+    name: 'close-error',
+    make: close(F.deck, { error: 'Google link expired. Relink at handshake.up.railway.app/link' }),
+  },
+  { name: 'undo-2', make: undo({}) },
+  { name: 'undo-1', make: (app, env) => undo({ startedAt: env.t - 1250 })(app, env) },
+  { name: 'undo-cancelled', make: undo({ cancelled: true, done: true }) },
   {
     name: 'receipt',
     make: app =>
@@ -277,17 +398,17 @@ export const GALLERY: GalleryState[] = [
       set(new AskScreen(app, F.omar.id), { state: 'answer', error: 'Could not answer. Try again.' }),
   },
   // S12 STATUS
-  { name: 'status-offline', make: app => new StatusScreen(app, 'Offline. Showing saved data.') },
+  {
+    name: 'status-offline',
+    make: app => new StatusScreen(app, 'Offline. Showing saved data.', MODE.offline),
+  },
   {
     name: 'status-google-expired',
     make: app => new StatusScreen(app, 'Google link expired. Relink at handshake.up.railway.app/link'),
   },
-  { name: 'status-start-failed', make: app => new StatusScreen(app, 'Could not start. Nothing recorded.') },
-  { name: 'status-note-short', make: app => new StatusScreen(app, 'Too short. Nothing saved.') },
-  {
-    name: 'status-pending',
-    make: app => new StatusScreen(app, 'Omar owes: intro to Sara\nPending. Gmail is checked every 5 min.'),
-  },
+  { name: 'status-start-failed', make: app => new StatusScreen(app, STATUS.startFailed) },
+  { name: 'status-note-short', make: app => new StatusScreen(app, STATUS.tooShort, MODE.notSaved) },
+  { name: 'status-send-failed', make: app => new StatusScreen(app, STATUS.sendFailed, MODE.notSent) },
 ]
 
 /** A detached App for rendering fixtures: no network (every call fails), fixed clock, never started. */
@@ -328,7 +449,7 @@ export async function runGallery(
   const show = async () => {
     const st = GALLERY[i]!
     const { app, screen } = buildState(bridge, st)
-    const page = buildPage(renderTexts(screen.view(), app.demo), menuFor(screen.name, app.live !== null))
+    const page = buildPage(screen.view(), app.demo, menuFor(screen.name, app.live !== null))
     if (!created) {
       created = (await bridge.createStartUpPage(page)) === 0
     } else await bridge.rebuildPage(page)

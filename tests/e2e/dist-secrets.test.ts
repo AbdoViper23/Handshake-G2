@@ -19,7 +19,16 @@ describe('token safety of apps/glasses/dist (critical test 6)', () => {
     for (const f of all) {
       const text = readFileSync(f, 'latin1')
       expect(findSecrets(text), f).toEqual([])
-      for (const name of ['ANTHROPIC_API_KEY', 'DEEPGRAM_API_KEY', 'GOOGLE_CLIENT_SECRET', 'TOKEN_ENC_KEY', 'SESSION_SECRET', 'NOTION_TOKEN', 'sk-ant-', 'GOCSPX-']) {
+      for (const name of [
+        'ANTHROPIC_API_KEY',
+        'DEEPGRAM_API_KEY',
+        'GOOGLE_CLIENT_SECRET',
+        'TOKEN_ENC_KEY',
+        'SESSION_SECRET',
+        'NOTION_TOKEN',
+        'sk-ant-',
+        'GOCSPX-',
+      ]) {
         expect(text.includes(name), `${name} in ${f}`).toBe(false)
       }
     }

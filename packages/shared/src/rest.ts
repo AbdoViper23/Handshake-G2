@@ -128,6 +128,8 @@ export const ReviewRes = z.object({
   sessionId: z.string(),
   counterpart: Person.nullable(),
   items: z.array(ReviewItem),
+  /** Quick Note only: what was heard, shown above the extracted items (never stored with the audio). */
+  heard: z.string().max(400).optional(),
 })
 export type ReviewRes = z.infer<typeof ReviewRes>
 

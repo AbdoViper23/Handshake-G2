@@ -1,0 +1,10 @@
+docs/screenshots/after/sheets/sim-01.png 01-pair-loading.png 02-pair-code.png 03-pair-long-host.png 04-pair-offline.png 05-pair-starting-demo.png 06-linked-toast.png 07-onboarding-1.png 08-onboarding-2.png
+docs/screenshots/after/sheets/sim-02.png 09-onboarding-3.png 10-home-loading.png 11-home-now-omar.png 12-home-loops.png 13-home-loops-cursor.png 14-home-kept.png 15-home-nothing-soon.png 16-home-empty.png
+docs/screenshots/after/sheets/sim-03.png 17-home-long.png 18-home-offline.png 19-home-live-account.png 20-home-starting.png 21-live-start.png 22-live-checking.png 23-live-caught-ack.png 24-live-caught.png
+docs/screenshots/after/sheets/sim-04.png 25-live-reconnecting.png 26-live-who.png 27-live-long-name.png 28-live-ending.png 29-conflict.png 30-conflict-cursor.png 31-conflict-working.png 32-conflict-no-free.png
+docs/screenshots/after/sheets/sim-05.png 33-conflict-long.png 34-slot-ok.png 35-booked-toast.png 36-kept-toast.png 37-not-booked-toast.png 38-review.png 39-review-full.png 40-review-unsure-selected.png
+docs/screenshots/after/sheets/sim-06.png 41-review-saving.png 42-review-error.png 43-review-empty.png 44-review-no-person.png 45-review-note-heard.png 46-review-long.png 47-saved-toast.png 48-person-loading.png
+docs/screenshots/after/sheets/sim-07.png 49-person.png 50-person-empty.png 51-person-long.png 52-person-error.png 53-person-pending.png 54-close-preparing.png 55-close.png 56-close-holding.png
+docs/screenshots/after/sheets/sim-08.png 57-close-private-file.png 58-close-no-file.png 59-close-long.png 60-close-error.png 61-undo-2.png 62-undo-1.png 63-undo-cancelled.png 64-receipt.png
+docs/screenshots/after/sheets/sim-09.png 65-receipt-long.png 66-note-hold.png 67-note-menu.png 68-note-processing.png 69-ask-listening.png 70-ask-thinking.png 71-ask-answer.png 72-ask-error.png
+docs/screenshots/after/sheets/sim-10.png 73-status-offline.png 74-status-google-expired.png 75-status-start-failed.png 76-status-note-short.png 77-status-send-failed.png
