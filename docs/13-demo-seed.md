@@ -35,6 +35,7 @@ This file defines every piece of demo data. The `DemoGoogleAdapter`, the demo us
 | Coffee with Omar | now - 10 min to now + 50 min | Omar | Resolves the counterpart when Listen starts |
 | Acme sync with Sara | next Tuesday 14:30-15:30 | Sara | The conflict for a 15:00 proposal |
 | Prep: Acme sync | next Tuesday 14:00-14:30 | none | Blocks 14:00 so the alternatives are exactly 16:00 and 17:00 (see below) |
+| Acme follow-up with Omar | now + 2 days + 10 min, 30 min | Omar | Flow C: after `advance {days: 2}` it starts in 10 minutes (D37) |
 | Team standup | every weekday 09:30-09:45 | none | Recurring |
 | Investor call - Lina | next Thursday 11:00-11:45 | Lina | |
 
@@ -97,9 +98,9 @@ Example inject for the verify scene:
 { "from": "omar@acme.example", "subject": "Intro: Karim <> Sara", "snippet": "Karim, meet Sara, who runs ops at Acme. Sara, Karim is the founder I mentioned..." }
 ```
 
-## "Two days later" scene (OPEN, see docs/12 Q8)
+## "Two days later" scene (D37)
 
-`days: 2` from a Wednesday start lands on Friday. The deck (due Thursday) then reads `1d late`. But the booked follow-up with Omar is next Tuesday, so it is not "within 60 minutes" on Friday. docs/02 Flow C assumes both. This is not decided yet.
+`POST /v1/demo/advance {days: 2}` from a Wednesday start lands on Friday, 10 minutes before "Acme follow-up with Omar". Home then shows `NEXT <time> - Omar (Acme)`, `You owe: deck - 1d late` (due Thursday) and `Omar owes: intro to Sara`, which is docs/02 Flow C. Started on another weekday, the deck shows a different lateness; the meeting is always 10 minutes away.
 
 ## Real demo Google account
 

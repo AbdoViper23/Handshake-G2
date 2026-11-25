@@ -58,10 +58,10 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [x] P5.1 Commitment detector live + merge by dedupe_key | unit
 - [x] P5.2 Final extraction (smart, report_scheduling_list) | unit
 - [x] P5.3 Quote integrity | critical test #5
-- [ ] P5.4 Quick Note POST /v1/notes (PCM, Deepgram prerecorded or FakeStt) + S9 | test
-- [ ] P5.5 S5 REVIEW toggle, Flip owner (menu 6), hold save | MockBridge test
-- [ ] P5.6 Session commit | promises, meetings, invites only for kept meetings, reminders, reschedule draft item | test
-- [ ] P5.7 E2E: save 1 meeting + You owe deck by Thu + Omar owes intro | `pnpm e2e`
+- [x] P5.4 Quick Note POST /v1/notes (PCM, Deepgram prerecorded or FakeStt) + S9 | test
+- [x] P5.5 S5 REVIEW toggle, Flip owner (menu 6), hold save | MockBridge test
+- [x] P5.6 Session commit | promises, meetings, invites only for kept meetings, reminders, reschedule draft item | test
+- [x] P5.7 E2E: save 1 meeting + You owe deck by Thu + Omar owes intro | `pnpm e2e`
 
 ## P6 Close (M8)
 - [ ] P6.1 No-send-without-hold test FIRST | critical test #1
@@ -153,3 +153,4 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - P3 | 532827d | live pipeline: WS hello/PCM/resume, Deepgram client vs fake WS server, FakeStt, grace, stream-wav verified live against local server; e2e skeleton green. /v1/home + people built early (P8.1/8.2 server side). Live Deepgram smoke -> HUMAN_TODO (no key)
 - 11-25 06:32 | P3-review | 2d9cd39 | 9 findings fixed incl. CRITICAL crash on malformed sessionId, hello-close leak, Deepgram reconnect, discard; 9 regression tests
 - 11-25 06:39 | P4 | b715bb6 | conflict check e2e green: card Free 4:00/5:00 cursor 0, book 4:00 no invite, dedupe; server pipeline latency logged (<3 s in test, FakeClaude). Structured outputs instead of forced tools (D33). Live commitment detector + final extraction also done (P5.1-5.3)
+- 11-25 06:44 | P5 | 62f7253 | commit (invites only on save, reminders, drafts never sent, flip), quick note (demo + Deepgram prerecorded), e2e through review/save/home green

@@ -80,6 +80,37 @@ describe('hero flow (docs/02 flows A-E)', () => {
     await until(() => s.bridge.text('body').includes('You owe: deck - due Thu'), 'deck loop on home')
     expect(s.bridge.text('body')).toContain('Omar owes: intro to Sara')
   })
+
+  it('Flow C: two days later, Home shows the meeting with Omar and the late deck (D37)', async () => {
+    await s.app.api.demoAdvance(2)
+    s.app.goHome()
+    await until(() => s.bridge.text('body').includes('You owe: deck - 1d late'), 'late deck on home')
+    const body = s.bridge.text('body').split('\n')
+    expect(body[0]).toMatch(/^NEXT \d{1,2}:\d{2} [AP]M - Omar \(Acme\)$/)
+    expect(body[1]).toBe('> You owe: deck - 1d late')
+    expect(body[2]).toBe('  Omar owes: intro to Sara')
+  })
+
+  it('Flow D: tap opens the real email, hold + 2 s countdown sends exactly one email', async () => {
+    const world = s.ctx.demo.world(userId(s))
+    s.bridge.tap()
+    await until(() => s.bridge.text('body').includes('File: Acme_deck_v3'), 'close screen')
+    expect(s.bridge.text('hdr')).toBe('DEMO | SEND? | deck to Omar')
+    expect(s.bridge.text('body')).toContain('To: omar@acme.example')
+    expect(s.bridge.text('body')).toContain('Subj: The deck, as promised')
+    const sentBefore = world.sentMail().length
+    await new Promise(r => setTimeout(r, 700))
+    s.bridge.holdStart()
+    await new Promise(r => setTimeout(r, 700))
+    s.bridge.holdEnd()
+    await until(() => s.bridge.text('body').includes('Sending in 2'), 'undo countdown')
+    expect(world.sentMail().length).toBe(sentBefore) // nothing sent during the undo window
+    await until(() => s.bridge.text('body').includes('Kept with Omar: 2/2'), 'receipt', 6000)
+    expect(s.bridge.text('body')).toContain('Sent to omar@acme.example')
+    const sent = world.sentMail().filter(m => m.subject === 'The deck, as promised')
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.snippet).toContain('https://docs.google.com/presentation/d/demo-acme-deck-v3/view')
+  })
 })
 
 function userId(st: Awaited<ReturnType<typeof startStack>>): string {

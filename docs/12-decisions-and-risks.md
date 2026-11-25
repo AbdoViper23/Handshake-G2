@@ -76,6 +76,8 @@ D35 (2026-11-25). Who owes whom without speaker identity (D22). The commitment p
 
 D36 (2026-11-25). Live scheduling details. The chrono pre-filter also triggers on spoken hours ("at three", "do four") because chrono does not parse number words, and it prefers an explicit weekday over "next week" for the calendar prefetch. Cards are deduped for a slot shown in the last 5 minutes or already booked in the session. A dismissed or timed-out card leaves the meeting in Review unchecked (confidence capped at 0.6).
 
+D37 (2026-11-25). Flow C demo timing: the seed has "Acme follow-up with Omar" at now + 2 days + 10 min, so `advance {days: 2}` shows the right-moment Home (next meeting with Omar, deck 1d late, Omar owes intro). It does not affect the Tuesday conflict or its free slots.
+
 ## Risks
 
 | # | Risk | Likelihood | Impact | Mitigation |
@@ -101,5 +103,5 @@ D36 (2026-11-25). Live scheduling details. The chrono pre-filter also triggers o
 - Q5. `package_id` is `app.hshk.handshake`, the reverse of a domain we do not own (D17). Keep it as a plain identifier or rename? Answer: kept as a plain identifier (D32).
 - Q6. Does the `app.json` whitelist need a separate entry for the WebSocket origin (`ws://` / `wss://`), or does the `http(s)://` origin cover it? D17 whitelists only the origin of `VITE_API_BASE_URL`. Answer: (check in simulator on Day 1)
 - Q7. S4 SLOT OK puts the cursor on "Book" (tap books without invite). Hard rule 3 says defaults on confirm screens are the safe option. Move the cursor to "Skip"? Answer: keep the cursor on "Book" (D34).
-- Q8. Flow C "two days later, 10 minutes before the follow-up with Omar": the booked follow-up is next Tuesday (6 days after a Wednesday start), and the deck is due Thursday. `advance {days: 2}` gives `1d late` but no Omar meeting within 60 minutes. Pick: advance to Tuesday (deck `5d late`), seed an extra Omar meeting, or let `/v1/demo/advance` accept a target time. Answer: (pending)
+- Q8. Flow C "two days later, 10 minutes before the follow-up with Omar": the booked follow-up is next Tuesday (6 days after a Wednesday start), and the deck is due Thursday. `advance {days: 2}` gives `1d late` but no Omar meeting within 60 minutes. Pick: advance to Tuesday (deck `5d late`), seed an extra Omar meeting, or let `/v1/demo/advance` accept a target time. Answer: seed an Omar meeting at now + 2 days + 10 min (D37).
 - Q9. S0 PAIR line `1. Open  <host>/link` must fit about 42 characters. Railway subdomains can be long. Pick a short service name, or show the URL on its own line. Answer: (decide at deploy)

@@ -108,6 +108,16 @@ export class DemoWorld implements GoogleWorkspace {
         attendees: [],
       },
       {
+        // Flow C (D37): after POST /v1/demo/advance {days: 2} this meeting starts in 10 minutes.
+        id: 'ev-acme-followup-omar',
+        summary: 'Acme follow-up with Omar',
+        start: new Date(anchor.getTime() + 2 * 86_400_000 + 10 * min),
+        end: new Date(anchor.getTime() + 2 * 86_400_000 + 40 * min),
+        allDay: false,
+        transparent: false,
+        attendees: [self, attendee('omar')],
+      },
+      {
         id: 'ev-investor-lina',
         summary: 'Investor call - Lina',
         start: nextWeekWeekday(anchor, 4, 11, 0, tz),

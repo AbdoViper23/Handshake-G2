@@ -8,6 +8,7 @@ import type { HealthRes } from '@handshake/shared'
 import type { AppContext } from './context.ts'
 import { AppError } from './lib/errors.ts'
 import { demoRoutes } from './routes/demo.ts'
+import { closeRoutes } from './routes/close.ts'
 import { homeRoutes } from './routes/home.ts'
 import { liveRoutes } from './routes/live.ts'
 import { noteRoutes } from './routes/notes.ts'
@@ -83,6 +84,7 @@ export async function buildApp(
   sessionRoutes(app, ctx)
   homeRoutes(app, ctx)
   noteRoutes(app, ctx)
+  closeRoutes(app, ctx)
   liveRoutes(app, ctx)
   app.addHook('onClose', async () => ctx.live.disposeAll())
 
