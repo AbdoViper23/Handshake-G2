@@ -13,7 +13,8 @@ const boolString = z
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).optional().default('development'),
   PORT: z.coerce.number().int().positive().optional().default(8787),
-  PUBLIC_BASE_URL: z.string().url().optional().default('http://localhost:8787'),
+  PUBLIC_BASE_URL: optionalString.pipe(z.string().url().optional()),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).optional(),
   DATABASE_URL: optionalString,
   SESSION_SECRET: optionalString,
   TOKEN_ENC_KEY: optionalString,
@@ -34,6 +35,8 @@ const EnvSchema = z.object({
 export interface Config {
   nodeEnv: 'development' | 'production' | 'test'
   port: number
+  /** X-Forwarded-For hops to trust. Default 1 in production (Railway/Render), 0 otherwise. */
+  trustProxyHops: number
   publicBaseUrl: string
   /** Host plus /link for the lens, e.g. "localhost:8787/link". */
   linkLabel: string
@@ -78,6 +81,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   requireInProd('DATABASE_URL', e.DATABASE_URL)
   requireInProd('SESSION_SECRET', e.SESSION_SECRET)
   requireInProd('TOKEN_ENC_KEY', e.TOKEN_ENC_KEY)
+  requireInProd('PUBLIC_BASE_URL', e.PUBLIC_BASE_URL)
 
   const keyHex = e.TOKEN_ENC_KEY ?? DEV_TOKEN_KEY_HEX
   if (!/^[0-9a-fA-F]{64}$/.test(keyHex)) {
@@ -97,11 +101,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     )
   }
 
-  const base = e.PUBLIC_BASE_URL.replace(/\/+$/, '')
+  const base = (e.PUBLIC_BASE_URL ?? 'http://localhost:8787').replace(/\/+$/, '')
   const url = new URL(base)
   return {
     nodeEnv: e.NODE_ENV,
     port: e.PORT,
+    trustProxyHops: e.TRUST_PROXY_HOPS ?? (prod ? 1 : 0),
     publicBaseUrl: base,
     linkLabel: `${url.host}/link`,
     databaseUrl: e.DATABASE_URL,

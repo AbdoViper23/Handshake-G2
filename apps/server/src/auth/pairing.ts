@@ -23,6 +23,8 @@ export class PairingService {
   async start(): Promise<{ pairId: string; code: string; expiresAt: Date }> {
     const now = this.now()
     await this.db.delete(pairings).where(and(lt(pairings.expiresAt, now), isNull(pairings.claimedAt)))
+    // A claimed token the glasses never collected must not stay in the database (docs/04).
+    await this.db.update(pairings).set({ pendingTokenEnc: null }).where(lt(pairings.expiresAt, now))
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = newPairCode()
       const expiresAt = new Date(now.getTime() + PAIR_TTL_MS)
@@ -64,7 +66,7 @@ export class PairingService {
     const p = rows[0]
     if (!p) return { status: 'expired' }
     if (p.claimedAt) {
-      if (!p.pendingTokenEnc) return { status: 'expired' }
+      if (!p.pendingTokenEnc || p.expiresAt <= this.now()) return { status: 'expired' }
       const cleared = await this.db
         .update(pairings)
         .set({ pendingTokenEnc: null })

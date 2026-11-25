@@ -17,12 +17,16 @@ export function loggerOptions(level: string): FastifyServerOptions['logger'] {
   return {
     level,
     redact: { paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'], remove: true },
+    serializers: {
+      // Query strings can carry pairId (enough to collect a device token once): log the path only.
+      req: (req: { method?: string; url?: string; id?: string }) => ({ id: req.id, method: req.method, path: req.url?.split('?')[0] }),
+    },
   }
 }
 
 export async function buildApp(
   makeCtx: (log: FastifyInstance['log']) => AppContext,
-  opts: { logger?: FastifyServerOptions['logger'] } = {},
+  opts: { logger?: FastifyServerOptions['logger']; trustProxyHops?: number } = {},
 ): Promise<{ app: FastifyInstance; ctx: AppContext }> {
   const app = Fastify({
     logger: opts.logger ?? false,
@@ -31,7 +35,9 @@ export async function buildApp(
       return typeof incoming === 'string' && /^[\w-]{8,64}$/.test(incoming) ? incoming : randomUUID()
     },
     bodyLimit: 1_500_000,
-    trustProxy: true,
+    // Only trust X-Forwarded-For from a known number of proxy hops; otherwise clients could spoof req.ip
+    // and bypass the per-IP rate limits (P1 review).
+    trustProxy: (_addr: string, hop: number) => hop < (opts.trustProxyHops ?? 0),
   })
   const ctx = makeCtx(app.log)
 

@@ -173,7 +173,7 @@ export class DemoWorld implements GoogleWorkspace {
         const end = new Date(start.getTime() + 15 * 60_000)
         const p = zonedParts(start, DEMO_TZ)
         out.push({
-          id: `ev-standup-${p.year}${p.month}${p.day}`,
+          id: `ev-standup-${p.year}${String(p.month).padStart(2, '0')}${String(p.day).padStart(2, '0')}`,
           summary: 'Team standup',
           start,
           end,

@@ -64,6 +64,8 @@ D29 (2026-11-25). Demo users always use FakeStt (the scripted docs/13 conversati
 
 D30 (2026-11-25). All-day events never count as conflicts, even when opaque. Reason: precision first (docs/02 metrics: false conflict cards are worse than missed ones); all-day entries are mostly holidays, travel or reminders.
 
+D31 (2026-11-25). Production config. `PUBLIC_BASE_URL` is required when `NODE_ENV=production` (with `DATABASE_URL`, `SESSION_SECRET`, `TOKEN_ENC_KEY`). Google, Anthropic and Deepgram keys stay optional even in production: without them the server runs demo-only and logs which integrations are disabled (CLAUDE.md: keep demo mode working). `TRUST_PROXY_HOPS` (default 1 in production, 0 otherwise) controls which `X-Forwarded-For` hops are trusted, so clients cannot spoof their IP past the rate limits. Request logs keep only the path, never query strings (pairId).
+
 ## Risks
 
 | # | Risk | Likelihood | Impact | Mitigation |

@@ -40,7 +40,7 @@ const { app } = await buildApp(
     google: new GoogleProvider(demo, undefined),
     log,
   }),
-  { logger: loggerOptions(config.nodeEnv === 'production' ? 'info' : 'debug') },
+  { logger: loggerOptions(config.nodeEnv === 'production' ? 'info' : 'debug'), trustProxyHops: config.trustProxyHops },
 )
 
 app.log.info({ db: dbHandle.kind, demo: config.demoEnabled, disabled: disabledIntegrations(config) }, 'starting')
