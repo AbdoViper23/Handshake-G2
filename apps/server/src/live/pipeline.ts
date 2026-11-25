@@ -1,20 +1,337 @@
-import type { ReviewItem } from '@handshake/shared'
-import type { PersonRow } from '../db/schema.ts'
+import { randomUUID } from 'node:crypto'
+import {
+  ReportCommitments,
+  ReportScheduling,
+  type Card,
+  type CommitmentItem,
+  type ReviewItem,
+  type ReportScheduling as ReportSchedulingT,
+} from '@handshake/shared'
+import { conflictsFor, freeSlots, primaryOtherAttendee } from '../calendar/rules.ts'
+import type { PersonRow, User } from '../db/schema.ts'
+import type { CalEvent, GoogleWorkspace } from '../google/types.ts'
+import { formatDayTime, startOfDay } from '../lib/time.ts'
+import { LlmUnavailable, TIMEOUTS, type LlmClient } from '../ai/llm.ts'
+import { COMMITMENTS_SYSTEM, SCHEDULING_SYSTEM, commitmentsUser, schedulingUser, type ConversationContext } from '../ai/prompts.ts'
 import type { Utterance } from '../stt/types.ts'
-import type { LiveSession, SessionPipeline } from './session.ts'
+import { extractReview, type LiveHints } from './extraction.ts'
+import { buildConflictCard, buildSlotOkCard, prefilter, sameSlot } from './scheduling.ts'
+import type { LiveSession, SessionLog, SessionPipeline } from './session.ts'
 
-/**
- * Per-session pipeline. Phase 3: transcripts only; scheduling (P4) and commitment (P5) detectors plug in here.
- */
+export const SCHEDULING_THRESHOLD = 0.75 // docs/07 decision rule
+const DEDUPE_WINDOW_MS = 5 * 60_000
+const DAY_CACHE_MS = 60_000
+const CONTEXT_SCHEDULING = 8
+const CONTEXT_COMMITMENTS = 12
+
+export interface PipelineDeps {
+  user: User
+  llm: LlmClient
+  google: GoogleWorkspace
+  now: () => Date
+  log: SessionLog
+  /** docs/07: commitment detection debounced 2 s after UtteranceEnd or every 3 finals. */
+  commitDebounceMs?: number
+}
+
+interface CardState {
+  card: Extract<Card, { type: 'conflict' | 'slot_ok' }>
+  slot: Date
+  durationMin: number
+  title: string
+  quote: string
+  confidence: number
+  conflict: CalEvent | null
+}
+
+export interface MeetingState {
+  id: string
+  calendarEventId: string | null
+  start: Date
+  durationMin: number
+  title: string
+  quote: string
+  confidence: number
+}
+
+export interface RescheduleNote {
+  id: string
+  toName: string
+  toEmail: string | null
+  eventTitle: string
+  quote: string
+}
+
+/** Per-session detectors and card actions (docs/07). One instance per live session. */
 export class Pipeline implements SessionPipeline {
-  async onUtterance(_s: LiveSession, _u: Utterance): Promise<void> {}
-  async onUtteranceEnd(_s: LiveSession): Promise<void> {}
-  async onAction(_s: LiveSession, _cardId: string, _optionId: string): Promise<{ ok: boolean; text: string }> {
-    return { ok: false, text: 'Card expired. Nothing booked.' }
+  readonly cards = new Map<string, CardState>()
+  readonly meetings: MeetingState[] = []
+  readonly notes: RescheduleNote[] = []
+  readonly commitments = new Map<string, CommitmentItem>()
+  /** End of utterance -> card sent, in ms (eval/README latency). */
+  readonly latencies: { totalMs: number; llmMs: number; calendarMs: number }[] = []
+  private readonly shown: { slot: Date; at: number }[] = []
+  private readonly dayCache = new Map<string, { at: number; events: Promise<CalEvent[]> }>()
+  private finalsSinceCommit = 0
+  private commitTimer: NodeJS.Timeout | null = null
+
+  constructor(private readonly d: PipelineDeps) {}
+
+  private get tz(): string {
+    return this.d.user.tz
   }
-  onDismiss(_s: LiveSession, _cardId: string): void {}
-  async onCounterpart(_s: LiveSession, _p: PersonRow): Promise<void> {}
-  async onEnd(_s: LiveSession): Promise<ReviewItem[]> {
-    return []
+
+  conversation(s: LiveSession, last: number): ConversationContext {
+    const cp = s.counterpart
+    return {
+      now: this.d.now(),
+      tz: this.tz,
+      userName: this.d.user.name,
+      counterpart: cp ? { name: cp.displayName, email: cp.email, company: cp.company } : null,
+      lines: s.utterances.slice(-last).map(u => ({ speaker: u.speaker, text: u.text, ...(u.roleHint ? { roleHint: u.roleHint } : {}) })),
+      mode: 'live',
+    }
   }
+
+  /** Day events, cached 60 s (docs/07 latency optimizations). */
+  private dayEvents(day: Date): Promise<CalEvent[]> {
+    const start = startOfDay(day, this.tz)
+    const key = start.toISOString()
+    const hit = this.dayCache.get(key)
+    if (hit && Date.now() - hit.at < DAY_CACHE_MS) return hit.events
+    const events = this.d.google.calendar.listEvents(start, new Date(start.getTime() + 86_400_000))
+    events.catch(() => this.dayCache.delete(key))
+    this.dayCache.set(key, { at: Date.now(), events })
+    return events
+  }
+
+  async onUtterance(s: LiveSession, u: Utterance): Promise<void> {
+    this.finalsSinceCommit++
+    if (this.finalsSinceCommit >= 3) this.scheduleCommitments(s)
+    await this.detectScheduling(s, u)
+  }
+
+  async onUtteranceEnd(s: LiveSession): Promise<void> {
+    this.scheduleCommitments(s)
+  }
+
+  // ---------------- scheduling (docs/07 §1) ----------------
+
+  private async detectScheduling(s: LiveSession, u: Utterance): Promise<void> {
+    const t0 = Date.now()
+    const now = this.d.now()
+    const pre = prefilter(u.text, now, this.tz)
+    if (!pre.trigger) return
+    // Start the calendar fetch in parallel with Claude as soon as a day is known.
+    const early = pre.day ? this.dayEvents(pre.day) : null
+    early?.catch(() => {})
+    let r: ReportSchedulingT | null
+    try {
+      r = await this.d.llm.generate({
+        task: 'scheduling',
+        tier: 'fast',
+        system: SCHEDULING_SYSTEM,
+        user: schedulingUser(this.conversation(s, CONTEXT_SCHEDULING)),
+        schema: ReportScheduling,
+        context: this.conversation(s, CONTEXT_SCHEDULING),
+        maxTokens: 600,
+        timeoutMs: TIMEOUTS.fast,
+      })
+    } catch (err) {
+      if (err instanceof LlmUnavailable) return // no card is better than a wrong one (precision first)
+      throw err
+    }
+    const tLlm = Date.now()
+    if (!r || (r.status !== 'proposed' && r.status !== 'agreed') || r.confidence < SCHEDULING_THRESHOLD || !r.start_iso) return
+    if (!quoteInTranscript(r.quote, s.utterances)) return
+    const slot = new Date(r.start_iso)
+    if (Number.isNaN(slot.getTime()) || slot <= now) return
+    if (this.isDuplicate(slot)) return
+    const durationMin = r.duration_min > 0 && r.duration_min <= 480 ? r.duration_min : 30
+    const title = this.eventTitle(s, r.title)
+    let events: CalEvent[]
+    try {
+      events = await (early && startOfDay(slot, this.tz).getTime() === pre.day?.getTime() ? early : this.dayEvents(slot))
+    } catch {
+      s.send({ type: 'status', level: 'warn', text: 'Could not reach calendar. Not checked.' })
+      return
+    }
+    const tCal = Date.now()
+    const end = new Date(slot.getTime() + durationMin * 60_000)
+    const conflict = conflictsFor(events, slot, end)[0] ?? null
+    let card: CardState['card']
+    if (conflict) {
+      card = buildConflictCard({ slot, conflict, alternatives: freeSlots(events, slot, durationMin, this.tz, now), tz: this.tz })
+    } else if (r.status === 'agreed') {
+      card = buildSlotOkCard({ slot, counterpartFirst: firstName(s.counterpart?.displayName), tz: this.tz })
+    } else {
+      // Proposed and free: stay silent, it goes to Review (docs/07 decision rule).
+      this.addPendingMeeting(slot, durationMin, title, r.quote, r.confidence)
+      return
+    }
+    this.cards.set(card.cardId, { card, slot, durationMin, title, quote: r.quote, confidence: r.confidence, conflict })
+    this.shown.push({ slot, at: Date.now() })
+    s.send({ type: 'card', card })
+    const lat = { totalMs: Date.now() - t0, llmMs: tLlm - t0, calendarMs: tCal - tLlm }
+    this.latencies.push(lat)
+    this.d.log.info({ sessionId: s.id, ...lat, card: card.type }, 'scheduling card')
+  }
+
+  private isDuplicate(slot: Date): boolean {
+    const now = Date.now()
+    if (this.shown.some(x => sameSlot(x.slot, slot) && now - x.at < DEDUPE_WINDOW_MS)) return true
+    return this.meetings.some(m => m.calendarEventId && sameSlot(m.start, slot))
+  }
+
+  private eventTitle(s: LiveSession, fallback: string): string {
+    const cp = firstName(s.counterpart?.displayName)
+    const me = firstName(this.d.user.name)
+    return cp && me ? `${cp} / ${me} - follow-up` : fallback || 'Follow-up'
+  }
+
+  private addPendingMeeting(start: Date, durationMin: number, title: string, quote: string, confidence: number): void {
+    if (this.meetings.some(m => sameSlot(m.start, start))) return
+    this.meetings.push({ id: randomUUID(), calendarEventId: null, start, durationMin, title, quote, confidence })
+  }
+
+  // ---------------- card actions (docs/03 S3/S4) ----------------
+
+  async onAction(s: LiveSession, cardId: string, optionId: string): Promise<{ ok: boolean; text: string }> {
+    const st = this.cards.get(cardId)
+    const opt = st?.card.options.find(o => o.id === optionId)
+    if (!st || !opt) return { ok: false, text: 'Card expired. Nothing booked.' }
+    this.cards.delete(cardId)
+    const other = st.conflict ? primaryOtherAttendee(st.conflict) : null
+    const otherFirst = other ? firstName(other.name) : 'them'
+    if (opt.kind === 'keep') return { ok: true, text: `Kept ${other ? otherFirst : 'existing'}. Nothing booked.` }
+    if (opt.kind === 'skip') return { ok: true, text: 'Skipped. Nothing booked.' }
+    const start = opt.startAt ? new Date(opt.startAt) : st.slot
+    const end = new Date(start.getTime() + st.durationMin * 60_000)
+    const cp = s.counterpart
+    let ev: CalEvent
+    try {
+      // Hard rule 3 / D9: events created during the session never send invites (sendUpdates: 'none').
+      ev = await this.d.google.calendar.insertEvent({
+        summary: st.title,
+        start,
+        end,
+        timeZone: this.tz,
+        attendees: cp?.email ? [{ email: cp.email, name: cp.displayName }] : [],
+        description: 'Booked with Handshake during your conversation.',
+        handshakeSessionId: s.id,
+      })
+    } catch {
+      return { ok: false, text: 'Could not reach calendar. Not booked.' }
+    }
+    this.dayCache.clear()
+    const pending = this.meetings.findIndex(m => !m.calendarEventId && sameSlot(m.start, start))
+    if (pending >= 0) this.meetings.splice(pending, 1)
+    this.meetings.push({ id: randomUUID(), calendarEventId: ev.id, start, durationMin: st.durationMin, title: st.title, quote: st.quote, confidence: Math.max(st.confidence, 0.9) })
+    const who = firstName(cp?.displayName) ?? 'them'
+    let text = `Booked ${formatDayTime(start, this.tz)} with ${who}\nInvite goes out on review`
+    if (opt.kind === 'book_anyway' && st.conflict) {
+      this.notes.push({ id: randomUUID(), toName: other?.name ?? st.conflict.summary, toEmail: other?.email ?? null, eventTitle: st.conflict.summary, quote: st.quote })
+      text = `Booked ${formatDayTime(start, this.tz)} with ${who}\nNote to ${otherFirst} saved for review`
+    }
+    s.counts.meetings = this.meetings.length
+    s.sendCounts()
+    return { ok: true, text }
+  }
+
+  /** Double tap or timeout: keep existing; the meeting stays in Review as unresolved (docs/03). */
+  onDismiss(s: LiveSession, cardId: string): void {
+    const st = this.cards.get(cardId)
+    if (!st) return
+    this.cards.delete(cardId)
+    this.addPendingMeeting(st.slot, st.durationMin, st.title, st.quote, Math.min(st.confidence, 0.6))
+    s.counts.meetings = this.meetings.length
+    s.sendCounts()
+  }
+
+  async onCounterpart(_s: LiveSession, _p: PersonRow): Promise<void> {
+    this.dayCache.clear()
+  }
+
+  // ---------------- commitments (docs/07 §2) ----------------
+
+  private scheduleCommitments(s: LiveSession): void {
+    this.finalsSinceCommit = 0
+    if (this.commitTimer) clearTimeout(this.commitTimer)
+    this.commitTimer = setTimeout(() => {
+      this.commitTimer = null
+      s.enqueue(() => this.detectCommitments(s))
+    }, this.d.commitDebounceMs ?? 2000)
+    this.commitTimer.unref()
+  }
+
+  private async detectCommitments(s: LiveSession): Promise<void> {
+    if (s.ended) return
+    const ctx = this.conversation(s, CONTEXT_COMMITMENTS)
+    const already = [...this.commitments.values()].map(c => `${c.direction}: ${c.dedupe_key}`)
+    let r
+    try {
+      r = await this.d.llm.generate({
+        task: 'commitments',
+        tier: 'fast',
+        system: COMMITMENTS_SYSTEM,
+        user: commitmentsUser(ctx, already),
+        schema: ReportCommitments,
+        context: ctx,
+        maxTokens: 1200,
+        timeoutMs: TIMEOUTS.fast,
+      })
+    } catch (err) {
+      if (err instanceof LlmUnavailable) return
+      throw err
+    }
+    for (const item of r?.items ?? []) {
+      if (!quoteInTranscript(item.quote, s.utterances)) continue
+      mergeCommitment(this.commitments, item)
+    }
+    s.counts.promises = this.commitments.size
+    s.sendCounts()
+  }
+
+  // ---------------- end of session (docs/07 §3) ----------------
+
+  async onEnd(s: LiveSession): Promise<ReviewItem[]> {
+    if (this.commitTimer) clearTimeout(this.commitTimer)
+    const hints: LiveHints = { meetings: this.meetings, notes: this.notes, commitments: [...this.commitments.values()] }
+    if (s.utterances.length === 0) return extractReview(this.d, null, hints)
+    return extractReview(this.d, this.conversation(s, 400), hints)
+  }
+}
+
+export function firstName(name: string | null | undefined): string | null {
+  if (!name) return null
+  return name.trim().split(/\s+/)[0] ?? null
+}
+
+function norm(s: string): string {
+  return s.replace(/\s+/g, ' ').trim()
+}
+
+/** Quote integrity (docs/07 safety, critical test 5): the quote must be an exact substring of the transcript. */
+export function quoteInTranscript(quote: string, utterances: { text: string }[]): boolean {
+  const q = norm(quote)
+  if (q.length === 0) return false
+  return norm(utterances.map(u => u.text).join(' ')).includes(q)
+}
+
+/** Merge by dedupe_key + direction: keep the highest confidence and the latest due date (docs/07). */
+export function mergeCommitment(map: Map<string, CommitmentItem>, item: CommitmentItem): void {
+  const key = `${item.direction}|${item.dedupe_key.toLowerCase().trim()}`
+  const prev = map.get(key)
+  if (!prev) {
+    map.set(key, item)
+    return
+  }
+  const due =
+    prev.due_iso && item.due_iso ? (Date.parse(item.due_iso) > Date.parse(prev.due_iso) ? item : prev) : item.due_iso ? item : prev
+  map.set(key, {
+    ...(item.confidence >= prev.confidence ? item : prev),
+    confidence: Math.max(item.confidence, prev.confidence),
+    due_iso: due.due_iso,
+    due_text: due.due_text,
+  })
 }

@@ -50,6 +50,6 @@ describe('shared contracts', () => {
   it('tool schemas convert to JSON Schema for Claude', () => {
     const js = z.toJSONSchema(ReportScheduling) as { type: string; required: string[] }
     expect(js.type).toBe('object')
-    expect(js.required).toContain('status')
+    expect(js.required).toEqual(expect.arrayContaining(['status', 'start_iso', 'quote']))
   })
 })

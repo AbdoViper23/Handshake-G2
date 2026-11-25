@@ -9,6 +9,7 @@ import type { User } from './db/schema.ts'
 import type { LiveRegistry } from './live/registry.ts'
 import type { SessionPipeline } from './live/session.ts'
 import type { SttFactory } from './stt/types.ts'
+import type { LlmClient } from './ai/llm.ts'
 
 /** Everything a route or service needs. Built once in index.ts (or in tests with fakes). */
 export interface AppContext {
@@ -20,6 +21,8 @@ export interface AppContext {
   google: GoogleProvider
   log: FastifyBaseLogger
   live: LiveRegistry
+  /** ClaudeClient when ANTHROPIC_API_KEY is set, else FakeClaude (D29). */
+  llm: LlmClient
   /** FakeStt for demo users (D29), Deepgram for linked users, null when not configured. */
   sttFor(user: User): SttFactory | null
   makePipeline(user: User): SessionPipeline

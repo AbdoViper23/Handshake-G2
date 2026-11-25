@@ -5,8 +5,12 @@ import type { AppContext } from './context.ts'
 import type { Db } from './db/client.ts'
 import { DemoRegistry } from './demo/registry.ts'
 import { GoogleProvider, type RealWorkspaceFactory } from './google/provider.ts'
+import { realWorkspaceFactory } from './google/real.ts'
 import type { Clock } from './lib/clock.ts'
 import { Pipeline } from './live/pipeline.ts'
+import { ClaudeClient } from './ai/claude.ts'
+import { FakeClaude } from './ai/fake.ts'
+import type { LlmClient } from './ai/llm.ts'
 import { LiveRegistry } from './live/registry.ts'
 import { deepgramFactory } from './stt/deepgram.ts'
 import { fakeSttFactory } from './stt/fake.ts'
@@ -16,6 +20,8 @@ export interface ServiceOverrides {
   realGoogle?: RealWorkspaceFactory
   demoStt?: SttFactory
   liveStt?: SttFactory | null
+  llm?: LlmClient
+  commitDebounceMs?: number
 }
 
 /** Wires the real services. Tests pass overrides (fakes) for anything external. */
@@ -23,17 +29,22 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
   const demo = new DemoRegistry(clock)
   const demoStt = o.demoStt ?? fakeSttFactory()
   const liveStt = o.liveStt !== undefined ? o.liveStt : config.deepgram ? deepgramFactory(config.deepgram.apiKey, config.deepgram.model) : null
+  const llm = o.llm ?? (config.anthropic ? new ClaudeClient(config.anthropic.apiKey, config.claudeModels, log) : new FakeClaude())
+  const real = o.realGoogle ?? (config.google ? realWorkspaceFactory(config.google, config.tokenEncKey) : undefined)
+  const google = new GoogleProvider(demo, real)
   return {
     config,
     db,
     clock,
     demo,
     pairing: new PairingService(db, config.tokenEncKey, () => clock.realNow()),
-    google: new GoogleProvider(demo, o.realGoogle),
+    google,
+    llm,
     log,
     live: new LiveRegistry(),
     sttFor: user => (user.demo ? demoStt : liveStt),
-    makePipeline: () => new Pipeline(),
+    makePipeline: user =>
+      new Pipeline({ user, llm, google: google.forUser(user), now: () => clock.nowFor(user.id), log, commitDebounceMs: o.commitDebounceMs }),
     onAppOpen: () => {},
   }
 }

@@ -4,8 +4,7 @@ import WebSocket from 'ws'
 import type { LiveServerMsg } from '@handshake/shared'
 import { fakeSttFactory } from '../src/stt/fake.ts'
 import { GRACE_MS, LiveSession } from '../src/live/session.ts'
-import { Pipeline } from '../src/live/pipeline.ts'
-import { auth, demoToken, makeTestApp, type TestEnv } from './helpers.ts'
+import { auth, demoToken, makeTestApp, stubPipeline, type TestEnv } from './helpers.ts'
 
 let t: TestEnv
 let port = 0
@@ -96,7 +95,7 @@ describe('session grace (docs/04)', () => {
     try {
       const ended: string[] = []
       const user = { id: 'u', demo: true } as unknown as ConstructorParameters<typeof LiveSession>[1]
-      const s = new LiveSession('s1', user, null, fakeSttFactory(), new Pipeline(), { info: () => {}, warn: () => {} }, async x => {
+      const s = new LiveSession('s1', user, null, fakeSttFactory(), stubPipeline(), { info: () => {}, warn: () => {} }, async x => {
         ended.push(x.id)
       }, new Date())
       const sock = { readyState: 1, send: () => {}, close: () => {} } as unknown as WebSocket

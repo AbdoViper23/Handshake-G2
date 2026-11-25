@@ -1,6 +1,6 @@
 # 07 - AI Pipeline: Detectors, Prompts, Schemas
 
-All prompts live in `apps/server/src/ai/prompts/*.ts` as exported template functions. All outputs are forced tool calls validated with zod schemas from `packages/shared`.
+All prompts live in `apps/server/src/ai/prompts.ts` as exported template functions. All outputs are structured outputs (`output_config.format`) validated with the zod schemas in `packages/shared/src/ai.ts` (D33: forced tool calls are rejected by Claude Sonnet 5.5). The tool names below are kept as schema names. Every field is required (nullable where unknown is valid) so the schemas work as strict JSON schemas.
 
 ## Inputs common to all prompts
 

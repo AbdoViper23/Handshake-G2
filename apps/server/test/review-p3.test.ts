@@ -6,9 +6,8 @@ import type { HomeRes, LiveServerMsg } from '@handshake/shared'
 import { fakeSttFactory } from '../src/stt/fake.ts'
 import { deepgramFactory } from '../src/stt/deepgram.ts'
 import { LiveSession } from '../src/live/session.ts'
-import { Pipeline } from '../src/live/pipeline.ts'
 import { userFromToken } from '../src/auth/devices.ts'
-import { auth, demoToken, makeTestApp, type TestEnv } from './helpers.ts'
+import { auth, demoToken, makeTestApp, stubPipeline, type TestEnv } from './helpers.ts'
 
 let t: TestEnv
 let port = 0
@@ -76,7 +75,7 @@ describe('P3 review: live socket hardening', () => {
 
   it('attach refuses a socket that already closed (close during hello)', () => {
     const user = { id: 'u', demo: true } as unknown as ConstructorParameters<typeof LiveSession>[1]
-    const s = new LiveSession('s', user, null, null, new Pipeline(), { info: () => {}, warn: () => {} }, async () => {}, new Date())
+    const s = new LiveSession('s', user, null, null, stubPipeline(), { info: () => {}, warn: () => {} }, async () => {}, new Date())
     expect(s.attach({ readyState: 3 } as unknown as WebSocket)).toBe(false)
     s.dispose()
   })

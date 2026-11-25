@@ -44,3 +44,15 @@ export async function demoToken(t: TestEnv): Promise<string> {
 }
 
 export const auth = (token: string) => ({ authorization: `Bearer ${token}` })
+
+/** A pipeline that does nothing (for LiveSession unit tests). */
+export function stubPipeline(): import('../src/live/session.ts').SessionPipeline {
+  return {
+    onUtterance: async () => {},
+    onUtteranceEnd: async () => {},
+    onAction: async () => ({ ok: false, text: 'x' }),
+    onDismiss: () => {},
+    onCounterpart: async () => {},
+    onEnd: async () => [],
+  }
+}

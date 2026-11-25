@@ -25,6 +25,31 @@ describe('hero flow (docs/02 flows A-E)', () => {
     expect(s.bridge.text('hdr')).toContain('Omar (Acme)')
     expect(s.bridge.micOn).toBe(true)
     await speak(s.bridge, 1)
-    await until(() => s.bridge.text('body').includes('Tuesday at three'), 'transcript on lens')
+    await until(() => s.bridge.text('hdr').includes('CONFLICT'), 'conflict card')
+  })
+
+  it('Flow A: conflict card with free alternatives, cursor on Free 4:00 PM (D14)', async () => {
+    expect(s.bridge.text('hdr')).toBe('DEMO | CONFLICT | Tue 3:00 PM')
+    expect(s.bridge.text('body').split('\n')).toEqual([
+      'Busy: Sara - Acme sync 2:30-3:30',
+      '> Free: 4:00 PM',
+      '  Free: 5:00 PM',
+      '  Book 3:00 anyway + note to Sara',
+      '  Keep Sara, skip',
+    ])
+    await speak(s.bridge, 1) // "Tuesday at three works for me." -> deduped, same card stays
+    expect(s.bridge.text('hdr')).toContain('CONFLICT')
+  })
+
+  it('tap books 4:00 PM without invites, toast, then back to the live screen', async () => {
+    const userId = [...(s.ctx.live as unknown as { sessions: Map<string, { user: { id: string } }> }).sessions.values()][0]?.user.id ?? ''
+    const world = s.ctx.demo.world(userId)
+    s.bridge.tap()
+    await until(() => s.bridge.text('body').includes('Booked Tue 4:00 PM with Omar'), 'booked toast')
+    expect(s.bridge.text('body')).toContain('Invite goes out on review')
+    expect(world.events.some(e => e.summary === 'Omar / Karim - follow-up' && e.start.toISOString() === new Date('2026-12-01T16:00:00+04:00').toISOString())).toBe(true)
+    expect(world.invitesSent).toEqual([])
+    await until(() => s.bridge.text('hdr').includes('REC'), 'back to live', 5000)
+    expect(s.bridge.text('body')).toContain('Caught: 1 meeting')
   })
 })

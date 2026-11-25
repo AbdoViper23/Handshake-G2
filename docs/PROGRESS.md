@@ -151,3 +151,4 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - P2 | 68c62ad | glasses shell: 22 tests (root exit, normalizer, debounce, menu per rebuild, upgrade-vs-rebuild, D15); simulator runs here, docs/screenshots/sim-pair.png captured via real SDK bridge
 - 11-25 03:14 | P2-review | b5e5369 | 9 findings fixed (stale replace, failed-swap send, S8 resume-send, double start, menu while live...) + 13 tests
 - P3 | 532827d | live pipeline: WS hello/PCM/resume, Deepgram client vs fake WS server, FakeStt, grace, stream-wav verified live against local server; e2e skeleton green. /v1/home + people built early (P8.1/8.2 server side). Live Deepgram smoke -> HUMAN_TODO (no key)
+- 11-25 06:32 | P3-review | 2d9cd39 | 9 findings fixed incl. CRITICAL crash on malformed sessionId, hello-close leak, Deepgram reconnect, discard; 9 regression tests

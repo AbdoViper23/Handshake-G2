@@ -137,7 +137,7 @@ Library: `@anthropic-ai/sdk`. Models from env:
 - `CLAUDE_FAST_MODEL` default `claude-haiku-5-5`: scheduling classification, commitment extraction during the session, verifier judgement.
 - `CLAUDE_SMART_MODEL` default `claude-sonnet-5-5`: final session extraction, email drafting, Ask answers.
 
-Structured output: define one tool per task with a JSON schema and force it with `tool_choice: { type: 'tool', name }`. Validate the tool input with zod; on validation failure retry once with the error message, then fall back to "no result". Timeouts: fast 6 s, smart 15 s. Temperature 0 for extraction and classification.
+Structured output (D33): every task uses structured outputs (`client.messages.parse` with `output_config.format` from `zodOutputFormat(schema)`), validated with the zod schemas in `packages/shared/src/ai.ts`. On a validation failure retry once with the error message, then fall back to "no result". Timeouts: fast 6 s, smart 15 s. Forced `tool_choice` is not used: Claude Sonnet 5.5 rejects it with a 400. No `temperature`: non-default sampling values are rejected on Haiku 5.5 and Sonnet 5.5. Fast tier: `effort: low`, `thinking: {type: 'disabled'}` (live latency). Smart tier: `effort: low`, adaptive thinking. Refusals and API errors become `LlmUnavailable`: detectors skip (no card is better than a wrong one), routes show the lens fallback. Without `ANTHROPIC_API_KEY` the server uses FakeClaude, a deterministic rule-based stand-in (`apps/server/src/ai/fake.ts`), never reported as Claude results.
 
 See `docs/07-ai-pipeline.md` for prompts and schemas.
 
