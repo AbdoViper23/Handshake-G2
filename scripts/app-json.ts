@@ -16,7 +16,8 @@ export interface AppJson {
 
 export function apiOrigin(apiBase: string): string {
   const u = new URL(apiBase)
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error(`VITE_API_BASE_URL must be http(s): ${apiBase}`)
+  if (u.protocol !== 'https:' && u.protocol !== 'http:')
+    throw new Error(`VITE_API_BASE_URL must be http(s): ${apiBase}`)
   return u.origin
 }
 
@@ -43,13 +44,16 @@ export function buildAppJson(apiBase: string): AppJson {
 /** Store rules from docs/05 (QA rejection reasons). Returns a list of problems, empty when valid. */
 export function validateAppJson(a: AppJson): string[] {
   const errs: string[] = []
-  if (!/^[a-z0-9]+(\.[a-z0-9]+)+$/.test(a.package_id)) errs.push('package_id must be reverse-domain, lowercase letters and digits only')
+  if (!/^[a-z0-9]+(\.[a-z0-9]+)+$/.test(a.package_id))
+    errs.push('package_id must be reverse-domain, lowercase letters and digits only')
   if (a.edition !== '202601') errs.push('edition must be 202601')
   if (a.name.length > 20 || /even/i.test(a.name)) errs.push('name: max 20 chars, must not contain "Even"')
   if (!/^\d+\.\d+\.\d+$/.test(a.version)) errs.push('version must be x.y.z without a v prefix')
   const names = a.permissions.map(p => p.name).sort()
-  if (names.join(',') !== 'g2-microphone,network') errs.push('permissions must be exactly network and g2-microphone')
+  if (names.join(',') !== 'g2-microphone,network')
+    errs.push('permissions must be exactly network and g2-microphone')
   const net = a.permissions.find(p => p.name === 'network')
-  if (!net?.whitelist?.length || net.whitelist.some(w => w.includes('*'))) errs.push('network whitelist must list full origins, no wildcards')
+  if (!net?.whitelist?.length || net.whitelist.some(w => w.includes('*')))
+    errs.push('network whitelist must list full origins, no wildcards')
   return errs
 }

@@ -152,8 +152,8 @@ async function previewShots(dir: string): Promise<string[]> {
   return names
 }
 
-rmSync(`${OUT}/sim`, { recursive: true, force: true })
-rmSync(`${OUT}/preview`, { recursive: true, force: true })
+if (MODE !== 'preview') rmSync(`${OUT}/sim`, { recursive: true, force: true })
+if (MODE !== 'sim') rmSync(`${OUT}/preview`, { recursive: true, force: true })
 const vite = spawn(
   'pnpm',
   ['--filter', '@handshake/glasses', 'exec', 'vite', '--port', String(PORT), '--strictPort'],

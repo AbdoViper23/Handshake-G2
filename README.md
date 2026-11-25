@@ -4,9 +4,9 @@
 
 An Even Realities G2 app that sits quietly in your real conversations. When a meeting time is agreed, it checks Google Calendar and catches the clash on the lens before you commit. It remembers what each side promised, shows what you owe right before you meet that person again, sends the follow-up Gmail with the right Drive file (hold to send, 2-second undo) and checks Gmail to mark promises kept.
 
-![Conflict card on the lens](docs/screenshots/04-conflict-card.png)
+![The hero flow on the lens](docs/media/hero.gif)
 
-*The lens in the browser preview: "Tuesday at three?" while you already have Sara at 2:30. The cursor starts on the free 4:00 slot, never on the double-booking.*
+*The lens in the Even Hub simulator (real firmware font): Omar asks for Tuesday at three while you already have Sara, one tap books 4:00 PM, promises are caught both ways, a hold saves them, and two days later one hold sends the deck with a 2-second undo. Frames come from `scripts/make-gif.ts`.*
 
 ## Track
 
@@ -42,12 +42,12 @@ session   + promises  ledger        meeting        send      evidence
 | Long press | Home: hold to record a quick note. Review: hold to save. Close: hold to send |
 | Tap then long press | Contextual menu: Start/End session, Quick note, Demo mode, Unlink, Flip owner (Review) |
 
-Every screen is in [docs/screenshots](docs/screenshots): pair, home, live, conflict, toast, review, two days later, close, undo, receipt, verified, quick note.
+Every screen in every state (77 states: empty, loading, long names, errors, offline, DEMO) is rendered in the simulator in [docs/screenshots/after/sim](docs/screenshots/after/sim), with contact sheets in [docs/screenshots/after/sheets](docs/screenshots/after/sheets). The design review and scores are in [docs/UX-AUDIT.md](docs/UX-AUDIT.md).
 
 | | | |
 |---|---|---|
-| ![Home](docs/screenshots/02-home-now-coffee-with-omar.png) | ![Review](docs/screenshots/07-review.png) | ![Two days later](docs/screenshots/10-home-two-days-later.png) |
-| ![Close](docs/screenshots/11-close-real-email.png) | ![Undo](docs/screenshots/12-undo-countdown.png) | ![Verified](docs/screenshots/14-home-omar-kept.png) |
+| ![Conflict](docs/screenshots/after/sim/29-conflict.png) | ![Review](docs/screenshots/after/sim/38-review.png) | ![Two days later](docs/screenshots/after/sim/12-home-loops.png) |
+| ![Close](docs/screenshots/after/sim/55-close.png) | ![Undo](docs/screenshots/after/sim/62-undo-1.png) | ![Live](docs/screenshots/after/sim/23-live-caught-ack.png) |
 
 ## Try it
 
@@ -59,7 +59,7 @@ pnpm --filter @handshake/glasses build     # also used by the browser preview
 pnpm --filter @handshake/server start      # http://localhost:8787 (demo mode, local PGlite database)
 ```
 
-**a) Browser preview (no glasses):** open <http://localhost:8787/preview/>. Press Enter for demo mode, Enter to listen. The scripted conversation plays and the conflict card appears. Keys: Enter = tap, Backspace = double tap, arrows = swipe, hold Space = long press, 1-6 = menu. The buttons under the lens move the demo clock two days ahead ("right moment") and deliver Omar's intro email (auto-verify).
+**a) Browser preview (no glasses):** open <http://localhost:8787/> and press "Try the demo", or go straight to <http://localhost:8787/preview/>. The lens is drawn at 2x with the firmware's glyph widths. **Guided demo** walks the docs/13 conversation step by step: it highlights the gesture to press, shows the line being said, and says why the moment matters. **Free mode** gives the same gesture pad (works on a phone), the contextual menu, and buttons to move the demo clock two days ahead and deliver Omar's intro email. Keys: Enter = tap, Backspace = double tap, arrows = swipe, hold Space = long press, 1-6 = menu. "Reset demo" starts over.
 
 **b) Even Hub simulator, demo mode:**
 
@@ -75,6 +75,8 @@ npx evenhub-simulator http://localhost:5173     # tap = demo mode
 Demo mode is labeled `DEMO` on every header. It uses a seeded calendar, Drive and ledger ([docs/13-demo-seed.md](docs/13-demo-seed.md)), a scripted conversation instead of the microphone, and real Claude when `ANTHROPIC_API_KEY` is set (otherwise a deterministic stand-in).
 
 ## Architecture
+
+![Architecture](docs/media/architecture.svg)
 
 ```
 G2 glasses ──BLE── Even app WebView (apps/glasses: Vite + TS + Even Hub SDK, thin client)
@@ -138,7 +140,7 @@ Built during Nov 23-29, 2026. What existed before Nov 23:
 
 - The official Even Hub `asr` template ([even-realities/evenhub-templates](https://github.com/even-realities/evenhub-templates)), imported unchanged in commit `b9873dc` and then rewritten.
 - Official SDKs and tools: `@evenrealities/even_hub_sdk`, `@evenrealities/pretext`, `@evenrealities/evenhub-cli`, `@evenrealities/evenhub-simulator`, `@anthropic-ai/sdk`, `googleapis`.
-- Open-source libraries: Fastify (`@fastify/cors`, `@fastify/websocket`, `@fastify/static`, `@fastify/cookie`), zod, Drizzle ORM, PGlite, postgres.js, chrono-node, ws, Vite, TypeScript, Vitest, ESLint, Prettier, tsx, Playwright.
+- Open-source libraries: Fastify (`@fastify/cors`, `@fastify/websocket`, `@fastify/static`, `@fastify/cookie`), zod, Drizzle ORM, PGlite, postgres.js, chrono-node, ws, Vite, TypeScript, Vitest, ESLint, Prettier, tsx, Playwright, pngjs and gifenc (screenshot and GIF scripts only).
 
 Nothing else: all product code, docs, prompts and eval cases were written during the build week.
 

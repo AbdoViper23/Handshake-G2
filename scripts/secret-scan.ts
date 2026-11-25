@@ -9,7 +9,12 @@ const [mode, arg] = process.argv.slice(2)
 const report: string[] = []
 
 function scanText(label: string, text: string, addedOnly: boolean): void {
-  const lines = addedOnly ? text.split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).join('\n') : text
+  const lines = addedOnly
+    ? text
+        .split('\n')
+        .filter(l => l.startsWith('+') && !l.startsWith('+++'))
+        .join('\n')
+    : text
   for (const h of findSecrets(lines)) report.push(`${label}:${h.line} ${h.name}`)
 }
 
@@ -21,9 +26,18 @@ function walk(dir: string): void {
   }
 }
 
-if (mode === '--staged') scanText('staged diff', execFileSync('git', ['diff', '--cached'], { encoding: 'utf8', maxBuffer: 1e9 }), true)
+if (mode === '--staged')
+  scanText(
+    'staged diff',
+    execFileSync('git', ['diff', '--cached'], { encoding: 'utf8', maxBuffer: 1e9 }),
+    true,
+  )
 else if (mode === '--history')
-  scanText('git history', execFileSync('git', ['log', '-p', '--all'], { encoding: 'utf8', maxBuffer: 1e9 }), true)
+  scanText(
+    'git history',
+    execFileSync('git', ['log', '-p', '--all'], { encoding: 'utf8', maxBuffer: 1e9 }),
+    true,
+  )
 else if (mode === '--dir' && arg) walk(arg)
 else {
   console.error('usage: secret-scan.ts --staged | --history | --dir <path>')

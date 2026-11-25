@@ -5,26 +5,48 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{title}} - Handshake</title>
 <style>
-  :root { color-scheme: light dark; --fg: #1d1d1d; --bg: #f7f7f4; --card: #fff; --muted: #5d5d5d; --accent: #1f7a3a; --border: #ddd; }
-  @media (prefers-color-scheme: dark) { :root { --fg: #e8e8e8; --bg: #161616; --card: #202020; --muted: #a4a4a4; --accent: #3cfa44; --border: #333; } }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 640px; margin: 0 auto; padding: 32px 16px 64px; }
-  h1 { font-size: 26px; margin: 0 0 8px; }
-  h2 { font-size: 18px; margin: 28px 0 8px; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin: 16px 0; }
-  .muted { color: var(--muted); }
-  .btn { display: inline-block; background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 12px 18px; font-size: 16px; text-decoration: none; cursor: pointer; }
-  @media (prefers-color-scheme: dark) { .btn { color: #0b0b0b; } }
-  input[type=text] { font-size: 28px; letter-spacing: 6px; width: 9ch; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
-  .notice { border-left: 4px solid var(--accent); padding: 8px 14px; }
-  .error { color: #c62828; }
-  table { border-collapse: collapse; width: 100%; font-size: 14px; }
-  td, th { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: left; vertical-align: top; }
-  footer { margin-top: 40px; font-size: 14px; }
+  :root { color-scheme: light dark; --fg: #232323; --dim: #7b7b7b; --bg: #fff; --card: #eeeeee; --input: rgba(35,35,35,.08); --accent: #fef991; --ok: #1f7a3a; --err: #c62828; --border: #e2e2e2; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #fff; --dim: #8a8a8a; --bg: #111; --card: #1a1a1a; --input: rgba(255,255,255,.08); --ok: #6fe07a; --err: #ff6b6b; --border: #262626; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 "FK Grotesk Neue", system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -0.01em; }
+  header { display: flex; align-items: center; gap: 10px; max-width: 720px; margin: 0 auto; padding: 20px 20px 0; }
+  .mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; font-weight: 800; color: #111; font-size: 15px; }
+  .brand { font-weight: 700; font-size: 18px; letter-spacing: -0.02em; color: inherit; text-decoration: none; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 20px 64px; }
+  h1 { font-size: 30px; line-height: 1.15; letter-spacing: -0.02em; margin: 8px 0 10px; }
+  h2 { font-size: 18px; margin: 32px 0 8px; letter-spacing: -0.01em; }
+  p { margin: 8px 0; }
+  .muted { color: var(--dim); }
+  .card { background: var(--card); border-radius: 16px; padding: 20px; margin: 16px 0; }
+  .btn { display: inline-block; background: var(--accent); color: #111; font-weight: 600; border: 0; border-radius: 999px; padding: 14px 22px; font-size: 16px; text-decoration: none; cursor: pointer; }
+  .btn.ghost { background: var(--input); color: var(--fg); }
+  .steps { list-style: none; padding: 0; margin: 16px 0; counter-reset: s; }
+  .steps li { counter-increment: s; display: flex; gap: 14px; align-items: flex-start; padding: 10px 0; }
+  .steps li::before { content: counter(s); flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--input); display: grid; place-items: center; font-weight: 700; }
+  .steps li.done::before { content: "\2713"; background: var(--accent); color: #111; }
+  .steps li.now::before { background: var(--fg); color: var(--bg); }
+  label { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); font-weight: 500; }
+  input[type=text] { display: block; width: 100%; max-width: 320px; font-size: 40px; letter-spacing: 10px; text-align: center; font-variant-numeric: tabular-nums; padding: 14px 10px; margin: 8px 0 16px; border-radius: 14px; border: 2px solid transparent; background: var(--input); color: var(--fg); }
+  input[type=text]:focus { outline: none; border-color: var(--accent); }
+  .notice { border-left: 4px solid var(--accent); }
+  .error { color: var(--err); font-weight: 600; }
+  .success { color: var(--ok); font-weight: 600; }
+  .table { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 560px; }
+  td, th { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: left; vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); font-weight: 500; }
+  .hero { display: block; width: 100%; border-radius: 18px; background: #000; image-rendering: pixelated; margin: 20px 0; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; background: var(--input); border-radius: 999px; padding: 3px 10px; }
+  footer { max-width: 720px; margin: 0 auto; padding: 0 20px 40px; font-size: 14px; color: var(--dim); }
+  footer a, main a:not(.btn) { color: inherit; }
 </style>
 </head>
-<body><main>
+<body>
+<header><span class="mark" aria-hidden="true">H</span><a class="brand" href="/">Handshake</a></header>
+<main>
 {{body}}
-<footer class="muted"><a href="/link">Link</a> · <a href="/privacy">Privacy</a> · <a href="/preview/">Preview</a></footer>
-</main></body>
+</main>
+<footer><a href="/">Home</a> · <a href="/preview/">Try the demo</a> · <a href="/link">Link glasses</a> · <a href="/privacy">Privacy</a></footer>
+</body>
 </html>

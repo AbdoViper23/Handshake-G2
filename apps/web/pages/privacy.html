@@ -5,7 +5,7 @@
 <p>The glasses microphone is used only while you start a session (REC and a timer are shown on the lens the whole time) or while you hold to record a short note. Audio is streamed to our speech-to-text provider and discarded. No audio is stored, anywhere.</p>
 
 <h2>What we keep</h2>
-<table>
+<div class="table"><table>
 <tr><th>Data</th><th>Where</th><th>Kept for</th><th>Why</th></tr>
 <tr><td>Google refresh token</td><td>Database, AES-256-GCM encrypted</td><td>Until you unlink your last device or delete your account</td><td>Calendar, Gmail and Drive access</td></tr>
 <tr><td>Device token</td><td>Database (hash only) and glasses storage</td><td>Until you unlink</td><td>Signing in from the glasses</td></tr>
@@ -14,7 +14,7 @@
 <tr><td>Live transcript</td><td>Server memory only</td><td>The session, plus 24 hours if you never saved its review</td><td>Detecting meetings and promises</td></tr>
 <tr><td>Audio</td><td>Not stored</td><td>0</td><td>Transcription only</td></tr>
 <tr><td>Email content</td><td>Not stored</td><td>0</td><td>Subjects and snippets are checked once to see if a promise was kept</td></tr>
-</table>
+</table></div>
 
 <h2>Third parties</h2>
 <ul>

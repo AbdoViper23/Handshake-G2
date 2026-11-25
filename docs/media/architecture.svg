@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+  <title>Handshake architecture</title>
+  <rect width="960" height="520" fill="#111"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9a9a9a"/></marker>
+  </defs>
+  <style>
+    .box{fill:#1a1a1a;stroke:#333;stroke-width:1.5;rx:14}
+    .key{fill:#1a1a1a;stroke:#fef991;stroke-width:2}
+    .lens{fill:#000;stroke:#3cfa44;stroke-width:2}
+    .t{fill:#fff;font-size:16px;font-weight:600}
+    .s{fill:#9a9a9a;font-size:12.5px}
+    .g{fill:#3cfa44;font-size:12.5px;font-family:ui-monospace,monospace}
+    .l{stroke:#9a9a9a;stroke-width:1.5;fill:none;marker-end:url(#a)}
+    .lb{fill:#bdbdbd;font-size:11.5px}
+  </style>
+
+  <!-- Device -->
+  <rect class="lens" x="24" y="40" width="210" height="110" rx="14"/>
+  <text class="t" x="40" y="68">Even G2 glasses</text>
+  <text class="g" x="40" y="92">576 x 288 lens, mic</text>
+  <text class="s" x="40" y="112">touchpad and R1 ring</text>
+  <text class="s" x="40" y="130">no keys, no audio stored</text>
+
+  <rect class="box" x="24" y="210" width="210" height="150" rx="14"/>
+  <text class="t" x="40" y="238">Even app WebView</text>
+  <text class="s" x="40" y="260">apps/glasses: Vite + TS</text>
+  <text class="s" x="40" y="278">Even Hub SDK, thin client</text>
+  <text class="s" x="40" y="296">screens, copy, text fit</text>
+  <text class="s" x="40" y="314">(LVGL metrics)</text>
+  <text class="s" x="40" y="340">same code runs in /preview</text>
+
+  <path class="l" d="M129 150 L129 206"/>
+  <text class="lb" x="138" y="182">BLE</text>
+
+  <!-- Server -->
+  <rect class="key" x="330" y="150" width="300" height="250" rx="16"/>
+  <text class="t" x="350" y="180">apps/server (Fastify)</text>
+  <text class="s" x="350" y="206">/v1/live WebSocket: PCM in, cards out</text>
+  <text class="s" x="350" y="226">chrono-node pre-filter, then Claude</text>
+  <text class="s" x="350" y="246">conflict check and free slots</text>
+  <text class="s" x="350" y="266">promise ledger, review, close, undo</text>
+  <text class="s" x="350" y="286">verifier: Gmail every 5 min</text>
+  <text class="s" x="350" y="306">pairing, OAuth, all secrets</text>
+  <text class="s" x="350" y="332">Postgres (PGlite locally)</text>
+  <text class="s" x="350" y="358">pages: / , /link, /privacy, /preview</text>
+  <text class="s" x="350" y="382">demo mode: seeded DemoWorld, DEMO on lens</text>
+
+  <path class="l" d="M234 285 L326 285"/>
+  <text class="lb" x="246" y="276">HTTPS + WSS</text>
+  <text class="lb" x="246" y="302">one origin</text>
+
+  <!-- Providers -->
+  <rect class="box" x="720" y="30" width="216" height="80" rx="14"/>
+  <text class="t" x="736" y="58">Deepgram nova-3</text>
+  <text class="s" x="736" y="80">speech-to-text, streamed</text>
+  <text class="s" x="736" y="97">audio never stored</text>
+
+  <rect class="box" x="720" y="130" width="216" height="80" rx="14"/>
+  <text class="t" x="736" y="158">Claude</text>
+  <text class="s" x="736" y="180">Haiku: live detection</text>
+  <text class="s" x="736" y="197">Sonnet: extraction, drafts</text>
+
+  <rect class="box" x="720" y="230" width="216" height="96" rx="14"/>
+  <text class="t" x="736" y="258">Google Workspace</text>
+  <text class="s" x="736" y="280">Calendar: check, book</text>
+  <text class="s" x="736" y="297">Gmail: send, verify</text>
+  <text class="s" x="736" y="314">Drive: the right file</text>
+
+  <rect class="box" x="720" y="346" width="216" height="64" rx="14"/>
+  <text class="t" x="736" y="374">Notion</text>
+  <text class="s" x="736" y="394">optional ledger mirror</text>
+
+  <path class="l" d="M630 190 L716 72"/>
+  <path class="l" d="M630 215 L716 170"/>
+  <path class="l" d="M630 280 L716 278"/>
+  <path class="l" d="M630 350 L716 376"/>
+
+  <!-- Companion -->
+  <rect class="box" x="330" y="430" width="300" height="70" rx="14"/>
+  <text class="t" x="350" y="458">Phone or laptop browser</text>
+  <text class="s" x="350" y="480">/link pairing code, /preview guided demo</text>
+  <path class="l" d="M480 426 L480 404"/>
+
+  <text class="s" x="24" y="500">Nothing is sent without a hold on the glasses; sending has a 2 s undo.</text>
+</svg>

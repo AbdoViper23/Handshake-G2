@@ -8,7 +8,8 @@ import { parseArgs } from 'node:util'
 import WebSocket from 'ws'
 
 export function pcmFromWav(buf: Buffer): Buffer {
-  if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') throw new Error('not a WAV file')
+  if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE')
+    throw new Error('not a WAV file')
   let off = 12
   let fmtOk = false
   while (off + 8 <= buf.length) {
@@ -20,7 +21,9 @@ export function pcmFromWav(buf: Buffer): Buffer {
       const rate = buf.readUInt32LE(off + 12)
       const bits = buf.readUInt16LE(off + 22)
       if (format !== 1 || channels !== 1 || rate !== 16000 || bits !== 16) {
-        throw new Error(`need PCM 16 kHz mono 16-bit, got format=${format} channels=${channels} rate=${rate} bits=${bits}`)
+        throw new Error(
+          `need PCM 16 kHz mono 16-bit, got format=${format} channels=${channels} rate=${rate} bits=${bits}`,
+        )
       }
       fmtOk = true
     } else if (id === 'data') {
@@ -43,7 +46,9 @@ async function main(): Promise<void> {
     },
   })
   const base = values.base ?? 'http://localhost:8787'
-  const pcm = values.file ? pcmFromWav(readFileSync(values.file)) : Buffer.alloc(Math.round(Number(values.silence ?? '20') * 32000))
+  const pcm = values.file
+    ? pcmFromWav(readFileSync(values.file))
+    : Buffer.alloc(Math.round(Number(values.silence ?? '20') * 32000))
   let token = values.token
   if (!token) {
     const r = await fetch(`${base}/v1/demo/session`, { method: 'POST' })
@@ -55,7 +60,10 @@ async function main(): Promise<void> {
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: '{}',
   })
-  const { sessionId, counterpart } = (await s.json()) as { sessionId: string; counterpart: { displayName: string } | null }
+  const { sessionId, counterpart } = (await s.json()) as {
+    sessionId: string
+    counterpart: { displayName: string } | null
+  }
   console.log(`session ${sessionId} with ${counterpart?.displayName ?? 'unknown'}`)
   const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/v1/live`)
   await new Promise<void>((res, rej) => {
