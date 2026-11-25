@@ -33,6 +33,7 @@ function statusPage(text: string): void {
 }
 
 const { bridge, preview } = await pickBridge()
+const gallery = import.meta.env.DEV ? new URLSearchParams(location.search).get('gallery') : null
 const app = new App({ bridge, env: browserEnv, apiBase: API_BASE, wsUrl: WS_URL, log: m => console.info(`[handshake] ${m}`) })
 if (preview) {
   const { mountPreview } = await import('./preview.ts')
@@ -40,4 +41,8 @@ if (preview) {
 } else {
   statusPage('Handshake is running on your glasses.')
 }
-await app.start()
+if (gallery !== null) {
+  // Dev-only lens gallery (src/dev/gallery.ts): every screen state from fixtures, for screenshots.
+  if (gallery === 'lab') await (await import('./dev/lab.ts')).runLab(bridge)
+  else await (await import('./dev/gallery.ts')).runGallery(bridge, gallery)
+} else await app.start()

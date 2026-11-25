@@ -13,6 +13,8 @@ export interface TextBox {
   /** Text brightness 0-4 (SDK textColor). */
   color: number
   padding: number
+  /** Frame (SDK borderWidth 0-5, borderColor 0-15, borderRadius 0-10). Omitted = no border. */
+  border?: { width: number; color: number; radius: number }
 }
 
 export interface MenuItem {
