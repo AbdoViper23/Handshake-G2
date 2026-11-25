@@ -8,9 +8,9 @@ All Must items (M1-M10) work end to end in demo mode, with an empty `.env`.
 
 | See it | Command |
 |---|---|
-| Everything green (typecheck, lint, 184 unit/integration tests, 11 e2e) | `pnpm verify` |
+| Everything green (typecheck, lint, 266 unit/integration tests, 11 e2e including the Playwright guided demo) | `pnpm verify` |
 | The product works: flows A-E through the real glasses app and server | `pnpm e2e` (see `tests/e2e/hero.test.ts`) |
-| Browser preview with keyboard and demo buttons | `pnpm --filter @handshake/glasses build && pnpm --filter @handshake/server start`, open <http://localhost:8787/preview/> |
+| Landing page, then the browser preview (guided demo, free mode, gesture pad) | `pnpm --filter @handshake/glasses build && pnpm --filter @handshake/server start`, open <http://localhost:8787/> |
 | Simulator (verified here with the real SDK: pair, demo, conflict card, booking, review; see `docs/screenshots/sim-*.png`) | `pnpm dev`, then `npx evenhub-simulator http://localhost:5173` (tap = demo mode) |
 | Screenshots of every screen | `pnpm shots` writes `docs/screenshots/*.png` |
 | Eval harness | `pnpm eval` (FakeClaude without a key; real Claude with `ANTHROPIC_API_KEY`) |
@@ -19,6 +19,34 @@ All Must items (M1-M10) work end to end in demo mode, with an empty `.env`.
 | Secret scans | `pnpm secret-scan --staged`, `--history`, `--dir apps/glasses/dist` |
 
 Should items done: S1 Ask (text and hold-to-ask audio), S2 keep rate (Home variant B and receipts), S3 browser preview (canvas, keys, demo controls, Playwright test), S4 Notion mirror (fixture-tested).
+
+## UX changes (2026-11-25, second session)
+
+Full review and before/after scores: [docs/UX-AUDIT.md](UX-AUDIT.md).
+
+- **Lens layout engine** (`apps/glasses/src/ui/layout.ts`): a view is a dim header, stacked content blocks and a dimmer footer. Each block is its own text container, so brightness carries hierarchy (primary 4, context 3, hints 2) and decision blocks get a rounded frame (Conflict, Review, Close, Person, Who?). Geometry depends only on the block structure, so cursor moves, timers, counters and the undo bar are `textContainerUpgrade` calls; a rebuild happens only on a screen or structure change.
+- **Copy system** (`ui/copy.ts`): every lens string, one footer grammar (`Tap choose | Swipe move | 2x later`, gestures always in the order Tap, Swipe, Hold, Release, 2x), header mode words, word-safe truncation that protects suffixes (`... - 12d late`), recipients and file names wrapped instead of cut. Cursor `▶`, checkboxes `■`/`□`, undo bar `━─` (glyphs checked in the simulator render lab).
+- **New states:** 3-card onboarding after demo entry or pairing (persisted `hs.onboarded`, skippable), "Google account linked" toast, "Starting the demo..." and "Starting to listen..." at once, Live shows "Checking your calendar for Tue..." when a date is heard and "Caught: deck by Thu" for 5 s without taking focus, "Booking Omar..." in place on the card, "RELEASE TO SEND" while the hold is held, a draining undo bar, Quick Note "Thinking..." and the heard line on its Review, "Hold ask again" on Ask, named S12 headers (NOT DONE, NOT SAVED, NOT SENT, OFFLINE, WAITING).
+- **Conflict card names who gets booked:** `Book Omar at 4:00 PM`, `Book 3:00 anyway, note to Sara`, `Keep Sara, don't book`; the toast says what did not change ("Sara's meeting stays as it is").
+- **Server (additive only):** live message `checking` (sent when the pre-filter finds a date, cleared with `text: null`), optional `last` on `counts` (the caught label), optional `heard` on the Quick Note review response. Server strings were not changed; the lens rewords one result line in `copy.ts` (`CARD.resultLine`).
+- **Browser preview** (`src/preview.ts`): lens at 2x with LVGL advance widths per text run, frames and firmware glyphs drawn as on the lens, glasses frame, gesture pad that works on a phone (press-and-hold button), contextual menu, guided demo (13 steps of the docs/13 conversation with captions and one "why it matters" line, highlighting the gesture to press), free mode, Reset demo.
+- **Companion pages:** `/` landing page (pitch, hero GIF, Try the demo, privacy link), `/link` with numbered steps, large code input, success and error states and the recording notice, readable `/privacy`.
+- **Assets:** `docs/media/hero.gif` (`tsx scripts/make-gif.ts`, simulator frames, nearest-neighbor 2x), `docs/media/architecture.svg`, README updated.
+
+Tools for the next UX pass:
+
+| What | Command |
+|---|---|
+| Every lens state from fixtures (dev only, never in the build) | `pnpm --filter @handshake/glasses dev`, then `npx evenhub-simulator "http://localhost:5173/?gallery"` (tap = next) |
+| Screenshots of all 77 states, simulator and preview | `npx tsx scripts/lens-shots.ts docs/screenshots/after [sim\|preview\|both]` |
+| Contact sheets | `npx tsx scripts/contact-sheet.ts docs/screenshots/after/sim docs/screenshots/after/sheets/sim` |
+| Glyph and border lab | `?gallery=lab` |
+
+Screenshots: before `docs/screenshots/before/{sim,preview,sheets}`, after `docs/screenshots/after/{sim,preview,sheets}`.
+
+Tests that changed: copy assertions in `apps/glasses/test/{app,close,review}.test.ts` and `tests/e2e/hero.test.ts` were updated to the new lens copy (every behavioral assertion, such as what is booked, sent or saved, is unchanged); `textfit.test.ts` and `layout.test.ts` were rewritten for the block layout and now measure all 77 gallery states; `tests/e2e/preview.test.ts` now completes the guided demo; `apps/server/test/conflict-flow.test.ts` and `web.test.ts` gained assertions for `checking`, `last` and the landing page.
+
+Observed once: the hero e2e timed out on its first run right after a build under load, then passed 3 runs in a row. If it recurs, look at machine load before the code.
 
 ## What is mocked, and why
 

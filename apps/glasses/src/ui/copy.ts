@@ -21,6 +21,7 @@ export const MODE = {
   person: 'PERSON',
   send: 'READY TO SEND',
   release: 'RELEASE TO SEND',
+  noChange: 'NO CHANGE',
   sending: 'SENDING',
   notSent: 'NOT SENT',
   sent: 'SENT',
@@ -77,6 +78,7 @@ export const PAIR = {
   footer: hints(['Tap', 'try demo'], ['2x', 'exit']),
   linkedTitle: 'Google account linked',
   linkedDetail: 'Your calendar, Gmail and Drive are ready.',
+  linkedFooter: hints(['Tap', 'continue']),
 }
 
 // ---------- Onboarding (shown once) ----------
@@ -85,7 +87,7 @@ export const ONBOARD = {
   count: 3,
   intro: {
     title: 'Handshake keeps your word',
-    body: 'It listens only when you start it, catches meetings and promises, and checks your calendar on the spot. Nothing is sent until you hold to confirm.',
+    body: 'Listens only when you start it. Nothing is sent until you hold.',
   },
   gestures: {
     title: 'Five gestures',
@@ -123,8 +125,8 @@ export const HOME = {
   counts: (due: number, owed: number, kept: number, total: number) =>
     `Due today ${due} | Owed to you ${owed} | Kept ${kept} of ${total}`,
   offline: 'Offline. Showing saved data.',
-  footer: (tap: 'listen' | 'send it' | 'details') =>
-    hints(['Tap', tap], ['Swipe', 'move'], ['Hold', 'note'], ['2x', 'exit']),
+  footer: (tap: 'listen' | 'follow up' | 'details', rows: number) =>
+    hints(['Tap', tap], rows > 1 && ['Swipe', 'move'], ['Hold', 'note'], ['2x', 'exit']),
 }
 
 // ---------- S2 Live ----------
@@ -192,14 +194,15 @@ export const CARD = {
   /** What did not happen, for the result toast (Hard rule: say what did not change). */
   untouched: (kind: CardOption['kind'], busyWho: string | null) =>
     kind === 'book_free' && busyWho
-      ? `${busyWho}'s meeting stays as it is.`
+      ? `${busyWho}'s meeting unchanged.`
       : kind === 'book_anyway' && busyWho
         ? `Nothing sent to ${busyWho}.`
         : '',
   toastFooter: hints(['Tap', 'continue']),
+  workingFooter: 'One moment',
   /** Server result lines, reworded for the lens without changing what they say. */
   resultLine: (line: string) =>
-    line === 'Invite goes out on review' ? 'No invite yet: it goes out when you save.' : line,
+    line === 'Invite goes out on review' ? 'Invite goes out when you save.' : line,
 }
 
 // ---------- S5 Review ----------
@@ -216,6 +219,8 @@ export const REVIEW = {
   unsure: ' (unsure)',
   ask: (kept: number, total: number) => (kept === 0 ? 'Keep nothing?' : `Save ${kept} of ${total}?`),
   saving: (n: number) => `Saving ${n}...`,
+  release: 'Release to save',
+  savingFooter: 'One moment',
   heard: (text: string) => `Heard: "${text}"`,
   invites: (n: number, first: string | null) =>
     n === 1 && first ? `Saving sends the invite to ${first}` : `Saving sends ${n} invites`,
@@ -229,7 +234,7 @@ export const REVIEW = {
     n === 1 && first ? `Invite sent to ${first}` : `${n} invites sent`,
   savedDraft: 'Draft is in Gmail, not sent',
   savedFooter: hints(['Tap', 'home']),
-  retryFooter: hints(['Tap', 'keep/drop'], ['Hold', 'try again'], ['2x', 'later']),
+  retryFooter: hints(['Tap', 'keep/drop'], ['Swipe', 'move'], ['Hold', 'try again'], ['2x', 'later']),
 }
 
 export function reviewLabel(
@@ -265,8 +270,12 @@ export const PERSON = {
     detail: 'Not kept yet. Gmail is checked every 5 minutes.',
   }),
   errorDetail: 'Try again in a moment.',
-  footer: (tap: 'send it' | 'details' | null) =>
-    hints(tap && ['Tap', tap], tap && ['Swipe', 'move'], ['Hold', 'ask'], ['2x', 'back']),
+  footer: (tap: 'follow up' | 'details' | null, rows = 2, canAsk = true) =>
+    hints(tap && ['Tap', tap], tap && rows > 1 && ['Swipe', 'move'], canAsk && ['Hold', 'ask'], [
+      '2x',
+      'back',
+    ]),
+  nothingWith: (first: string) => `Nothing open with ${first}`,
 }
 
 // ---------- S7 Close, S8 Undo, S10 Receipt ----------
@@ -293,6 +302,7 @@ export const CLOSE = {
   kept: (kept: number, total: number, first: string) =>
     `Promise kept. ${kept} of ${total} kept with ${first}.`,
   sentFooter: hints(['Tap', 'home']),
+  releaseNow: 'Release to send now',
 }
 
 // ---------- S9 Quick Note, S11 Ask ----------
@@ -302,7 +312,7 @@ export const NOTE = {
   listeningTap: 'Listening... tap when done',
   prompt: 'Say who, what you agreed, and when.',
   example: '"Met Omar, I will send the deck Thursday"',
-  holdFooter: hints(['Release', 'done']),
+  holdFooter: hints(['Release', 'to finish']),
   tapFooter: hints(['Tap', 'done'], ['2x', 'cancel']),
   thinking: 'Thinking...',
   thinkingDetail: 'Finding meetings and promises',
@@ -312,12 +322,12 @@ export const NOTE = {
 export const ASK = {
   listening: 'Listening... release to ask',
   example: 'Try: "What do I owe Omar?"',
-  listenFooter: hints(['Release', 'ask']),
+  listenFooter: hints(['Release', 'to ask']),
   thinking: 'Thinking...',
   thinkingDetail: 'Looking only at your saved promises',
   thinkingFooter: 'Answer in a moment',
   source: (label: string) => `From ${label}`,
-  answerFooter: hints(['Tap', 'back'], ['Hold', 'ask again']),
+  answerFooter: hints(['Hold', 'ask again'], ['2x', 'back']),
   errorFooter: hints(['Hold', 'ask again'], ['2x', 'back']),
   errorDetail: 'Hold to ask again.',
 }

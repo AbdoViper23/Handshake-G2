@@ -22,6 +22,7 @@ export class ReviewScreen extends Screen {
   private cursor = new Cursor()
   private saving = false
   private error: string | null = null
+  private holding = false
 
   constructor(
     app: App,
@@ -68,7 +69,11 @@ export class ReviewScreen extends Screen {
       }
     }
     const kept = this.rows.filter(r => r.keep).length
-    const title = this.saving ? REVIEW.saving(kept) : (this.error ?? REVIEW.ask(kept, this.rows.length))
+    const title = this.saving
+      ? REVIEW.saving(kept)
+      : this.holding
+        ? REVIEW.release
+        : (this.error ?? REVIEW.ask(kept, this.rows.length))
     return {
       header,
       blocks: [
@@ -76,7 +81,7 @@ export class ReviewScreen extends Screen {
         { lines: this.rows.map((r, i) => this.line(r, i === this.cursor.index)), frame: true },
         { lines: [this.context()], color: COLOR.secondary },
       ],
-      footer: this.error ? REVIEW.retryFooter : REVIEW.footer,
+      footer: this.saving ? REVIEW.savingFooter : this.error ? REVIEW.retryFooter : REVIEW.footer,
     }
   }
 
@@ -105,7 +110,18 @@ export class ReviewScreen extends Screen {
     return true
   }
 
+  /** Hold progress (400 ms in): the title says what letting go will do. */
+  override async onHoldArmed(): Promise<void> {
+    if (this.saving || this.rows.length === 0) return
+    this.holding = true
+    await this.app.render()
+  }
+
   override async onHoldEnd(r: HoldResult): Promise<void> {
+    if (this.holding) {
+      this.holding = false
+      if (r.cancelled || r.durationMs < HOLD_CONFIRM_MS) await this.app.render()
+    }
     if (this.saving || r.cancelled || r.durationMs < HOLD_CONFIRM_MS || this.rows.length === 0) return
     this.saving = true
     this.error = null

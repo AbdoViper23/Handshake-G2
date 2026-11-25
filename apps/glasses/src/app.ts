@@ -185,10 +185,17 @@ export class App {
     await Promise.all([this.store.setToken(deviceToken), this.store.setDemo(false)])
     this.goHome()
     this.push(
-      new ToastScreen(this, [MODE.linked], [PAIR.linkedTitle, PAIR.linkedDetail], () => {
-        this.back()
-        this.maybeOnboard()
-      }),
+      new ToastScreen(
+        this,
+        [MODE.linked],
+        [PAIR.linkedTitle, PAIR.linkedDetail],
+        () => {
+          this.back()
+          this.maybeOnboard()
+        },
+        2500,
+        PAIR.linkedFooter,
+      ),
     )
   }
 

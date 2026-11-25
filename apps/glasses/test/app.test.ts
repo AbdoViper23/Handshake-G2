@@ -46,7 +46,7 @@ describe('app shell', () => {
     await env.advance(2000)
     expect(bridge.storage.get('hs.deviceToken')).toBe('tok-1')
     expect(bridge.text('hdr')).toBe('LINKED')
-    await env.advance(2000) // linked toast, then the first-run cards
+    await env.advance(2500) // linked toast, then the first-run cards
     expect(bridge.text('hdr')).toBe('WELCOME | 1 of 3')
     bridge.double() // skip
     await flush()

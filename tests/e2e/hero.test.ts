@@ -49,7 +49,7 @@ describe('hero flow (docs/02 flows A-E)', () => {
     const world = s.ctx.demo.world(userId(s))
     s.bridge.tap()
     await until(() => s.bridge.text('body').includes('Booked Tue 4:00 PM with Omar'), 'booked toast')
-    expect(s.bridge.text('body')).toContain('No invite yet')
+    expect(s.bridge.text('body')).toContain('Invite goes out when you save')
     expect(
       world.events.some(
         e =>

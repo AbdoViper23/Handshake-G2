@@ -102,7 +102,15 @@ export const GALLERY: GalleryState[] = [
   {
     name: 'linked-toast',
     demo: false,
-    make: app => new ToastScreen(app, [MODE.linked], [PAIR.linkedTitle, PAIR.linkedDetail], () => {}),
+    make: app =>
+      new ToastScreen(
+        app,
+        [MODE.linked],
+        [PAIR.linkedTitle, PAIR.linkedDetail],
+        () => {},
+        2500,
+        PAIR.linkedFooter,
+      ),
   },
   { name: 'onboarding-1', make: onboarding(0) },
   { name: 'onboarding-2', make: onboarding(1) },
@@ -228,7 +236,7 @@ export const GALLERY: GalleryState[] = [
       live(app, env),
       new ToastScreen(
         app,
-        [MODE.notBooked, 'REC 02:14'],
+        [MODE.noChange, 'REC 02:14'],
         ['Kept Sara. Nothing booked.', ''],
         () => {},
         2500,

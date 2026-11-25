@@ -65,8 +65,11 @@ export class CloseScreen extends Screen {
     )
     const blocks: Block[] = [{ lines: recipientLines(d, FRAME_W, fileIndex), frame: true }]
     blocks.push({
-      lines: [fitWords(CLOSE.subject(d.subject), TEXT_W), fitWords(CLOSE.quote(d.firstLine), TEXT_W)],
-      color: COLOR.secondary,
+      lines: [
+        this.holding ? CLOSE.releaseNow : fitWords(CLOSE.subject(d.subject), TEXT_W),
+        fitWords(CLOSE.quote(d.firstLine), TEXT_W),
+      ],
+      color: this.holding ? COLOR.primary : COLOR.secondary,
     })
     if (d.file && d.fileShared === false)
       blocks.push({ lines: [fitWords(CLOSE.notShared(this.first), TEXT_W)] })
@@ -275,7 +278,7 @@ export class ReceiptScreen extends Screen {
       blocks: [
         { lines: [textWidth(sent[0]!) <= TEXT_W ? sent[0]! : sent[1]!] },
         {
-          lines: [...wrap(CLOSE.to(r.to), 2, TEXT_W), fitWords(CLOSE.kept(r.kept, r.total, first), TEXT_W)],
+          lines: [fitWords(CLOSE.to(r.to), TEXT_W), fitWords(CLOSE.kept(r.kept, r.total, first), TEXT_W)],
           color: COLOR.secondary,
         },
       ],

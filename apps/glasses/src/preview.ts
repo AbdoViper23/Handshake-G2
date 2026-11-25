@@ -1,4 +1,4 @@
-import { getAdvW } from '@evenrealities/pretext'
+import { getTextWidth } from '@evenrealities/pretext'
 import type { App } from './app.ts'
 import type { MockBridge } from './bridge/mock.ts'
 
@@ -38,7 +38,7 @@ function draw(ctx: CanvasRenderingContext2D, bridge: MockBridge): void {
       // Runs of text are drawn with the system font, squeezed or stretched to their exact LVGL width;
       // the firmware's shape glyphs are drawn as shapes. Line ends and breaks match the lens.
       for (const run of line.match(/[▶■□━─]|[^▶■□━─]+/gu) ?? []) {
-        const lv = [...run].reduce((w, ch) => w + getAdvW(ch.codePointAt(0) ?? 32) / 16, 0)
+        const lv = getTextWidth(run) // LVGL width with kerning
         if (run === '▶') {
           ctx.beginPath()
           ctx.moveTo(x + 1, y - 17)
@@ -205,7 +205,7 @@ export function mountPreview(bridge: MockBridge, getApp: () => App | null): void
     <div class="wrap">
       <main>
         <h1>Handshake on Even G2 <span class="badge">DEMO DATA</span></h1>
-        <p class="sub">The real app and server with sample data and a scripted conversation. The lens is shown at 2x, as the glasses draw it.</p>
+        <p class="sub">The real app and server with sample data and a scripted conversation. The lens is shown at 2x with the firmware's text widths and line breaks; the font itself is an approximation.</p>
         <div class="glasses"><canvas id="lens" width="${W * 2}" height="${H * 2}" aria-label="Glasses display"></canvas></div>
         <div class="cap" id="cap" aria-live="polite"><b>Guided demo</b><div class="why">Press the highlighted gesture. Each step says why the moment matters.</div></div>
         <pre id="lens-text" aria-live="polite" style="position:absolute;left:-9999px">lens</pre>

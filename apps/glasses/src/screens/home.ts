@@ -2,7 +2,7 @@ import type { HomeRes, PromiseView } from '@handshake/shared'
 import type { Input } from '../input.ts'
 import { ApiFailure } from '../net/api.ts'
 import { firstName, HOME, MODE, personAlts, promiseParts } from '../ui/copy.ts'
-import { firstFit, fitKeepTail } from '../ui/fit.ts'
+import { firstFit, fitKeepTail, fitWords } from '../ui/fit.ts'
 import { COLOR, CURSOR, INDENT, TEXT_W, type Block, type View } from '../ui/layout.ts'
 import { Cursor, Screen, type HoldResult } from './base.ts'
 
@@ -71,7 +71,7 @@ export class HomeScreen extends Screen {
       )
     }
     if (this.offline) out.unshift(HOME.offline)
-    return out.slice(0, 2)
+    return out.slice(0, 2).map(l => fitWords(l, TEXT_W))
   }
 
   view(): View {
@@ -86,8 +86,8 @@ export class HomeScreen extends Screen {
     else if (this.offline) blocks.push({ lines: [HOME.offline], color: COLOR.secondary, rows: 2 })
     const sel = items[this.cursor.index]
     const tap =
-      !sel || sel.kind === 'listen' ? 'listen' : sel.p.direction === 'user_owes' ? 'send it' : 'details'
-    return { header, blocks, footer: HOME.footer(tap) }
+      !sel || sel.kind === 'listen' ? 'listen' : sel.p.direction === 'user_owes' ? 'follow up' : 'details'
+    return { header, blocks, footer: HOME.footer(tap, items.length) }
   }
 
   private selected(): Item | undefined {

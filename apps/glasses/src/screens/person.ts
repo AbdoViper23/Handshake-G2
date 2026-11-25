@@ -30,17 +30,14 @@ export class PersonScreen extends Screen {
   view(): View {
     const d = this.data
     const name = d ? personAlts(d.person) : this.knownName ? [firstName(this.knownName)] : [PERSON.loading]
-    const title = firstFit(
-      d?.person.company ? [`${d.person.displayName}, ${d.person.company}`, ...name] : name,
-      TEXT_W,
-    )
+    const title = firstFit(name, TEXT_W)
     if (!d) {
       const blocks: View['blocks'] = [
         { lines: [title] },
         { lines: [this.error ?? PERSON.loading], color: COLOR.secondary, capture: true },
       ]
       if (this.error) blocks.push({ lines: [PERSON.errorDetail], color: COLOR.secondary })
-      return { header: [MODE.person], blocks, footer: PERSON.footer(null) }
+      return { header: [MODE.person], blocks, footer: PERSON.footer(null, 0, !this.error) }
     }
     const items = this.items()
     const first = firstName(d.person.displayName)
@@ -57,10 +54,13 @@ export class PersonScreen extends Screen {
       header: [MODE.person],
       blocks: [
         { lines: [title] },
-        { lines: lines.length ? lines : [PERSON.nothingOpen], frame: true },
+        lines.length ? { lines, frame: true } : { lines: [PERSON.nothingWith(first)], capture: true },
         { lines: [PERSON.keptRate(d.kept, d.total, first)], color: COLOR.secondary },
       ],
-      footer: PERSON.footer(sel ? (sel.direction === 'user_owes' ? 'send it' : 'details') : null),
+      footer: PERSON.footer(
+        sel ? (sel.direction === 'user_owes' ? 'follow up' : 'details') : null,
+        items.length,
+      ),
     }
   }
 

@@ -199,3 +199,39 @@ Findings the judge added (beyond the list above), all accepted unless noted:
 | `· • — – … ’ “ ”` | render | allowed, sparingly |
 | `textColor` 4/3/2 | three distinct levels; 1 and 0 too dim for text | primary 4, context 3, hints 2 |
 | Border width 2, color 8, radius 6 | clean rounded frame | decision block on Conflict, Review, Close, Undo |
+
+## After: what changed
+
+See docs/HANDOFF.md "UX changes" for the full list. In short: a block layout with brightness hierarchy and framed decision blocks, all copy in `ui/copy.ts`, one footer grammar, word-safe truncation with wrapped recipients, onboarding, perceived-latency states (Checking calendar, Caught, Booking, Release to send/save, Thinking), a named conflict card, a draining undo bar, named error headers. After screenshots: `docs/screenshots/after/{sim,preview,sheets}` (77 states).
+
+## After scores
+
+The same independent judge re-scored the after frames (it did not see this audit's own scores). Its findings below 4 were then fixed where cheap, and the frames were re-captured.
+
+| Screen | G | A | H | F | C | L | R | W | Judge avg | After fixes (own) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| S0 Pair + linked toast | 4 | 5 | 4 | 5 | 3 | 5 | 5 | 4 | 4.4 | 4.6 (toast footer now `Tap continue`) |
+| Onboarding | 3 | 5 | 4 | 5 | 4 | 4 | 5 | 4 | 4.3 | 4.5 (card 1 cut to two short sentences) |
+| S1 Home | 4 | 4 | 4 | 3 | 3 | 5 | 5 | 4 | 4.0 | 4.4 (`Tap follow up` instead of `Tap send it`, no swipe hint with one row, word-safe context) |
+| S2 Live | 5 | 5 | 4 | 5 | 4 | 5 | 5 | 5 | 4.8 | 4.8 |
+| S3/S4 Conflict, Slot OK, toasts | 4 | 5 | 5 | 4 | 3 | 4 | 5 | 3 | 4.1 | 4.5 (`One moment` footer while booking, shorter toast, `NO CHANGE` header for keep) |
+| S5 Review | 4 | 5 | 4 | 5 | 3 | 3 | 4 | 4 | 4.0 | 4.4 (`Release to save` while held, `One moment` while saving, full hints on retry) |
+| S6 Person | 4 | 3 | 3 | 5 | 2 | 4 | 5 | 4 | 3.75 | 4.1 (one name format, no frame on the empty state, `Tap follow up`, no `Hold ask` when offline) |
+| S7 Close | 4 | 5 | 3 | 2 | 5 | 4 | 5 | 5 | 4.1 | 4.3 (bright `Release to send now` line while held) |
+| S8 Undo | 5 | 5 | 5 | 5 | 4 | 5 | 5 | 5 | 4.9 | 4.9 |
+| S10 Receipt | 5 | 5 | 4 | 3 | 5 | 5 | 5 | 5 | 4.6 | 4.8 (recipient on one line) |
+| S9 Quick Note | 4 | 4 | 4 | 5 | 3 | 5 | 4 | 3 | 4.0 | 4.3 (`Release to finish`) |
+| S11 Ask | 4 | 3 | 4 | 5 | 2 | 5 | 5 | 3 | 3.9 | 4.1 (`Hold ask again \| 2x back` on answer and error) |
+| S12 Status | 4 | 2 | 4 | 5 | 4 | 4 | 5 | 2 | 3.75 | 3.9 (see open items) |
+| /preview | | | | | | | | | 3.5 (text clipped on long lines) | 4.4 (kerned LVGL widths: lines now end where the lens ends them; subtitle says the font is approximated) |
+
+Every group except S12 Status is at 4 or above (own score after fixes; the judge's numbers are before these fixes).
+
+### Open items (judge, not done)
+
+- S12: name the failure in the header (`GOOGLE LINK`, `MIC`) and give a retry action (`Tap retry`); this needs a retry callback per error source.
+- Person: `Tap nudge Omar` on a pending promise (drafts a reminder through Close) and `Tap retry` on the error state.
+- Review with no counterpart (`review-no-person`): a `Pick who` row that opens the Who? list.
+- Close-long: the judge prefers one-line middle ellipsis for very long emails and file names; we keep the 2-line wrap on purpose so the send screen never hides part of the recipient.
+- Flip owner is only in the contextual menu; check on R1 hardware that tap-then-hold works with the ring.
+- Optional logo image on Pair and onboarding: skipped (image containers add a BLE transfer at startup; text alone passes the glance test).

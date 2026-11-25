@@ -84,6 +84,8 @@ D39 (2026-11-25). Verifier cost and safety. The app-open run is throttled to the
 
 D40 (2026-11-25). Privacy promises enforced in code. An hourly retention job deletes unsaved sessions (live, review, discarded) after 24 h, clears quotes after 30 days and deletes demo visitors after 24 h. Unlinking the last device revokes and drops the Google token. `DELETE /v1/me` also deletes audit rows. Google sign-in links nothing unless Calendar, Gmail and Drive scopes were all granted. Notion is a single shared database, so demo visitors are never mirrored. The pairing claim marks the code first, then mints the device (no orphan devices).
 
+D41 (2026-11-25). Lens UX redesign (docs/UX-AUDIT.md). docs/03's three fixed containers become a header, up to six stacked content blocks and a footer, so brightness can carry hierarchy and decision blocks can be framed; still text containers only (D8), still no images (D24). The lens copy moves to `apps/glasses/src/ui/copy.ts` and supersedes the example copy in docs/03 where they differ. Additive live protocol for perceived latency: `checking` and `counts.last`; `ReviewRes.heard` for Quick Note. First-run onboarding (3 cards, persisted). No server copy or behavior changed beyond these messages.
+
 ## Risks
 
 | # | Risk | Likelihood | Impact | Mitigation |

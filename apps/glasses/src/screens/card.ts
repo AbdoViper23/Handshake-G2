@@ -54,7 +54,7 @@ export class CardScreen extends Screen {
           { lines: [CARD.freeDetail], color: COLOR.secondary },
           frame,
         ],
-        footer: CARD.footer,
+        footer: this.chosen ? CARD.workingFooter : CARD.footer,
       }
     }
     const busy = parseBusy(c.busyLine)
@@ -67,7 +67,7 @@ export class CardScreen extends Screen {
         { lines: context, color: COLOR.secondary },
         frame,
       ],
-      footer: CARD.footer,
+      footer: this.chosen ? CARD.workingFooter : CARD.footer,
     }
   }
 
@@ -112,7 +112,7 @@ export class CardScreen extends Screen {
     const header: string[] = [
       msg.ok
         ? this.chosen?.kind === 'keep' || this.chosen?.kind === 'skip'
-          ? MODE.notBooked
+          ? MODE.noChange
           : MODE.booked
         : MODE.notBooked,
     ]
