@@ -36,7 +36,7 @@ Auth URL params: `access_type=offline`, `prompt=consent`, `include_granted_scope
 
 ### Calendar
 
-Conflict check for a proposed slot `[start, end)`:
+Conflict check for a proposed slot `[start, end)`: as built, one whole-day `events.list` (cached 60 s, fetched in parallel with Claude as soon as chrono finds the day) serves both the conflict check and the free slots. The slot query below is the equivalent single-slot form:
 ```ts
 calendar.events.list({
   calendarId: 'primary',
@@ -49,7 +49,7 @@ calendar.events.list({
 ```
 Treat as conflict any event that overlaps, is not `transparency: 'transparent'`, and where the user's `responseStatus` is not `declined`. Use `summary` and attendee names for the card. (We use `events.list` instead of `freebusy.query` because the card needs the conflicting event title.)
 
-Free alternative slots (**canonical rule**; docs/03 and docs/02 defer to this, D20): one `events.list` for the whole day (timeMin start of day, timeMax end of day in user tz). Candidates: same day as the proposed slot, start on a whole hour, same duration as the proposed meeting, fully inside working hours 09:00-19:00 in user tz, no overlap with any conflicting event (same overlap rules as above), not the proposed slot itself. Sort by distance from the proposed start; on a tie the later slot wins. Return max 2.
+Free alternative slots (**canonical rule**; docs/03 and docs/02 defer to this, D20): one `events.list` for the whole day (timeMin start of day, timeMax end of day in user tz). Candidates: same day as the proposed slot, start on a whole hour, same duration as the proposed meeting, fully inside working hours 09:00-19:00 in user tz, no overlap with any conflicting event (same overlap rules as above), not the proposed slot itself, not in the past. Sort by distance from the proposed start; on a tie the later slot wins. Return max 2.
 
 "Now" event for counterpart resolution: `events.list` with `timeMin = now - 15 min`, `timeMax = now + 15 min`; pick the event in progress; attendees excluding `self: true` and resources.
 
@@ -96,7 +96,7 @@ await gmail.users.drafts.delete({ userId: 'me', id: draft.data.id })
 Verifier searches (Gmail search syntax):
 - `user_owes`: `in:sent to:${email} after:${epochSeconds(createdAt)}`
 - `counterpart_owes`: `from:${email} after:${epochSeconds(createdAt)}`
-Fetch up to 5 newest with `format: 'metadata'` plus snippet, then `format: 'full'` only for candidates; send subject + snippet + attachment names (not full bodies) to Claude for the fulfillment judgement. Evidence URL: `https://mail.google.com/mail/u/0/#all/${messageId}`.
+Fetch up to 5 newest with `format: 'full'` and a field mask (headers, snippet, attachment file names; never bodies); send subject + snippet + attachment names (not full bodies) to Claude for the fulfillment judgement. Evidence URL: `https://mail.google.com/mail/u/0/#all/${messageId}`.
 
 Counterpart email discovery when unknown: search `from:"${name}" OR to:"${name}"` newest 5 and pick the address whose display name matches. Ask the user to confirm on Review if more than one.
 

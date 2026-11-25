@@ -4,6 +4,7 @@ import { users } from '../src/db/schema.ts'
 import { decrypt } from '../src/lib/crypto.ts'
 import type { GoogleOAuth } from '../src/google/oauth.ts'
 import { escapeHtml } from '../src/routes/web.ts'
+import { GOOGLE_SCOPES } from '../src/google/real.ts'
 import { auth, demoToken, makeTestApp, type TestEnv } from './helpers.ts'
 
 let t: TestEnv | null = null
@@ -15,8 +16,8 @@ afterEach(async () => {
 const fakeOAuth: GoogleOAuth = {
   authUrl: state => `https://accounts.google.test/o/oauth2/auth?state=${state}`,
   exchange: async code => {
-    if (code !== 'good-code') throw new Error('bad code')
-    return { email: 'Karim@Example.com', name: 'Karim <b>Hassan</b>', refreshToken: 'refresh-123', scopes: ['openid'], tz: 'Asia/Dubai' }
+    if (code !== 'good-code' && code !== 'partial') throw new Error('bad code')
+    return { email: 'Karim@Example.com', name: 'Karim <b>Hassan</b>', refreshToken: 'refresh-123', scopes: code === 'partial' ? ['openid'] : GOOGLE_SCOPES, tz: 'Asia/Dubai' }
   },
 }
 
@@ -93,6 +94,15 @@ describe('/privacy, unlink, delete', () => {
     const b = await demoToken(t!)
     expect((await t!.app.inject({ method: 'DELETE', url: '/v1/me', headers: auth(b) })).statusCode).toBe(200)
     expect((await t!.app.inject({ method: 'GET', url: '/v1/home', headers: auth(b) })).statusCode).toBe(401)
+  })
+
+  it('sign-in with missing scopes links nothing', async () => {
+    t = await makeTestApp({}, {}, { googleOAuth: fakeOAuth })
+    const start = await t!.app.inject({ method: 'GET', url: '/v1/oauth/google/start' })
+    const state = cookieFrom(start, 'hs_oauth_state')
+    const cb = await t!.app.inject({ method: 'GET', url: `/v1/oauth/google/callback?code=partial&state=${state.split('=')[1]}`, headers: { cookie: state } })
+    expect(cb.body).toContain('Please allow Calendar, Gmail and Drive access')
+    expect(await t!.ctx.db.select().from(users).where(eq(users.email, 'karim@example.com'))).toHaveLength(0)
   })
 
   it('escapes HTML', () => {

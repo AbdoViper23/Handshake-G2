@@ -112,10 +112,10 @@ Known failure modes we designed for: speaker labels are not identities (who-owes
 ## Safety and privacy
 
 - **Listens only on purpose:** sessions start with a tap and show REC plus a timer; notes record only while held. No background listening.
-- **No audio stored:** PCM is streamed to Deepgram (`mip_opt_out=true`) and dropped. Only quotes (max 200 chars) attached to saved items are kept, for 30 days.
+- **No audio stored:** PCM is streamed to Deepgram (`mip_opt_out=true`) and dropped. Only quotes (max 200 chars) attached to saved items are kept, and an hourly job clears them after 30 days; unsaved sessions and demo visitors are deleted after 24 hours.
 - **Nothing leaves without you:** emails need a hold of 600 ms or more plus a 2-second undo; invites go out only when you hold to save the review; events booked live notify nobody. The safe option is the default on every card.
 - **No biometrics:** no face recognition, voice prints or speaker identification; identity comes from the calendar.
-- **Minimal scopes**, encrypted refresh tokens (AES-256-GCM), device tokens stored as hashes, `DELETE /v1/me` deletes everything and revokes Google. Emails are treated as data, never instructions.
+- **Minimal scopes**, encrypted refresh tokens (AES-256-GCM), device tokens stored as hashes, `DELETE /v1/me` deletes the account with all its data (ledger, sessions, devices, audit rows) and revokes Google; Notion mirror pages, if enabled, stay in the team's Notion. Emails are treated as data, never instructions.
 - Privacy page: `/privacy` ([apps/web/pages/privacy.html](apps/web/pages/privacy.html)).
 
 ## Business

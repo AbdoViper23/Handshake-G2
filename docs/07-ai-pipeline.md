@@ -91,7 +91,7 @@ Merge: items with the same `dedupe_key` and direction are merged, keeping the hi
 
 ## 3. Final session extraction (smart model)
 
-On End session, run once over the full session transcript (max about 15 minutes of text) with both tools available (`report_scheduling_list`, `report_commitments`) and the live-detected items as hints.
+On End session, run once over the full session transcript (max about 15 minutes of text) as one structured output `ReportSession` `{ meetings: ReportScheduling[] (max 3), items: CommitmentItem[] (max 5) }` (D33), with the live-detected items as hints.
 
 Tool `report_scheduling_list` (D21) reuses the `report_scheduling` object above as its item schema:
 ```json

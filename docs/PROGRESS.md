@@ -101,15 +101,15 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [x] P11.6 (Should S4) Notion mirror when NOTION_* set | fixture test
 
 ## P12 Packaging and docs
-- [ ] P12.1 Production build + `pnpm pack` → handshake.ehpk | file exists
-- [ ] P12.2 Dockerfile + railway.json, migrations on start, health check | docker build (if available)
-- [ ] P12.3 README 13 sections (docs/10), numbers only from real runs | review
-- [ ] P12.4 Feature requests, build disclosure, privacy page | review
+- [x] P12.1 Production build + `pnpm pack` → handshake.ehpk | file exists
+- [x] P12.2 Dockerfile + railway.json, migrations on start, health check | docker build (if available)
+- [x] P12.3 README 13 sections (docs/10), numbers only from real runs | review
+- [x] P12.4 Feature requests, build disclosure, privacy page | review
 
 ## P13 Final QA
-- [ ] P13.1 Clean clone in /tmp: install, build, test, typecheck, lint, e2e, eval, pack | all green
-- [ ] P13.2 Secret scan of history + apps/glasses/dist | critical test #6
-- [ ] P13.3 Walk docs/10 demo script against /preview + e2e | notes
+- [x] P13.1 Clean clone in /tmp: install, build, test, typecheck, lint, e2e, eval, pack | all green
+- [x] P13.2 Secret scan of history + apps/glasses/dist | critical test #6
+- [x] P13.3 Walk docs/10 demo script against /preview + e2e | notes
 - [ ] P13.4 HANDOFF.md + final commit "docs: handoff"
 
 ## Critical tests (docs/09)
@@ -118,29 +118,29 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [x] CT3 Conflict detection: overlap, adjacent, all-day, declined, transparent
 - [x] CT4 Time resolution: "Tuesday at three" on Wed => next Tue 15:00; "tomorrow morning" => 10:00
 - [x] CT5 Quote integrity drops non-substring quotes
-- [ ] CT6 Token safety grep on apps/glasses/dist
+- [x] CT6 Token safety grep on apps/glasses/dist
 - [x] CT7 Conflict cursor default on first free alt (or Keep)
 - [x] CT8 Seed free slots = 16:00, 17:00
 - [x] CT9 Long-press debounce
 - [x] CT10 Scripted demo end to end with FakeStt, S0 = Omar
 
 ## docs/10 submission checklist
-- [ ] SC1 Repo README complete, license file (repo publishing = HUMAN_TODO: local only)
-- [ ] SC2 No secrets in history
-- [ ] SC3 .ehpk built; app.json valid (edition 202601, no "Even" in name, version 1.0.0, only used permissions)
+- [x] SC1 Repo README complete, license file (repo publishing = HUMAN_TODO: local only)
+- [x] SC2 No secrets in history
+- [x] SC3 .ehpk built; app.json valid (edition 202601, no "Even" in name, version 1.0.0, only used permissions)
 - [ ] SC4 Demo video (HUMAN_TODO)
 - [x] SC5 Demo mode works without any account
 - [ ] SC6 Production server up, /healthz, demo account relinked (HUMAN_TODO)
 - [ ] SC7 README eval numbers match eval/results.json
-- [ ] SC8 Feature requests in README
+- [x] SC8 Feature requests in README
 - [ ] SC9 DoraHacks form (HUMAN_TODO)
 - [ ] SC10 BUIDL page check (HUMAN_TODO)
 
 ## Quality gates
-- [ ] QG1 typecheck, lint, unit, e2e, eval harness green from clean clone
-- [ ] QG2 Zero secrets in git history and apps/glasses/dist
+- [x] QG1 typecheck, lint, unit, e2e, eval harness green from clean clone
+- [x] QG2 Zero secrets in git history and apps/glasses/dist
 - [x] QG3 app.json valid, whitelist generated from config
-- [ ] QG4 Root exit test + no-send-without-hold test pass
+- [x] QG4 Root exit test + no-send-without-hold test pass
 - [x] QG5 Every lens string fits per font helper
 - [x] QG6 Demo mode works with empty .env
 - [ ] QG7 Docs match code
@@ -162,3 +162,5 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - 11-25 07:00 | P9 | 2c32711 | eval harness green on FakeClaude (harness-only numbers, liveClaude:false); live Claude run pending key -> HUMAN_TODO
 - 11-25 07:07 | P10 | 6bcbcef+ae3f4f9 | /link OAuth + code form + notice, /privacy, unlink, DELETE /v1/me, /preview canvas with keyboard + Playwright e2e (docs/screenshots/preview-conflict.png)
 - 11-25 07:14 | P11 | 90bfaac+b6dbcb2 | text-fit pass all screens, API rate limit, Notion mirror, preview demo controls, 17 screenshots via pnpm shots
+- 11-25 07:18 | P12 | bf131f1 | README 13 sections, LICENSE, Dockerfile+railway.json (docker build untested: no docker), handshake.ehpk packed (114 KB), dist secret test
+- 11-25 07:21 | P13 | clean clone in scratchpad: install --frozen-lockfile, build, typecheck, lint, test (181), e2e (11), eval, pack all green; secret scan history + dist clean

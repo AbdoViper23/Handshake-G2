@@ -34,7 +34,7 @@ Principles:
 |---|---|
 | `apps/glasses` | Even Hub plugin. Screens, input, audio capture, API client. Builds to `dist/` and packs to `.ehpk`. |
 | `apps/server` | Fastify API + WebSocket. Google, Deepgram, Claude, ledger, verifier. |
-| `apps/web` | Static companion site served by the server (or Vercel): `/link`, `/privacy`, `/preview`. |
+| `apps/web` | Companion page templates (`apps/web/pages/*.html`) rendered by the server: `/link`, `/privacy`. The server also serves the glasses build at `/preview/`. |
 | `packages/shared` | zod schemas and TS types for API payloads and live socket messages. Imported by all apps. |
 
 ## Authentication and pairing
@@ -121,7 +121,14 @@ All JSON. Auth: `Authorization: Bearer <deviceToken>` unless noted. CORS: allow 
 | POST | `/v1/promises/:id/close/prepare` | Build draft: recipient, subject, body, file candidates. |
 | POST | `/v1/promises/:id/close/send` | Send prepared draft (after undo window). |
 | POST | `/v1/promises/:id/close/cancel` | Discard prepared draft. |
-| POST | `/v1/ask` | PCM or text question; returns 2-line answer with source. (Should) |
+| POST | `/v1/ask` | Text question; returns up to 3 lines with the source, only from saved records. (Should) |
+| POST | `/v1/ask/audio?personId=` | PCM question (hold-to-ask on S6), same answer. (Should) |
+| GET | `/v1/sessions/:id/review` | Pending review items (resume after reconnect or restart). |
+| POST | `/v1/sessions/:id/discard` | Drop an unsaved session (live or review only). |
+| POST | `/v1/unlink` | Remove this device; the last device also revokes the Google token. |
+| GET | `/link`, POST `/link/claim` | web. Companion sign-in and code entry (server-rendered). |
+| GET | `/privacy` | web. Privacy page (docs/11). |
+| GET | `/preview/*` | web. Browser preview (glasses build on a mock bridge). |
 | POST | `/v1/verify/run` | Trigger verifier for this user now. |
 | DELETE | `/v1/me` | Delete all user data and revoke Google token. |
 | GET | `/healthz` | no auth. |
@@ -168,15 +175,17 @@ Retention: `session_items.quote` and `promises.quote` max 200 chars. Discarded/u
 ## Glasses app internals
 
 ```
-src/main.ts          boot: waitForEvenAppBridge -> createStartUpPageContainer (PAIR or HOME)
-                     -> subscribe onEvenHubEvent -> router.dispatch(event)
-src/bridge/          EvenBridge interface; RealBridge (SDK); MockBridge (browser preview, keyboard input)
-src/router.ts        screen stack; each screen implements { render(): PageSpec; onInput(e); onCard(c) }
+src/main.ts          boot: waitForEvenAppBridge (or MockBridge + preview when no Even app) -> App.start()
+src/app.ts           router: screen stack, render diffing (rebuild on screen change, textContainerUpgrade
+                     otherwise), input dispatch, root exit, demo/link actions
+src/bridge/          Bridge interface; RealBridge (SDK 0.0.16); MockBridge (tests and /preview)
+src/screens/         one class per screen: { view(): View; onInput(i); onHoldArmed(); onHoldEnd(r); onLive(m) }
+src/live-controller.ts  live session on the glasses: socket, mic, transcript tail, cards, reconnect
 src/ui/layout.ts     builds the 3-container PageSpec; fit(text, maxChars); header(parts) joins
                      left-aligned parts with ' | ' (no right alignment: proportional font, D23)
 src/net/api.ts       fetch wrapper with timeout 8 s, bearer token, typed responses (zod)
 src/net/live.ts      WebSocket client: hello, binary PCM, JSON messages, reconnect with backoff
-src/audio/mic.ts     start(source), stop(), onChunk(cb); enforces max note length 30 s
+                     (mic: bridge.audioControl + App.setAudioSink; Quick Note caps audio at 30 s)
 src/state/store.ts   app state; persist keys via bridge.setLocalStorage: deviceToken, demo,
                      lastHome, pendingReview
 ```
@@ -187,12 +196,12 @@ Resume: never rebuild or re-arm the mic on FOREGROUND_ENTER (4) or FOREGROUND_EX
 
 ## Deployment
 
-- Server: Railway, Render or Fly. One instance, Node 20, `PORT` from env, HTTPS by platform.
+- Server: Railway (Dockerfile + `railway.json`, Node 22), or Render/Fly. One instance, `PORT` from env, HTTPS by platform.
 - DB: Neon Postgres (free tier) or Railway Postgres.
-- Companion web: served by the server under `/` (static build), so OAuth redirect URI is on the same origin.
+- Companion web: HTML templates rendered by the server (`/link`, `/privacy`), so the OAuth redirect URI is on the same origin.
 - Domain: we own no domain. Use the platform's HTTPS subdomain (for example Railway) as `PUBLIC_BASE_URL`. Set `VITE_API_BASE_URL` and `VITE_WS_URL` to the same origin and rebuild, so `scripts/write-app-json.ts` updates the whitelist. Add `${PUBLIC_BASE_URL}/v1/oauth/google/callback` to the Google OAuth redirect URIs and set `GOOGLE_REDIRECT_URI` to it.
 - For local device testing, glasses dev server runs on the laptop LAN IP (`evenhub qr --url http://<lan-ip>:5173`) and the server can be on localhost via the LAN IP (add `http://<lan-ip>:8787` to the dev whitelist only).
 
 ## Configuration (env)
 
-See `.env.example`. Required in production: `DATABASE_URL`, `PUBLIC_BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `ANTHROPIC_API_KEY`, `DEEPGRAM_API_KEY`, `TOKEN_ENC_KEY`, `SESSION_SECRET`. Optional: `NODE_ENV`, `PORT` (8787), `DEFAULT_TZ` (Asia/Dubai), `DEMO_ENABLED`, `CLAUDE_FAST_MODEL`, `CLAUDE_SMART_MODEL`, `DEEPGRAM_MODEL` (nova-3), `NOTION_TOKEN`, `NOTION_DATABASE_ID`. An empty `DATABASE_URL` means local PGlite. Glasses build (public values, baked into the client): `VITE_API_BASE_URL`, `VITE_WS_URL`.
+See `.env.example`. Required in production (server fails fast naming the variable): `DATABASE_URL`, `PUBLIC_BASE_URL`, `SESSION_SECRET`, `TOKEN_ENC_KEY`. Integration keys stay optional (D31): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `ANTHROPIC_API_KEY`, `DEEPGRAM_API_KEY`; without them the server runs demo-only and logs what is disabled. Other optional: `NODE_ENV`, `PORT` (8787), `TRUST_PROXY_HOPS`, `DEFAULT_TZ` (Asia/Dubai), `DEMO_ENABLED`, `CLAUDE_FAST_MODEL`, `CLAUDE_SMART_MODEL`, `DEEPGRAM_MODEL` (nova-3), `NOTION_TOKEN`, `NOTION_DATABASE_ID`, `PRIVACY_CONTACT`. An empty `DATABASE_URL` means local PGlite. Glasses build (public values, baked into the client): `VITE_API_BASE_URL`, `VITE_WS_URL`.

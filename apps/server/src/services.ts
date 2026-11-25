@@ -66,8 +66,9 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
             : null,
     onAppOpen: user => verifier.onAppOpen(user),
     verifier,
-    mirrorPromise: async (_user, p) => notion?.created(p),
-    mirrorKept: async promiseId => notion?.kept(promiseId),
+    // Notion is one shared database (single-tenant): demo visitors are never mirrored.
+    mirrorPromise: async (user, p) => (user.demo ? undefined : notion?.created(p)),
+    mirrorKept: async (user, promiseId) => (user.demo ? undefined : notion?.kept(promiseId)),
     googleOAuth: o.googleOAuth ?? (config.google ? realGoogleOAuth(config.google) : undefined),
     revokeGoogle: config.google
       ? async user => {

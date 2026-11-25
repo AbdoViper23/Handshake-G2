@@ -5,17 +5,19 @@ import fastifyStatic from '@fastify/static'
 import { eq } from 'drizzle-orm'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { AppContext } from '../context.ts'
-import { devices, users } from '../db/schema.ts'
+import { auditLog, devices, users } from '../db/schema.ts'
 import { bearer } from '../auth/devices.ts'
 import { encrypt, hashToken } from '../lib/crypto.ts'
 import { AppError } from '../lib/errors.ts'
 import { isValidTimeZone } from '../lib/time.ts'
+import { GOOGLE_SCOPES } from '../google/real.ts'
 import { requireUser } from './auth-helpers.ts'
 import { setWebSession, webUserId } from './web-session.ts'
 
 const PAGES = fileURLToPath(new URL('../../../web/pages/', import.meta.url))
 const PREVIEW = fileURLToPath(new URL('../../../glasses/dist/', import.meta.url))
 const STATE_COOKIE = 'hs_oauth_state'
+const REQUIRED_SCOPES = GOOGLE_SCOPES.filter(s => s.startsWith('https://'))
 
 export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c)
@@ -107,6 +109,9 @@ export function webRoutes(app: FastifyInstance, ctx: AppContext): void {
       ctx.log.warn({ err: (err as Error).message }, 'google oauth exchange failed')
       return signinPage(reply, 'Google sign-in failed. Try again.')
     }
+    // Granular consent lets people untick scopes; Handshake needs all of them (docs/06).
+    const missing = REQUIRED_SCOPES.filter(s => !account.scopes.includes(s))
+    if (missing.length > 0) return signinPage(reply, 'Please allow Calendar, Gmail and Drive access. Nothing was linked.')
     const tz = account.tz && isValidTimeZone(account.tz) ? account.tz : ctx.config.defaultTz
     const values = {
       email: account.email.trim().toLowerCase(),
@@ -135,8 +140,14 @@ export function webRoutes(app: FastifyInstance, ctx: AppContext): void {
   /** Unlink this device only (menu item 5). */
   app.post('/v1/unlink', async req => {
     const token = bearer(req.headers.authorization)
-    await requireUser(ctx, req)
+    const user = await requireUser(ctx, req)
     if (token) await ctx.db.delete(devices).where(eq(devices.tokenHash, hashToken(token)))
+    // Last device gone: drop and revoke the Google token too (/privacy: kept "until you unlink").
+    const left = await ctx.db.select({ id: devices.id }).from(devices).where(eq(devices.userId, user.id)).limit(1)
+    if (left.length === 0 && user.googleRefreshTokenEnc) {
+      if (ctx.revokeGoogle) await ctx.revokeGoogle(user).catch(() => {})
+      await ctx.db.update(users).set({ googleRefreshTokenEnc: null, googleScopes: null }).where(eq(users.id, user.id))
+    }
     return { ok: true as const }
   })
 
@@ -148,6 +159,7 @@ export function webRoutes(app: FastifyInstance, ctx: AppContext): void {
       s.discard()
       ctx.live.remove(s.id)
     }
+    await ctx.db.delete(auditLog).where(eq(auditLog.userId, user.id)) // no FK, delete explicitly
     await ctx.db.delete(users).where(eq(users.id, user.id)) // cascades to devices, people, sessions, promises, drafts
     ctx.demo.drop(user.id)
     return { ok: true as const }

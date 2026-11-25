@@ -14,7 +14,7 @@ This file defines every piece of demo data. The `DemoGoogleAdapter`, the demo us
 | Field | Value |
 |---|---|
 | Name | Karim Hassan |
-| Email | karim@demo.handshake.local |
+| Email | karim@demo.handshake.local as the calendar "self" and Gmail sender. In the database each demo visitor gets its own `demo-<uuid>@demo.handshake.local` user (D28). |
 | Role | Founder |
 | Time zone | Asia/Dubai |
 | `users.demo` | true |
@@ -76,7 +76,7 @@ Used by `FakeStt` (demo mode without `DEEPGRAM_API_KEY`) and by the e2e test. `F
 | 5 | Omar | S0 | "Great, and I'll introduce you to Sara from our ops team." |
 
 Expected results (the e2e test asserts these):
-1. After utterance 1 or 2: one ConflictCard for next Tuesday 15:00. Busy line: `Acme sync with Sara 2:30-3:30`. Options in order: `Free: 4:00 PM`, `Free: 5:00 PM`, `Book 3:00 anyway + note to Sara`, `Keep Sara, skip`. Cursor on `Free: 4:00 PM`. Only one card, because of the same-slot dedupe.
+1. After utterance 1 or 2: one ConflictCard for next Tuesday 15:00. Busy line: `Busy: Sara - Acme sync 2:30-3:30`. Options in order: `Free: 4:00 PM`, `Free: 5:00 PM`, `Book 3:00 anyway + note to Sara`, `Keep Sara, skip`. Cursor on `Free: 4:00 PM`. Only one card, because of the same-slot dedupe.
 2. The test taps `Free: 4:00 PM`: a 30-minute event with Omar is created at next Tuesday 16:00 with `sendUpdates: 'none'`.
 3. Utterance 3: no new card, because a meeting at 16:00 is already booked in this session.
 4. Utterance 4: commitment `user_owes`, `send` / `deck`, due this coming Thursday.

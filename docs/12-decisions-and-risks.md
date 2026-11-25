@@ -82,6 +82,8 @@ D38 (2026-11-25). Review save semantics. A meeting booked live but unchecked on 
 
 D39 (2026-11-25). Verifier cost and safety. The app-open run is throttled to the same 5 minutes as the job, all triggers share one in-flight run per user, and a "not fulfilled" verdict is cached per newest candidate email, so Claude is asked again only when a new email arrives. The Gmail search starts at the conversation (session start), not the Review save. Candidate emails go to the judge as JSON data (subject, snippet, attachment names from the message parts, never bodies), so an email cannot fake prompt structure. Ask answers are accepted only when their source label is one of the records given.
 
+D40 (2026-11-25). Privacy promises enforced in code. An hourly retention job deletes unsaved sessions (live, review, discarded) after 24 h, clears quotes after 30 days and deletes demo visitors after 24 h. Unlinking the last device revokes and drops the Google token. `DELETE /v1/me` also deletes audit rows. Google sign-in links nothing unless Calendar, Gmail and Drive scopes were all granted. Notion is a single shared database, so demo visitors are never mirrored. The pairing claim marks the code first, then mints the device (no orphan devices).
+
 ## Risks
 
 | # | Risk | Likelihood | Impact | Mitigation |

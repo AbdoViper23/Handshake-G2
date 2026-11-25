@@ -48,9 +48,9 @@ itemName max 32 bytes, itemID non-zero. The menu is re-sent on every rebuild, so
 
 | itemID | itemName | Shown on |
 |---|---|---|
-| 1 | Start session | all screens except S2 |
+| 1 | Start session | all screens except while a session runs (S2, S3, S4 and their toasts) and S8 |
 | 2 | End session | S2 LIVE, S3, S4 (D32) |
-| 3 | Quick note | all screens except S2 and S9 |
+| 3 | Quick note | all screens except while a session runs, S8 and S9 |
 | 4 | Demo mode on/off | all screens |
 | 5 | Unlink account | all screens |
 | 6 | Flip owner | S5 REVIEW only: flips `You owe` and `They owe` on the highlighted promise (D22) |
@@ -92,6 +92,7 @@ body: > Start listening
         Due today: 2 - Owed to you: 3
         Kept this week: 6/8
 ```
+- Variant A lists the loops, then `Start listening`; a promise kept by the verifier shows as `Omar kept: intro to Sara`. Variant B footer: `Tap: listen | Hold: note | 2x: exit`.
 - Tap on "Start listening" opens S2. Tap on a promise opens S7 (Close) for `You owe`, or S6 (Person) for `owes you`.
 - Long press (after the 400 ms debounce): Quick Note (S9). Double tap: `shutDownPageContainer(1)` (system exit dialog).
 
@@ -103,10 +104,10 @@ body: ...works for me, Tuesday at three
       Caught: 1 meeting - 2 promises
 ftr:  Tap: end session
 ```
-- Body line 1: last final transcript fragment (max 42 chars, tail-truncated), dim (`textColor 3`). Update with `textContainerUpgrade` at most every 500 ms.
+- Body line 1: the transcript tail (last 60 characters, then fitted to the line width). Update with `textContainerUpgrade` at most every 500 ms.
 - Body line 2: counters.
 - When the server pushes a card, switch to S3 or S4 (session keeps streaming in the background of our app).
-- If the counterpart is unknown: header shows `REC 00:12 | Who?` and body offers a list of recent people (swipe, tap) or "Say a name" (hold).
+- If the counterpart is unknown: header shows `REC 00:12 | Who?` and body offers a list of recent people (swipe, tap; footer `Tap: pick | Swipe: next | Menu: end`).
 
 ### S3 CONFLICT (pushed during session)
 
@@ -221,7 +222,7 @@ hdr:  ASK
 body: You promised Omar:
       deck by Thu (1d late)
       Source: session Nov 25, 4:10 PM
-ftr:  Tap: open | 2x: back
+ftr:  Tap: back | 2x: back
 ```
 
 ### S12 STATUS / ERRORS

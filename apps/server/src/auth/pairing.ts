@@ -50,13 +50,15 @@ export class PairingService {
       .limit(1)
     const p = rows[0]
     if (!p) throw new AppError('pair_code_invalid', 400, 'Code is wrong, used or expired', 'Code not valid.')
-    const { deviceId, token } = await createDevice(this.db, userId)
-    const updated = await this.db
+    // Claim the code first so a lost race never leaves an orphan device behind.
+    const claimed = await this.db
       .update(pairings)
-      .set({ userId, deviceId, claimedAt: now, pendingTokenEnc: encrypt(token, this.encKey) })
+      .set({ userId, claimedAt: now })
       .where(and(eq(pairings.id, p.id), isNull(pairings.claimedAt)))
       .returning({ id: pairings.id })
-    if (updated.length === 0) throw new AppError('pair_code_invalid', 400, 'Code already used', 'Code not valid.')
+    if (claimed.length === 0) throw new AppError('pair_code_invalid', 400, 'Code already used', 'Code not valid.')
+    const { deviceId, token } = await createDevice(this.db, userId)
+    await this.db.update(pairings).set({ deviceId, pendingTokenEnc: encrypt(token, this.encKey) }).where(eq(pairings.id, p.id))
   }
 
   /** Polled by the glasses. Hands the token out exactly once. */
