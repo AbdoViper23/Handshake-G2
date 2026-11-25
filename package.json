@@ -17,7 +17,8 @@
     "write:app-json": "tsx scripts/write-app-json.ts",
     "e2e": "vitest run --config tests/e2e/vitest.config.ts",
     "pack": "pnpm --filter @handshake/glasses build && evenhub pack apps/glasses/app.json apps/glasses/dist -o handshake.ehpk",
-    "secret-scan": "tsx scripts/secret-scan.ts"
+    "secret-scan": "tsx scripts/secret-scan.ts",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm e2e"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

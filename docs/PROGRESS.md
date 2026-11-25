@@ -64,12 +64,12 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [x] P5.7 E2E: save 1 meeting + You owe deck by Thu + Omar owes intro | `pnpm e2e`
 
 ## P6 Close (M8)
-- [ ] P6.1 No-send-without-hold test FIRST | critical test #1
-- [ ] P6.2 Drive name-only search top 3 | test
-- [ ] P6.3 draft_email tool + {{FILE_LINK}} | test
-- [ ] P6.4 Gmail drafts create/send/delete (real + demo) | test
-- [ ] P6.5 S7 CLOSE (real To/Subj/first line/file, swipe files), S8 countdown, S10 RECEIPT keep rate | MockBridge tests
-- [ ] P6.6 E2E: deck email sent once only after hold + countdown | `pnpm e2e`
+- [x] P6.1 No-send-without-hold test FIRST | critical test #1
+- [x] P6.2 Drive name-only search top 3 | test
+- [x] P6.3 draft_email tool + {{FILE_LINK}} | test
+- [x] P6.4 Gmail drafts create/send/delete (real + demo) | test
+- [x] P6.5 S7 CLOSE (real To/Subj/first line/file, swipe files), S8 countdown, S10 RECEIPT keep rate | MockBridge tests
+- [x] P6.6 E2E: deck email sent once only after hold + countdown | `pnpm e2e`
 
 ## P7 Verifier (M9)
 - [ ] P7.1 Gmail searches per docs/06, judge_fulfillment, close at ≥0.8 with evidence, never reopen manual | unit
@@ -113,7 +113,7 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [ ] P13.4 HANDOFF.md + final commit "docs: handoff"
 
 ## Critical tests (docs/09)
-- [ ] CT1 No send without hold ≥600 ms + 2 s undo; tap during undo => cancel
+- [x] CT1 No send without hold ≥600 ms + 2 s undo; tap during undo => cancel
 - [x] CT2 Root exit => shutDownPageContainer(1)
 - [x] CT3 Conflict detection: overlap, adjacent, all-day, declined, transparent
 - [x] CT4 Time resolution: "Tuesday at three" on Wed => next Tue 15:00; "tomorrow morning" => 10:00
@@ -154,3 +154,5 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - 11-25 06:32 | P3-review | 2d9cd39 | 9 findings fixed incl. CRITICAL crash on malformed sessionId, hello-close leak, Deepgram reconnect, discard; 9 regression tests
 - 11-25 06:39 | P4 | b715bb6 | conflict check e2e green: card Free 4:00/5:00 cursor 0, book 4:00 no invite, dedupe; server pipeline latency logged (<3 s in test, FakeClaude). Structured outputs instead of forced tools (D33). Live commitment detector + final extraction also done (P5.1-5.3)
 - 11-25 06:44 | P5 | 62f7253 | commit (invites only on save, reminders, drafts never sent, flip), quick note (demo + Deepgram prerecorded), e2e through review/save/home green
+- 11-25 06:50 | P4-review | 1da973d | 9 findings fixed (offset-less ISO, superseded meeting double invite, latency budget, action expiry...) + 9 tests
+- P6 | 3d953f9 (+e58d0dc test typing) | close: prepare/send/cancel, atomic single send, e2e flows C+D green (late deck, hold, countdown, one email, receipt 2/2). Q8 resolved (D37). Added pnpm verify gate.

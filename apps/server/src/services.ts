@@ -12,6 +12,7 @@ import { ClaudeClient } from './ai/claude.ts'
 import { FakeClaude } from './ai/fake.ts'
 import type { LlmClient } from './ai/llm.ts'
 import { LiveRegistry } from './live/registry.ts'
+import { VerifyScheduler } from './promises/verify-job.ts'
 import { deepgramFactory } from './stt/deepgram.ts'
 import { fakeSttFactory } from './stt/fake.ts'
 import type { SttFactory } from './stt/types.ts'
@@ -34,7 +35,9 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
   const llm = o.llm ?? (config.anthropic ? new ClaudeClient(config.anthropic.apiKey, config.claudeModels, log) : new FakeClaude())
   const real = o.realGoogle ?? (config.google ? realWorkspaceFactory(config.google, config.tokenEncKey) : undefined)
   const google = new GoogleProvider(demo, real)
-  return {
+  // The scheduler reads the context lazily (only after makeContext returned).
+  const verifier = new VerifyScheduler(() => ctx)
+  const ctx: AppContext = {
     config,
     db,
     clock,
@@ -55,7 +58,9 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
           : config.deepgram
             ? deepgramNoteTranscriber(config.deepgram.apiKey, config.deepgram.model)
             : null,
-    onAppOpen: () => {},
+    onAppOpen: user => verifier.onAppOpen(user),
+    verifier,
     mirrorPromise: async () => {},
   }
+  return ctx
 }

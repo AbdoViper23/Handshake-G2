@@ -111,6 +111,16 @@ describe('hero flow (docs/02 flows A-E)', () => {
     expect(sent).toHaveLength(1)
     expect(sent[0]?.snippet).toContain('https://docs.google.com/presentation/d/demo-acme-deck-v3/view')
   })
+
+  it("Flow E: Omar's intro email arrives, the verifier closes his promise and Home shows it", async () => {
+    s.bridge.tap() // receipt -> home
+    await until(() => s.bridge.text('hdr').startsWith('DEMO | HANDSHAKE'), 'home')
+    await s.app.api.demoInjectEmail({ from: 'omar@acme.example', subject: 'Intro: Karim <> Sara', snippet: 'Karim, meet Sara, who runs ops at Acme. Sara, Karim is the founder I mentioned...' })
+    expect(await s.app.api.verifyRun()).toMatchObject({ closed: 1 })
+    s.app.goHome()
+    await until(() => s.bridge.text('body').includes('Omar kept: intro to Sara'), 'kept line on home')
+    expect(s.bridge.text('body')).not.toContain('Omar owes: intro to Sara')
+  })
 })
 
 function userId(st: Awaited<ReturnType<typeof startStack>>): string {

@@ -31,6 +31,7 @@ export interface AppContext {
   noteSttFor(user: User): NoteTranscriber | null
   /** Called on GET /v1/home: runs the verifier for this user in the background (docs/02 M9: on app open). */
   onAppOpen(user: User): void
+  verifier: import('./promises/verify-job.ts').VerifyScheduler
   /** Notion mirror of a confirmed promise (S4); no-op when Notion is not configured. */
   mirrorPromise(user: User, p: { id: string; direction: string; object: string; dueAt: Date | null; personLabel: string }): Promise<void>
 }

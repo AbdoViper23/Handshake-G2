@@ -32,11 +32,12 @@ process.on('unhandledRejection', reason => {
 const dbHandle = await openDb({ databaseUrl: config.databaseUrl, pglitePath: config.databaseUrl ? undefined : '.pglite' })
 const clock = new Clock()
 
-const { app } = await buildApp(log => makeContext(config, dbHandle.db, clock, log), {
+const { app, ctx: ctxRef } = await buildApp(log => makeContext(config, dbHandle.db, clock, log), {
   logger: loggerOptions(config.nodeEnv === 'production' ? 'info' : 'debug'),
   trustProxyHops: config.trustProxyHops,
 })
 
+ctxRef.verifier.start()
 app.log.info({ db: dbHandle.kind, demo: config.demoEnabled, disabled: disabledIntegrations(config) }, 'starting')
 await app.listen({ port: config.port, host: '0.0.0.0' })
 

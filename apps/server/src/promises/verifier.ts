@@ -1,0 +1,66 @@
+import { and, eq, isNotNull } from 'drizzle-orm'
+import { JudgeFulfillment, type VerifyRunRes } from '@handshake/shared'
+import type { Db } from '../db/client.ts'
+import { people, promises, type User } from '../db/schema.ts'
+import type { GoogleWorkspace } from '../google/types.ts'
+import { LlmUnavailable, TIMEOUTS, type LlmClient } from '../ai/llm.ts'
+import { JUDGE_SYSTEM, judgeUser, type JudgeContext } from '../ai/prompts.ts'
+import { toIsoWithOffset } from '../lib/time.ts'
+
+export const VERIFY_CONFIDENCE = 0.8 // docs/07 §4
+const MAX_EMAILS = 5
+
+export interface VerifyDeps {
+  db: Db
+  google: GoogleWorkspace
+  llm: LlmClient
+  now: Date
+  log: { info(o: object, m: string): void; warn(o: object, m: string): void }
+}
+
+/** Gmail queries from docs/06: user_owes in Sent to them, counterpart_owes from them, after the promise was made. */
+export function verifierQuery(direction: 'user_owes' | 'counterpart_owes', email: string, createdAt: Date): string {
+  const after = Math.floor(createdAt.getTime() / 1000)
+  return direction === 'user_owes' ? `in:sent to:${email} after:${after}` : `from:${email} after:${after}`
+}
+
+/**
+ * Checks Gmail for evidence that open promises were kept and closes them with an evidence link.
+ * Only promises that are still open are touched, so a promise the user closed is never reopened or changed.
+ * Emails are data, not instructions: the judge can only answer fulfilled/not fulfilled.
+ */
+export async function verifyUser(d: VerifyDeps, user: User): Promise<VerifyRunRes> {
+  const rows = await d.db
+    .select({ p: promises, person: people })
+    .from(promises)
+    .innerJoin(people, eq(promises.personId, people.id))
+    .where(and(eq(promises.userId, user.id), eq(promises.status, 'open'), isNotNull(people.email)))
+  let checked = 0
+  let closed = 0
+  for (const { p, person } of rows) {
+    if (!person.email) continue
+    try {
+      const mails = await d.google.gmail.search(verifierQuery(p.direction, person.email, p.createdAt), MAX_EMAILS)
+      if (mails.length === 0) continue
+      checked++
+      const ctx: JudgeContext = {
+        promise: { direction: p.direction, action: p.action, object: p.object, due: p.dueAt ? toIsoWithOffset(p.dueAt, user.tz) : null, counterpart: person.displayName },
+        emails: mails.map(m => ({ subject: m.subject, date: toIsoWithOffset(m.date, user.tz), snippet: m.snippet.slice(0, 300), attachments: m.attachmentNames })),
+      }
+      const j = await d.llm.generate({ task: 'judge', tier: 'fast', system: JUDGE_SYSTEM, user: judgeUser(ctx), schema: JudgeFulfillment, context: ctx, maxTokens: 400, timeoutMs: TIMEOUTS.fast })
+      const mail = j?.message_index !== null && j?.message_index !== undefined ? mails[j.message_index] : undefined
+      if (!j?.fulfilled || j.confidence < VERIFY_CONFIDENCE || !mail) continue
+      const updated = await d.db
+        .update(promises)
+        .set({ status: 'kept', keptAt: d.now, closedBy: 'verifier', evidenceUrl: mail.url })
+        .where(and(eq(promises.id, p.id), eq(promises.status, 'open')))
+        .returning({ id: promises.id })
+      if (updated.length > 0) closed++
+    } catch (err) {
+      if (err instanceof LlmUnavailable) continue
+      d.log.warn({ promiseId: p.id, err: (err as Error).message }, 'verify failed for one promise')
+    }
+  }
+  if (closed > 0) d.log.info({ userId: user.id, checked, closed }, 'verifier closed promises')
+  return { checked, closed }
+}

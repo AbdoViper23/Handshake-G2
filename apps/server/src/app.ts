@@ -13,6 +13,7 @@ import { homeRoutes } from './routes/home.ts'
 import { liveRoutes } from './routes/live.ts'
 import { noteRoutes } from './routes/notes.ts'
 import { pairRoutes } from './routes/pair.ts'
+import { verifyRoutes } from './routes/verify.ts'
 import { sessionRoutes } from './routes/sessions.ts'
 
 export const VERSION = '1.0.0'
@@ -85,6 +86,7 @@ export async function buildApp(
   homeRoutes(app, ctx)
   noteRoutes(app, ctx)
   closeRoutes(app, ctx)
+  verifyRoutes(app, ctx)
   liveRoutes(app, ctx)
   app.addHook('onClose', async () => ctx.live.disposeAll())
 

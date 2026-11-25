@@ -1,0 +1,57 @@
+import { and, eq, gt, isNotNull, or } from 'drizzle-orm'
+import type { AppContext } from '../context.ts'
+import { devices, users, type User } from '../db/schema.ts'
+import { verifyUser } from './verifier.ts'
+
+export const VERIFY_INTERVAL_MS = 5 * 60_000 // docs/02 M9
+const APP_OPEN_THROTTLE_MS = 60_000
+
+/** Runs the verifier for one user, at most once per minute on app open. */
+export class VerifyScheduler {
+  private readonly lastRun = new Map<string, number>()
+  private readonly running = new Set<string>()
+  private timer: NodeJS.Timeout | null = null
+
+  constructor(private readonly ctx: () => AppContext) {}
+
+  async runFor(user: User): Promise<void> {
+    if (this.running.has(user.id)) return
+    this.running.add(user.id)
+    this.lastRun.set(user.id, Date.now())
+    const c = this.ctx()
+    try {
+      await verifyUser({ db: c.db, google: c.google.forUser(user), llm: c.llm, now: c.clock.nowFor(user.id), log: c.log }, user)
+    } catch (err) {
+      c.log.warn({ err: (err as Error).message }, 'verifier run failed')
+    } finally {
+      this.running.delete(user.id)
+    }
+  }
+
+  /** GET /v1/home calls this: background run, throttled. */
+  onAppOpen(user: User): void {
+    if (Date.now() - (this.lastRun.get(user.id) ?? 0) < APP_OPEN_THROTTLE_MS) return
+    void this.runFor(user)
+  }
+
+  /** Every 5 minutes: linked users, and demo users seen in the last hour. */
+  start(): void {
+    this.timer = setInterval(() => void this.tick(), VERIFY_INTERVAL_MS)
+    this.timer.unref()
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer)
+  }
+
+  async tick(): Promise<void> {
+    const c = this.ctx()
+    const since = new Date(Date.now() - 3600_000)
+    const rows = await c.db
+      .selectDistinct({ user: users })
+      .from(users)
+      .innerJoin(devices, eq(devices.userId, users.id))
+      .where(or(isNotNull(users.googleRefreshTokenEnc), and(eq(users.demo, true), gt(devices.lastSeenAt, since))))
+    for (const { user } of rows) await this.runFor(user)
+  }
+}
