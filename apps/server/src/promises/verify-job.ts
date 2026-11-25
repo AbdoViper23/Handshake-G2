@@ -1,31 +1,35 @@
 import { and, eq, gt, isNotNull, or } from 'drizzle-orm'
 import type { AppContext } from '../context.ts'
 import { devices, users, type User } from '../db/schema.ts'
+import type { VerifyRunRes } from '@handshake/shared'
 import { verifyUser } from './verifier.ts'
 
 export const VERIFY_INTERVAL_MS = 5 * 60_000 // docs/02 M9
-const APP_OPEN_THROTTLE_MS = 60_000
+const APP_OPEN_THROTTLE_MS = VERIFY_INTERVAL_MS // Home refreshes every 60 s; checking Gmail every 5 min is enough (P7 review)
 
 /** Runs the verifier for one user, at most once per minute on app open. */
 export class VerifyScheduler {
   private readonly lastRun = new Map<string, number>()
-  private readonly running = new Set<string>()
+  private readonly running = new Map<string, Promise<VerifyRunRes>>()
+  private readonly judged = new Map<string, string>()
   private timer: NodeJS.Timeout | null = null
 
   constructor(private readonly ctx: () => AppContext) {}
 
-  async runFor(user: User): Promise<void> {
-    if (this.running.has(user.id)) return
-    this.running.add(user.id)
+  /** One run per user at a time: the job, app open and POST /v1/verify/run share it (P7 review). */
+  runFor(user: User): Promise<VerifyRunRes> {
+    const inFlight = this.running.get(user.id)
+    if (inFlight) return inFlight
     this.lastRun.set(user.id, Date.now())
     const c = this.ctx()
-    try {
-      await verifyUser({ db: c.db, google: c.google.forUser(user), llm: c.llm, now: c.clock.nowFor(user.id), log: c.log }, user)
-    } catch (err) {
-      c.log.warn({ err: (err as Error).message }, 'verifier run failed')
-    } finally {
-      this.running.delete(user.id)
-    }
+    const run = verifyUser({ db: c.db, google: c.google.forUser(user), llm: c.llm, now: c.clock.nowFor(user.id), log: c.log, judged: this.judged }, user)
+      .catch(err => {
+        c.log.warn({ err: (err as Error).message }, 'verifier run failed')
+        return { checked: 0, closed: 0 }
+      })
+      .finally(() => this.running.delete(user.id))
+    this.running.set(user.id, run)
+    return run
   }
 
   /** GET /v1/home calls this: background run, throttled. */
@@ -36,7 +40,9 @@ export class VerifyScheduler {
 
   /** Every 5 minutes: linked users, and demo users seen in the last hour. */
   start(): void {
-    this.timer = setInterval(() => void this.tick(), VERIFY_INTERVAL_MS)
+    this.timer = setInterval(() => {
+      this.tick().catch(err => this.ctx().log.warn({ err: (err as Error).message }, 'verifier tick failed'))
+    }, VERIFY_INTERVAL_MS)
     this.timer.unref()
   }
 

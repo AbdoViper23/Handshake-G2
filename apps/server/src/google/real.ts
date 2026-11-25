@@ -178,8 +178,9 @@ export function realWorkspace(auth: OAuth2Client, opts: { rootUrl?: string } = {
           const out: MailMeta[] = []
           for (const m of list.data.messages ?? []) {
             if (!m.id) continue
+            // format full with a field mask: headers plus attachment file names, never bodies (docs/06 verifier input).
             const full = await gmail.users.messages.get(
-              { userId: 'me', id: m.id, format: 'metadata', metadataHeaders: ['From', 'To', 'Subject', 'Date'] },
+              { userId: 'me', id: m.id, format: 'full', fields: 'id,threadId,snippet,internalDate,payload(headers,filename,parts(filename,parts(filename)))' },
               t,
             )
             const h = full.data.payload?.headers ?? undefined
@@ -191,7 +192,7 @@ export function realWorkspace(auth: OAuth2Client, opts: { rootUrl?: string } = {
               subject: header(h, 'Subject'),
               snippet: full.data.snippet ?? '',
               date: new Date(Number(full.data.internalDate ?? 0)),
-              attachmentNames: [],
+              attachmentNames: fileNames(full.data.payload),
               url: evidenceUrl(m.id),
             })
           }
@@ -234,4 +235,16 @@ export function realWorkspaceFactory(c: GoogleOAuthConfig, encKey: Buffer): (use
     auth.setCredentials({ refresh_token: decrypt(user.googleRefreshTokenEnc, encKey) })
     return realWorkspace(auth)
   }
+}
+
+interface PartLike {
+  filename?: string | null
+  parts?: PartLike[] | null
+}
+
+/** Attachment file names in a Gmail message payload (nested parts). */
+export function fileNames(part: PartLike | null | undefined): string[] {
+  if (!part) return []
+  const own = part.filename ? [part.filename] : []
+  return [...own, ...(part.parts ?? []).flatMap(fileNames)].slice(0, 10)
 }

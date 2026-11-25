@@ -1,7 +1,7 @@
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { JudgeFulfillment, type VerifyRunRes } from '@handshake/shared'
 import type { Db } from '../db/client.ts'
-import { people, promises, type User } from '../db/schema.ts'
+import { people, promises, sessions, type User } from '../db/schema.ts'
 import type { GoogleWorkspace } from '../google/types.ts'
 import { LlmUnavailable, TIMEOUTS, type LlmClient } from '../ai/llm.ts'
 import { JUDGE_SYSTEM, judgeUser, type JudgeContext } from '../ai/prompts.ts'
@@ -16,6 +16,8 @@ export interface VerifyDeps {
   llm: LlmClient
   now: Date
   log: { info(o: object, m: string): void; warn(o: object, m: string): void }
+  /** promiseId -> newest message id already judged "not fulfilled": skip until a newer email arrives (P7 review). */
+  judged?: Map<string, string>
 }
 
 /** Gmail queries from docs/06: user_owes in Sent to them, counterpart_owes from them, after the promise was made. */
@@ -31,17 +33,22 @@ export function verifierQuery(direction: 'user_owes' | 'counterpart_owes', email
  */
 export async function verifyUser(d: VerifyDeps, user: User): Promise<VerifyRunRes> {
   const rows = await d.db
-    .select({ p: promises, person: people })
+    .select({ p: promises, person: people, sessionStart: sessions.startedAt })
     .from(promises)
     .innerJoin(people, eq(promises.personId, people.id))
+    .leftJoin(sessions, eq(promises.sourceSessionId, sessions.id))
     .where(and(eq(promises.userId, user.id), eq(promises.status, 'open'), isNotNull(people.email)))
   let checked = 0
   let closed = 0
-  for (const { p, person } of rows) {
+  for (const { p, person, sessionStart } of rows) {
     if (!person.email) continue
     try {
-      const mails = await d.google.gmail.search(verifierQuery(p.direction, person.email, p.createdAt), MAX_EMAILS)
+      // From the conversation, not the Review save: an email sent during the meeting still counts (P7 review).
+      const since = sessionStart && sessionStart < p.createdAt ? sessionStart : p.createdAt
+      const mails = await d.google.gmail.search(verifierQuery(p.direction, person.email, since), MAX_EMAILS)
       if (mails.length === 0) continue
+      const newest = mails[0]?.id ?? ''
+      if (d.judged?.get(p.id) === newest) continue
       checked++
       const ctx: JudgeContext = {
         promise: { direction: p.direction, action: p.action, object: p.object, due: p.dueAt ? toIsoWithOffset(p.dueAt, user.tz) : null, counterpart: person.displayName },
@@ -49,7 +56,10 @@ export async function verifyUser(d: VerifyDeps, user: User): Promise<VerifyRunRe
       }
       const j = await d.llm.generate({ task: 'judge', tier: 'fast', system: JUDGE_SYSTEM, user: judgeUser(ctx), schema: JudgeFulfillment, context: ctx, maxTokens: 400, timeoutMs: TIMEOUTS.fast })
       const mail = j?.message_index !== null && j?.message_index !== undefined ? mails[j.message_index] : undefined
-      if (!j?.fulfilled || j.confidence < VERIFY_CONFIDENCE || !mail) continue
+      if (!j?.fulfilled || j.confidence < VERIFY_CONFIDENCE || !mail) {
+        if (j) d.judged?.set(p.id, newest)
+        continue
+      }
       const updated = await d.db
         .update(promises)
         .set({ status: 'kept', keptAt: d.now, closedBy: 'verifier', evidenceUrl: mail.url })

@@ -88,9 +88,9 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [x] P9.3 Live run with Claude if key set, else "pending live run" in HUMAN_TODO | results.json
 
 ## P10 Web companion
-- [ ] P10.1 /link (Google start, code entry, success, one-time recording notice) | test
-- [ ] P10.2 /privacy per docs/11 | test
-- [ ] P10.3 (Should S3) /preview 576x288 canvas, MockBridge, keyboard | Playwright smoke
+- [x] P10.1 /link (Google start, code entry, success, one-time recording notice) | test
+- [x] P10.2 /privacy per docs/11 | test
+- [x] P10.3 (Should S3) /preview 576x288 canvas, MockBridge, keyboard | Playwright smoke
 
 ## P11 Hardening
 - [ ] P11.1 S12 errors for every external failure; timeouts on all calls | tests
@@ -160,3 +160,4 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - 11-25 06:54 | P8 | 457692d | ask (Should S1) + person tests; advance flow covered by e2e flow C
 - 11-25 06:57 | P5/6-review | 9c05a5d | 8 findings fixed (retry duplicates, real retry on lens, past reminders, Gmail timeout double send, draft leaks, regex, stuck notes) + D38; 7 regression tests
 - 11-25 07:00 | P9 | 2c32711 | eval harness green on FakeClaude (harness-only numbers, liveClaude:false); live Claude run pending key -> HUMAN_TODO
+- 11-25 07:07 | P10 | 6bcbcef+ae3f4f9 | /link OAuth + code form + notice, /privacy, unlink, DELETE /v1/me, /preview canvas with keyboard + Playwright e2e (docs/screenshots/preview-conflict.png)

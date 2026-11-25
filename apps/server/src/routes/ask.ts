@@ -46,7 +46,9 @@ async function answer(ctx: AppContext, user: User, question: string, personId: s
     if (err instanceof LlmUnavailable) throw Errors.aiDown()
     throw err
   }
-  if (!a || a.lines.length === 0) return { lines: ['No record of that.'], sourceLabel: 'none' }
+  // Grounding check (P7/8 review): the source must be one of the records given, else we say we have nothing.
+  const sources = new Set(records.map(r => r.source))
+  if (!a || a.lines.length === 0 || a.source_label === 'none' || !sources.has(a.source_label)) return { lines: ['No record of that.'], sourceLabel: 'none' }
   return { lines: a.lines.slice(0, 3).map(l => l.slice(0, 60)), sourceLabel: a.source_label.slice(0, 60) }
 }
 

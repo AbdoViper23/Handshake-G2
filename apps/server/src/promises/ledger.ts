@@ -94,7 +94,7 @@ export async function buildHome(db: Db, user: User, g: GoogleWorkspace, now: Dat
 
   const recentlyKept = all
     .filter(r => r.p.status === 'kept' && r.p.closedBy === 'verifier' && r.p.keptAt && now.getTime() - r.p.keptAt.getTime() < DAY)
-    .filter(r => (next ? meetingPersonIds.includes(r.person.id) || r.p.direction === 'counterpart_owes' : true))
+    .filter(r => (next ? meetingPersonIds.includes(r.person.id) : true))
     .sort((a, b) => (b.p.keptAt?.getTime() ?? 0) - (a.p.keptAt?.getTime() ?? 0))
     .slice(0, 2)
     .map(r => promiseView(r.p, r.person, now, tz))
@@ -117,6 +117,7 @@ export async function buildHome(db: Db, user: User, g: GoogleWorkspace, now: Dat
     recentlyKept,
     counts: {
       openLoopsToday: open.filter(r => todayPersonIds.has(r.person.id)).length,
+      // Due today or already late (variant B shows them together).
       dueToday: open.filter(r => r.p.direction === 'user_owes' && r.p.dueAt && dayDiff(now, r.p.dueAt, tz) <= 0).length,
       owedToYou: open.filter(r => r.p.direction === 'counterpart_owes').length,
       keptThisWeek: week.filter(r => r.p.status === 'kept').length,
