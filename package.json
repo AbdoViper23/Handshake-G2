@@ -16,7 +16,7 @@
     "check:env": "tsx scripts/check-env.ts",
     "write:app-json": "tsx scripts/write-app-json.ts",
     "e2e": "pnpm --filter @handshake/glasses build && vitest run --config tests/e2e/vitest.config.ts",
-    "pack": "pnpm --filter @handshake/glasses build && evenhub pack apps/glasses/app.json apps/glasses/dist -o handshake.ehpk",
+    "pack": "pnpm --filter @handshake/glasses build && evenhub pack apps/glasses/app.json apps/glasses/dist -o handshake.ehpk --sdk-ver 0.0.16",
     "secret-scan": "tsx scripts/secret-scan.ts",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm e2e",
     "shots": "pnpm --filter @handshake/glasses build && tsx scripts/preview-shots.ts"
