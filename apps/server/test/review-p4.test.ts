@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { ReportScheduling, type LiveServerMsg, type ReportScheduling as RS, type ReportSession } from '@handshake/shared'
+import { ReportScheduling, type ConflictCard, type LiveServerMsg, type ReportScheduling as RS, type ReportSession } from '@handshake/shared'
 import type { WebSocket } from 'ws'
 import { ClaudeClient } from '../src/ai/claude.ts'
 import type { LlmCall, LlmClient } from '../src/ai/llm.ts'
@@ -71,7 +71,7 @@ describe('P4 review: cards and actions', () => {
   it('duplicate or late actions on one card create exactly one event', async () => {
     const t = setup(scripted({ start_iso: '2026-12-01T15:00:00' })) // no offset: Dubai 15:00
     await t.say('Tuesday at three works for me.')
-    const card = t.cards()[0]!.card
+    const card = t.cards()[0]!.card as ConflictCard
     expect(card.type).toBe('conflict')
     const opt = card.options[0]!.id
     const [r1, r2] = await Promise.all([t.pipeline.onAction(t.s, card.cardId, opt), t.pipeline.onAction(t.s, card.cardId, opt)])
@@ -91,7 +91,7 @@ describe('P4 review: cards and actions', () => {
   it('actions after End are refused', async () => {
     const t = setup(scripted({ start_iso: '2026-12-01T15:00:00+04:00' }))
     await t.say('Tuesday at three works for me.')
-    const card = t.cards()[0]!.card
+    const card = t.cards()[0]!.card as ConflictCard
     await t.s.end()
     expect((await t.pipeline.onAction(t.s, card.cardId, card.options[0]!.id)).ok).toBe(false)
   })
@@ -103,7 +103,7 @@ describe('P4 review: final extraction', () => {
     const session: ReportSession = { meetings: [m('2026-12-01T15:00:00+04:00', 'proposed', 'Tuesday at three'), m('2026-12-01T16:00:00+04:00', 'agreed', "let's do four")], items: [] }
     const t = setup(scripted({ start_iso: '2026-12-01T15:00:00+04:00' }, session))
     await t.say('Can we follow up Tuesday at three?', 'S0')
-    const card = t.cards()[0]!.card
+    const card = t.cards()[0]!.card as ConflictCard
     await t.say("Actually four is better, let's do four.")
     await t.pipeline.onAction(t.s, card.cardId, card.options[0]!.id) // Free: 4:00 PM
     const items = await t.s.end()
