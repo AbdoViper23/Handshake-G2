@@ -1,13 +1,24 @@
 {
-  "package_id": "com.example.evenhubasr",
+  "package_id": "app.hshk.handshake",
   "edition": "202601",
-  "name": "Even Hub ASR",
-  "version": "0.1.0",
-  "min_app_version": "2.0.0",
-  "min_sdk_version": "0.0.10",
+  "name": "Handshake",
+  "version": "1.0.0",
+  "min_sdk_version": "0.0.16",
   "entrypoint": "index.html",
   "permissions": [
-    { "name": "g2-microphone", "desc": "Capture audio from the glasses mic for live transcription." }
+    {
+      "name": "network",
+      "desc": "Connects to the Handshake server for calendar, email and transcription.",
+      "whitelist": [
+        "http://localhost:8787"
+      ]
+    },
+    {
+      "name": "g2-microphone",
+      "desc": "Listens only while you start a session or hold to record a note."
+    }
   ],
-  "supported_languages": ["en"]
+  "supported_languages": [
+    "en"
+  ]
 }

@@ -8,6 +8,8 @@ export const LiveClientMsg = z.discriminatedUnion('type', [
   z.object({ type: z.literal('action'), cardId: z.string(), optionId: z.string() }),
   z.object({ type: z.literal('dismiss'), cardId: z.string() }),
   z.object({ type: z.literal('end') }),
+  /** Picked from the "Who?" list when the calendar gave no counterpart (docs/03 S2). */
+  z.object({ type: z.literal('counterpart'), personId: z.string() }),
 ])
 export type LiveClientMsg = z.infer<typeof LiveClientMsg>
 

@@ -49,7 +49,7 @@ itemName max 32 bytes, itemID non-zero. The menu is re-sent on every rebuild, so
 | itemID | itemName | Shown on |
 |---|---|---|
 | 1 | Start session | all screens except S2 |
-| 2 | End session | S2 LIVE |
+| 2 | End session | S2 LIVE, S3, S4 (D32) |
 | 3 | Quick note | all screens except S2 and S9 |
 | 4 | Demo mode on/off | all screens |
 | 5 | Unlink account | all screens |
@@ -215,7 +215,7 @@ ftr:  Tap: home
 
 ### S11 ASK (Should have)
 
-Hold on Person or Home (after the 400 ms debounce), ask a question, release.
+Hold on Person (after the 400 ms debounce), ask a question, release. A hold on Home is always Quick Note (D32).
 ```
 hdr:  ASK
 body: You promised Omar:

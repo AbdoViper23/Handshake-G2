@@ -6,13 +6,13 @@ Format: `- [ ] ID title | acceptance | verify`. Log at the bottom: `time | id | 
 Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 
 ## P1 Foundation
-- [ ] P1.1 Monorepo | pnpm workspaces (apps/glasses, apps/server, apps/web, packages/shared), strict TS, eslint, prettier, vitest, root scripts dev/build/test/typecheck/lint/eval/check:env/e2e/pack | `pnpm typecheck && pnpm lint && pnpm test`
-- [ ] P1.2 check:env | scripts/check-env.ts prints only set/unset per .env.example name | `pnpm check:env`
-- [ ] P1.3 shared contracts | zod for every REST payload, LiveClientMsg, LiveServerMsg, Card union, ReviewItem | `pnpm --filter @handshake/shared test`
-- [ ] P1.4 Server core | Fastify, CORS+OPTIONS (Authorization), request ids, zod config fail-fast naming var, demo works with empty env, /healthz | `pnpm --filter @handshake/server test` (config + healthz tests)
-- [ ] P1.5 DB | Drizzle schema per docs/04, migrations run on PGlite (and Postgres via DATABASE_URL) | db test on PGlite
-- [ ] P1.6 Pairing (M1) | 6-digit code, 10 min expiry, single use, 5/min/IP rate limit on claim, hashed device tokens | pairing unit tests
-- [ ] P1.7 Demo | /v1/demo/session, seed loader per docs/13, /v1/demo/advance, inject-email, reset (demo user only, 403 otherwise) | demo route tests
+- [x] P1.1 Monorepo | pnpm workspaces (apps/glasses, apps/server, apps/web, packages/shared), strict TS, eslint, prettier, vitest, root scripts dev/build/test/typecheck/lint/eval/check:env/e2e/pack | `pnpm typecheck && pnpm lint && pnpm test`
+- [x] P1.2 check:env | scripts/check-env.ts prints only set/unset per .env.example name | `pnpm check:env`
+- [x] P1.3 shared contracts | zod for every REST payload, LiveClientMsg, LiveServerMsg, Card union, ReviewItem | `pnpm --filter @handshake/shared test`
+- [x] P1.4 Server core | Fastify, CORS+OPTIONS (Authorization), request ids, zod config fail-fast naming var, demo works with empty env, /healthz | `pnpm --filter @handshake/server test` (config + healthz tests)
+- [x] P1.5 DB | Drizzle schema per docs/04, migrations run on PGlite (and Postgres via DATABASE_URL) | db test on PGlite
+- [x] P1.6 Pairing (M1) | 6-digit code, 10 min expiry, single use, 5/min/IP rate limit on claim, hashed device tokens | pairing unit tests
+- [x] P1.7 Demo | /v1/demo/session, seed loader per docs/13, /v1/demo/advance, inject-email, reset (demo user only, 403 otherwise) | demo route tests
 - Done when: server boots with empty .env in demo mode; unit tests pass.
 
 ## P2 Glasses shell
@@ -44,8 +44,8 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 ## P4 Conflict check (M3, headline)
 - [ ] P4.1 GoogleAdapter interface + DemoGoogleAdapter (calendar/gmail/drive) | seed per docs/13 | tests
 - [ ] P4.2 Real googleapis adapter | same interface, fixture tests | tests
-- [ ] P4.3 Conflict rules | overlap, adjacency not conflict, all-day, declined, transparent | critical test #3
-- [ ] P4.4 Free slots | canonical docs/06 rule; seed gives 16:00 & 17:00 | critical test #8
+- [x] P4.3 Conflict rules | overlap, adjacency not conflict, all-day, declined, transparent | critical test #3
+- [x] P4.4 Free slots | canonical docs/06 rule; seed gives 16:00 & 17:00 | critical test #8
 - [ ] P4.5 Counterpart from now-event | test
 - [ ] P4.6 chrono pre-filter + time resolution | critical test #4 | unit
 - [ ] P4.7 Claude client + FakeClaude | forced tool, zod, 1 retry, timeouts | unit
@@ -115,12 +115,12 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 ## Critical tests (docs/09)
 - [ ] CT1 No send without hold ≥600 ms + 2 s undo; tap during undo => cancel
 - [ ] CT2 Root exit => shutDownPageContainer(1)
-- [ ] CT3 Conflict detection: overlap, adjacent, all-day, declined, transparent
+- [x] CT3 Conflict detection: overlap, adjacent, all-day, declined, transparent
 - [ ] CT4 Time resolution: "Tuesday at three" on Wed => next Tue 15:00; "tomorrow morning" => 10:00
 - [ ] CT5 Quote integrity drops non-substring quotes
 - [ ] CT6 Token safety grep on apps/glasses/dist
 - [ ] CT7 Conflict cursor default on first free alt (or Keep)
-- [ ] CT8 Seed free slots = 16:00, 17:00
+- [x] CT8 Seed free slots = 16:00, 17:00
 - [ ] CT9 Long-press debounce
 - [ ] CT10 Scripted demo end to end with FakeStt, S0 = Omar
 
@@ -146,3 +146,4 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [ ] QG7 Docs match code
 
 ## Log
+- 11-25 02:53 | P1 | 1feb0b4 | foundation done: 33 unit tests green, server boots with empty .env in demo mode (healthz ok), migrations on PGlite. Postgres path untested locally (no Postgres here) -> HUMAN_TODO

@@ -7,13 +7,14 @@
     "dev": "tsx ../../scripts/write-app-json.ts && vite",
     "build": "tsx ../../scripts/write-app-json.ts && tsc -p tsconfig.json && vite build",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "simulate": "evenhub-simulator http://localhost:5173"
   },
   "dependencies": {
     "@evenrealities/even_hub_sdk": "0.0.16",
     "@evenrealities/pretext": "^0.1.4",
-    "@handshake/shared": "workspace:*"
+    "@handshake/shared": "workspace:*",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

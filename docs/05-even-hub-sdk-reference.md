@@ -2,6 +2,19 @@
 
 Collected from hub.evenrealities.com docs in November 2026. The SDK `.d.ts` files in `node_modules/@evenrealities/even_hub_sdk` are the final authority. Items marked VERIFY were not confirmed in the docs.
 
+## Verified on 2026-11-25 (SDK 0.0.16 `.d.ts`, simulator 0.9.5)
+
+- `borderRadius` is spelled correctly in 0.0.16 (`TextContainerProperty`, `ListContainerProperty`).
+- `textColor` (0-4, default 4) exists on `TextContainerProperty` (create/rebuild) and on `TextContainerUpgrade` (omit to keep).
+- Event type field: `eventType` on `Text_ItemEvent`, `List_ItemEvent` and `Sys_ItemEvent`. CLICK (0) arrives as `undefined`. In the simulator a tap arrives as `sysEvent: { eventSource: 1 }` with no `eventType`, so the normalizer reads every envelope (`apps/glasses/src/input.ts`).
+- `Sys_ItemEvent.eventSource`: 1 right temple, 2 R1 ring, 3 left temple. Also `ABNORMAL_EXIT_EVENT` (6), `SYSTEM_EXIT_EVENT` (7), `IMU_DATA_REPORT` (8).
+- `AudioEvent` has `speakerRole` (`'self' | 'other' | 'unknown'`, "app algorithm result, not a firmware identity assertion") and `direction` (`number | null`). Used only as a hint (D22).
+- List container: `listObject: ListContainerProperty[]` with `itemContainer: { itemCount, itemWidth, isItemSelectBorderEn, itemName: string[] }`. We still use text containers (D8).
+- Events 4/5: the `.d.ts` does not document them; the `handle-input` skill says app foreground/background on `sysEvent`. Docs say they also fire around the contextual menu, so we never use them for resume (D15). Not yet observed on hardware (HUMAN_TODO).
+- `min_app_version` is derived by `evenhub pack` from the SDK version; do not author it.
+- Line height is a fixed 27 px (`@evenrealities/pretext`). With `paddingLength: 4`: header 40 px and footer 44 px hold 1 line, the 204 px body holds 7. Lines are fitted in pixels with `pxTruncate` (`apps/glasses/src/ui/fit.ts`).
+- The simulator runs on this Linux machine with `--automation-port 9898` (screenshots and input work; GBM warnings in the log are harmless).
+
 ## Packages and tools
 
 | Package | Install | Use |
