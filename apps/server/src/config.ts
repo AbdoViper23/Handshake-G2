@@ -30,6 +30,7 @@ const EnvSchema = z.object({
   DEEPGRAM_MODEL: z.string().optional().default('nova-3'),
   NOTION_TOKEN: optionalString,
   NOTION_DATABASE_ID: optionalString,
+  PRIVACY_CONTACT: optionalString,
 })
 
 export interface Config {
@@ -51,6 +52,8 @@ export interface Config {
   deepgram: { apiKey: string; model: string } | undefined
   deepgramModel: string
   notion: { token: string; databaseId: string } | undefined
+  /** Contact line on /privacy (docs/11: the privacy page must name a contact). */
+  privacyContact: string | undefined
 }
 
 export class ConfigError extends Error {}
@@ -129,6 +132,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     deepgram: e.DEEPGRAM_API_KEY ? { apiKey: e.DEEPGRAM_API_KEY, model: e.DEEPGRAM_MODEL } : undefined,
     deepgramModel: e.DEEPGRAM_MODEL,
     notion: e.NOTION_TOKEN && e.NOTION_DATABASE_ID ? { token: e.NOTION_TOKEN, databaseId: e.NOTION_DATABASE_ID } : undefined,
+    privacyContact: e.PRIVACY_CONTACT,
   }
 }
 

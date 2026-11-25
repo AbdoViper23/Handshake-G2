@@ -5,7 +5,9 @@ import type { AppContext } from './context.ts'
 import type { Db } from './db/client.ts'
 import { DemoRegistry } from './demo/registry.ts'
 import { GoogleProvider, type RealWorkspaceFactory } from './google/provider.ts'
-import { realWorkspaceFactory } from './google/real.ts'
+import { oauthClient, realWorkspaceFactory } from './google/real.ts'
+import { realGoogleOAuth } from './google/oauth.ts'
+import { decrypt } from './lib/crypto.ts'
 import type { Clock } from './lib/clock.ts'
 import { Pipeline } from './live/pipeline.ts'
 import { ClaudeClient } from './ai/claude.ts'
@@ -25,6 +27,7 @@ export interface ServiceOverrides {
   llm?: LlmClient
   liveNoteStt?: NoteTranscriber | null
   commitDebounceMs?: number
+  googleOAuth?: import('./google/oauth.ts').GoogleOAuth
 }
 
 /** Wires the real services. Tests pass overrides (fakes) for anything external. */
@@ -61,6 +64,13 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
     onAppOpen: user => verifier.onAppOpen(user),
     verifier,
     mirrorPromise: async () => {},
+    googleOAuth: o.googleOAuth ?? (config.google ? realGoogleOAuth(config.google) : undefined),
+    revokeGoogle: config.google
+      ? async user => {
+          if (!user.googleRefreshTokenEnc || !config.google) return
+          await oauthClient(config.google).revokeToken(decrypt(user.googleRefreshTokenEnc, config.tokenEncKey))
+        }
+      : undefined,
   }
   return ctx
 }

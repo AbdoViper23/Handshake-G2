@@ -33,5 +33,9 @@ export interface AppContext {
   onAppOpen(user: User): void
   verifier: import('./promises/verify-job.ts').VerifyScheduler
   /** Notion mirror of a confirmed promise (S4); no-op when Notion is not configured. */
+  /** Google OAuth web flow; undefined when Google is not configured. */
+  googleOAuth: import('./google/oauth.ts').GoogleOAuth | undefined
+  /** Revoke a linked user's Google token (DELETE /v1/me). */
+  revokeGoogle: ((user: User) => Promise<void>) | undefined
   mirrorPromise(user: User, p: { id: string; direction: string; object: string; dueAt: Date | null; personLabel: string }): Promise<void>
 }

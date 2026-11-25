@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} - Handshake</title>
+<style>
+  :root { color-scheme: light dark; --fg: #1d1d1d; --bg: #f7f7f4; --card: #fff; --muted: #5d5d5d; --accent: #1f7a3a; --border: #ddd; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e8e8e8; --bg: #161616; --card: #202020; --muted: #a4a4a4; --accent: #3cfa44; --border: #333; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 8px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin: 16px 0; }
+  .muted { color: var(--muted); }
+  .btn { display: inline-block; background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 12px 18px; font-size: 16px; text-decoration: none; cursor: pointer; }
+  @media (prefers-color-scheme: dark) { .btn { color: #0b0b0b; } }
+  input[type=text] { font-size: 28px; letter-spacing: 6px; width: 9ch; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
+  .notice { border-left: 4px solid var(--accent); padding: 8px 14px; }
+  .error { color: #c62828; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  td, th { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: left; vertical-align: top; }
+  footer { margin-top: 40px; font-size: 14px; }
+</style>
+</head>
+<body><main>
+{{body}}
+<footer class="muted"><a href="/link">Link</a> · <a href="/privacy">Privacy</a> · <a href="/preview/">Preview</a></footer>
+</main></body>
+</html>

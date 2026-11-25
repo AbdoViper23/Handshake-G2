@@ -5,13 +5,17 @@ import { RealBridge } from './bridge/real.ts'
 import type { Bridge } from './bridge/types.ts'
 import { browserEnv } from './env.ts'
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:8787'
-const WS_URL = (import.meta.env.VITE_WS_URL as string | undefined) ?? 'ws://localhost:8787/v1/live'
+// Served by our server under /preview/: talk to the same origin. Otherwise the build-time values.
+const SAME_ORIGIN = location.pathname.startsWith('/preview')
+const API_BASE = SAME_ORIGIN ? location.origin : ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:8787')
+const WS_URL = SAME_ORIGIN
+  ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/v1/live`
+  : ((import.meta.env.VITE_WS_URL as string | undefined) ?? 'ws://localhost:8787/v1/live')
 const BRIDGE_WAIT_MS = 2500
 
 /** Inside the Even Realities app the SDK bridge appears; in a plain browser we fall back to the preview mock. */
 async function pickBridge(): Promise<{ bridge: Bridge; preview: MockBridge | null }> {
-  const forcePreview = new URLSearchParams(location.search).has('preview')
+  const forcePreview = SAME_ORIGIN || new URLSearchParams(location.search).has('preview')
   if (!forcePreview) {
     const sdk = await Promise.race([
       waitForEvenAppBridge(),

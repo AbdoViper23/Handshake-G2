@@ -1,0 +1,39 @@
+<h1>Privacy</h1>
+<p class="muted">Handshake is a note-taking aid for Even Realities G2 glasses. This page describes exactly what it collects and why.</p>
+
+<h2>Microphone</h2>
+<p>The glasses microphone is used only while you start a session (REC and a timer are shown on the lens the whole time) or while you hold to record a short note. Audio is streamed to our speech-to-text provider and discarded. No audio is stored, anywhere.</p>
+
+<h2>What we keep</h2>
+<table>
+<tr><th>Data</th><th>Where</th><th>Kept for</th><th>Why</th></tr>
+<tr><td>Google refresh token</td><td>Database, AES-256-GCM encrypted</td><td>Until you unlink or delete</td><td>Calendar, Gmail and Drive access</td></tr>
+<tr><td>Device token</td><td>Database (hash only) and glasses storage</td><td>Until you unlink</td><td>Signing in from the glasses</td></tr>
+<tr><td>Promises and meetings you saved</td><td>Database</td><td>Until you delete them</td><td>The core feature</td></tr>
+<tr><td>Short quotes (max 200 characters) attached to a saved item</td><td>Database</td><td>30 days</td><td>Showing where an item came from</td></tr>
+<tr><td>Live transcript</td><td>Server memory only</td><td>The session, plus 24 hours if you never saved its review</td><td>Detecting meetings and promises</td></tr>
+<tr><td>Audio</td><td>Not stored</td><td>0</td><td>Transcription only</td></tr>
+<tr><td>Email content</td><td>Not stored</td><td>0</td><td>Subjects and snippets are checked once to see if a promise was kept</td></tr>
+</table>
+
+<h2>Third parties</h2>
+<ul>
+<li><strong>Google APIs</strong> (Calendar, Gmail, Drive): used only for the features above, under the Google API Services User Data Policy, including the Limited Use requirements. No ads, no transfer, no human reading.</li>
+<li><strong>Deepgram</strong>: audio for transcription, with model-improvement opt-out (<code>mip_opt_out</code>) on every request.</li>
+<li><strong>Anthropic (Claude)</strong>: transcript snippets, promise text and email subjects/snippets for detection, drafting and checking. API data is not used for training by default.</li>
+</ul>
+
+<h2>Nothing leaves without you</h2>
+<p>Emails are sent only after you hold to send and a 2-second undo window passes. Calendar invites go out only when you hold to save the review. Events booked during a conversation are created without notifying anyone.</p>
+
+<h2>No biometrics</h2>
+<p>No face recognition, no voice prints, no speaker identification models, no camera.</p>
+
+<h2>Your control</h2>
+<p>"Unlink account" on the glasses removes the device. Deleting your account (<code>DELETE /v1/me</code>, also on request by email) deletes all your data and revokes the Google token.</p>
+
+<h2>Servers</h2>
+<p>The app talks only to <code>{{host}}</code> (API, live audio WebSocket and these pages).</p>
+
+<h2>Contact</h2>
+<p>{{contact}}</p>

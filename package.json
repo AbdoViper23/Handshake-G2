@@ -15,7 +15,7 @@
     "eval": "tsx eval/run.ts",
     "check:env": "tsx scripts/check-env.ts",
     "write:app-json": "tsx scripts/write-app-json.ts",
-    "e2e": "vitest run --config tests/e2e/vitest.config.ts",
+    "e2e": "pnpm --filter @handshake/glasses build && vitest run --config tests/e2e/vitest.config.ts",
     "pack": "pnpm --filter @handshake/glasses build && evenhub pack apps/glasses/app.json apps/glasses/dist -o handshake.ehpk",
     "secret-scan": "tsx scripts/secret-scan.ts",
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm e2e"
@@ -30,6 +30,7 @@
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.14.0",
+    "playwright": "^1.65.1",
     "prettier": "^3.10.1",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",

@@ -1,0 +1,11 @@
+<h1>Enter the code from your glasses</h1>
+<p class="muted">Signed in as <strong>{{email}}</strong>.</p>
+<div class="card notice">
+  <strong>Before you use it with people:</strong> Handshake listens only when you start a session (REC is shown on the lens the whole time) or while you hold to record a note. Audio is transcribed and never stored. Recording laws differ by place: tell the other person you are taking notes, like with any note-taker.
+</div>
+<form class="card" method="post" action="/link/claim">
+  <label for="code">6-digit code</label><br>
+  <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus>
+  <button class="btn" type="submit">Link glasses</button>
+  {{error}}
+</form>

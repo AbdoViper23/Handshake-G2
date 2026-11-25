@@ -83,9 +83,9 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [x] P8.4 (Should S1) Ask /v1/ask + S11, answer only from data | test
 
 ## P9 Eval
-- [ ] P9.1 30 scheduling + 30 commitment cases (negatives, non-native) | count check
-- [ ] P9.2 eval/run.ts metrics, latency, results.json, markdown table | `pnpm eval`
-- [ ] P9.3 Live run with Claude if key set, else "pending live run" in HUMAN_TODO | results.json
+- [x] P9.1 30 scheduling + 30 commitment cases (negatives, non-native) | count check
+- [x] P9.2 eval/run.ts metrics, latency, results.json, markdown table | `pnpm eval`
+- [x] P9.3 Live run with Claude if key set, else "pending live run" in HUMAN_TODO | results.json
 
 ## P10 Web companion
 - [ ] P10.1 /link (Google start, code entry, success, one-time recording notice) | test
@@ -159,3 +159,4 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - 11-25 06:53 | P7 | cd51883 | verifier + job + on-open + run endpoint; e2e flows A-E all green (9 e2e tests). Demo works with empty .env end to end.
 - 11-25 06:54 | P8 | 457692d | ask (Should S1) + person tests; advance flow covered by e2e flow C
 - 11-25 06:57 | P5/6-review | 9c05a5d | 8 findings fixed (retry duplicates, real retry on lens, past reminders, Gmail timeout double send, draft leaks, regex, stuck notes) + D38; 7 regression tests
+- 11-25 07:00 | P9 | 2c32711 | eval harness green on FakeClaude (harness-only numbers, liveClaude:false); live Claude run pending key -> HUMAN_TODO
