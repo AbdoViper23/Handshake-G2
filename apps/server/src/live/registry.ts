@@ -24,6 +24,11 @@ export class LiveRegistry {
     }, KEEP_ENDED_MS).unref()
   }
 
+  remove(id: string): void {
+    this.sessions.get(id)?.dispose()
+    this.sessions.delete(id)
+  }
+
   forUser(userId: string): LiveSession[] {
     return [...this.sessions.values()].filter(s => s.user.id === userId)
   }

@@ -58,14 +58,16 @@ export async function buildHome(db: Db, user: User, g: GoogleWorkspace, now: Dat
   let todayPersonIds = new Set<string>()
   try {
     const endOfDay = new Date(startOfDay(now, tz).getTime() + DAY)
-    const events = (await g.calendar.listEvents(now, endOfDay)).filter(e => !e.allDay && isBlocking(e))
-    for (const ev of events) {
+    const until = new Date(Math.max(endOfDay.getTime(), now.getTime() + HOUR)) // 23:30 still sees a 00:15 meeting
+    const events = (await g.calendar.listEvents(now, until)).filter(e => !e.allDay && isBlocking(e))
+    for (const ev of events.filter(e => e.start < endOfDay)) {
       for (const a of ev.attendees.filter(x => !x.self && !x.resource)) {
         const known = all.find(r => r.person.email === a.email.toLowerCase())?.person
         if (known) todayPersonIds.add(known.id)
       }
     }
-    const ev = events.find(e => e.start.getTime() <= now.getTime() + HOUR)
+    // Next meeting = first event within 60 min with another person (focus blocks are not meetings, P3 review).
+    const ev = events.find(e => e.start.getTime() <= now.getTime() + HOUR && e.attendees.some(x => !x.self && !x.resource))
     if (ev) {
       const a = ev.attendees.find(x => !x.self && !x.resource)
       const person = a ? await upsertPerson(db, user.id, { email: a.email, name: a.name, source: 'calendar' }, now) : null

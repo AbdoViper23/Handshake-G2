@@ -33,13 +33,13 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [x] P2.15 Simulator screenshot of Home | `npx evenhub-simulator ... --automation-port 9898` | PNG in docs/screenshots or HUMAN_TODO
 
 ## P3 Live pipeline (M2)
-- [ ] P3.1 /v1/live WS | hello auth, binary PCM, JSON msgs, 15 s ping | integration test
-- [ ] P3.2 Deepgram proxy | canonical params docs/06, KeepAlive 5 s, CloseStream | unit test with fake WS server
-- [ ] P3.3 Utterance assembler | join is_final until speech_final/UtteranceEnd, speaker labels | unit test
-- [ ] P3.4 FakeStt | scripted docs/13 conversation, S0=Omar | unit test
-- [ ] P3.5 120 s grace + resume same sessionId | test
-- [ ] P3.6 scripts/stream-wav.ts | streams 16k mono WAV in 100 ms chunks | run against server (live smoke in HUMAN_TODO if no key)
-- [ ] P3.7 E2E skeleton tests/e2e/hero.test.ts | client receives transcript msgs | `pnpm e2e`
+- [x] P3.1 /v1/live WS | hello auth, binary PCM, JSON msgs, 15 s ping | integration test
+- [x] P3.2 Deepgram proxy | canonical params docs/06, KeepAlive 5 s, CloseStream | unit test with fake WS server
+- [x] P3.3 Utterance assembler | join is_final until speech_final/UtteranceEnd, speaker labels | unit test
+- [x] P3.4 FakeStt | scripted docs/13 conversation, S0=Omar | unit test
+- [x] P3.5 120 s grace + resume same sessionId | test
+- [x] P3.6 scripts/stream-wav.ts | streams 16k mono WAV in 100 ms chunks | run against server (live smoke in HUMAN_TODO if no key)
+- [x] P3.7 E2E skeleton tests/e2e/hero.test.ts | client receives transcript msgs | `pnpm e2e`
 
 ## P4 Conflict check (M3, headline)
 - [ ] P4.1 GoogleAdapter interface + DemoGoogleAdapter (calendar/gmail/drive) | seed per docs/13 | tests
@@ -77,8 +77,8 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - [ ] P7.3 E2E: inject-email closes Omar intro, Home shows it | `pnpm e2e`
 
 ## P8 Home, Person, Ask (M7, S1)
-- [ ] P8.1 /v1/home next meeting 60 min + open loops + counts | test
-- [ ] P8.2 /v1/people/:id, /v1/people/recent, S6 PERSON | test
+- [x] P8.1 /v1/home next meeting 60 min + open loops + counts | test
+- [x] P8.2 /v1/people/:id, /v1/people/recent, S6 PERSON | test
 - [ ] P8.3 E2E: advance {days:2} shows deck late | `pnpm e2e`
 - [ ] P8.4 (Should S1) Ask /v1/ask + S11, answer only from data | test
 
@@ -149,3 +149,5 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - 11-25 02:53 | P1 | 1feb0b4 | foundation done: 33 unit tests green, server boots with empty .env in demo mode (healthz ok), migrations on PGlite. Postgres path untested locally (no Postgres here) -> HUMAN_TODO
 - 11-25 03:05 | P1-review | b079b78 | 5 review findings fixed (XFF spoof, prod PUBLIC_BASE_URL, log query strip, token expiry, standup ids) + gap tests
 - P2 | 68c62ad | glasses shell: 22 tests (root exit, normalizer, debounce, menu per rebuild, upgrade-vs-rebuild, D15); simulator runs here, docs/screenshots/sim-pair.png captured via real SDK bridge
+- 11-25 03:14 | P2-review | b5e5369 | 9 findings fixed (stale replace, failed-swap send, S8 resume-send, double start, menu while live...) + 13 tests
+- P3 | 532827d | live pipeline: WS hello/PCM/resume, Deepgram client vs fake WS server, FakeStt, grace, stream-wav verified live against local server; e2e skeleton green. /v1/home + people built early (P8.1/8.2 server side). Live Deepgram smoke -> HUMAN_TODO (no key)

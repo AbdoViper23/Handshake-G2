@@ -37,3 +37,10 @@ export function decrypt(payload: string, key: Buffer): string {
   decipher.setAuthTag(tag)
   return Buffer.concat([decipher.update(ct), decipher.final()]).toString('utf8')
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Strict UUID check before any uuid-typed query (a loose check let "-".repeat(36) crash Postgres, P3 review). */
+export function isUuid(s: string): boolean {
+  return UUID_RE.test(s)
+}

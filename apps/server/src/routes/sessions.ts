@@ -1,3 +1,4 @@
+import { isUuid } from '../lib/crypto.ts'
 import { and, eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { SessionStartReq, type ReviewRes, type SessionStartRes } from '@handshake/shared'
@@ -11,7 +12,7 @@ import { getPerson, toPerson } from '../people/service.ts'
 import { requireUser } from './auth-helpers.ts'
 
 export async function findSession(ctx: AppContext, userId: string, id: string) {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) throw Errors.notFound('session')
+  if (!isUuid(id)) throw Errors.notFound('session')
   const rows = await ctx.db.select().from(sessions).where(and(eq(sessions.id, id), eq(sessions.userId, userId))).limit(1)
   const s = rows[0]
   if (!s) throw Errors.notFound('session')
@@ -68,6 +69,8 @@ export function sessionRoutes(app: FastifyInstance, ctx: AppContext): void {
   app.post<{ Params: { id: string } }>('/v1/sessions/:id/discard', async req => {
     const user = await requireUser(ctx, req)
     const s = await findSession(ctx, user.id, req.params.id)
+    ctx.live.get(s.id)?.discard()
+    ctx.live.remove(s.id)
     await ctx.db.delete(sessionItems).where(eq(sessionItems.sessionId, s.id))
     await ctx.db.update(sessions).set({ status: 'discarded' }).where(eq(sessions.id, s.id))
     return { ok: true as const }

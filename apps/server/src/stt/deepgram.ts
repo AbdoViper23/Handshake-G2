@@ -3,7 +3,10 @@ import { UtteranceAssembler, type DgResults } from './assembler.ts'
 import type { SttFactory, SttStartOptions, SttStream } from './types.ts'
 
 export const DEEPGRAM_WS = 'wss://api.deepgram.com/v1/listen'
-const KEEPALIVE_MS = 5000
+const KEEPALIVE_CHECK_MS = 1000
+const KEEPALIVE_IDLE_MS = 3000 // Deepgram closes after 10 s without data
+const MAX_RECONNECTS = 5
+const MAX_BUFFERED_FRAMES = 100 // ~10 s (docs/04 backpressure)
 
 /** Canonical live parameters (docs/06, D19). */
 export function deepgramLiveUrl(model: string, keyterms: string[], base = DEEPGRAM_WS): string {
@@ -29,25 +32,43 @@ export function deepgramFactory(apiKey: string, model: string, base = DEEPGRAM_W
 }
 
 class DeepgramLive implements SttStream {
-  private readonly ws: WebSocket
+  private ws!: WebSocket
   private readonly assembler: UtteranceAssembler
   private pending: Buffer[] = []
   private lastAudioAt = Date.now()
   private readonly keepAlive: NodeJS.Timeout
   private closed = false
+  private finishing = false
+  private reconnects = 0
   private finishResolve: (() => void) | null = null
 
-  constructor(apiKey: string, url: string, opts: SttStartOptions) {
+  constructor(
+    private readonly apiKey: string,
+    private readonly url: string,
+    private readonly opts: SttStartOptions,
+  ) {
     this.assembler = new UtteranceAssembler({
       transcript: (t, f) => opts.events.onTranscript(t, f),
       utterance: u => opts.events.onUtterance(u),
     })
-    this.ws = new WebSocket(url, { headers: { Authorization: `Token ${apiKey}` } })
-    this.ws.on('open', () => {
-      for (const b of this.pending) this.ws.send(b)
+    this.connect()
+    this.keepAlive = setInterval(() => {
+      if (this.ws.readyState === WebSocket.OPEN && Date.now() - this.lastAudioAt >= KEEPALIVE_IDLE_MS) {
+        this.ws.send(JSON.stringify({ type: 'KeepAlive' }))
+      }
+    }, KEEPALIVE_CHECK_MS)
+    this.keepAlive.unref()
+  }
+
+  private connect(): void {
+    const ws = new WebSocket(this.url, { headers: { Authorization: `Token ${this.apiKey}` } })
+    this.ws = ws
+    ws.on('open', () => {
+      this.reconnects = 0
+      for (const b of this.pending) ws.send(b)
       this.pending = []
     })
-    this.ws.on('message', (data, isBinary) => {
+    ws.on('message', (data, isBinary) => {
       if (isBinary) return
       let m: { type?: string }
       try {
@@ -58,32 +79,39 @@ class DeepgramLive implements SttStream {
       if (m.type === 'Results') this.assembler.results(m as DgResults)
       else if (m.type === 'UtteranceEnd') {
         this.assembler.utteranceEnd()
-        opts.events.onUtteranceEnd()
+        this.opts.events.onUtteranceEnd()
       }
     })
-    this.ws.on('error', err => opts.events.onError(`deepgram: ${err.message}`))
-    this.ws.on('close', () => {
-      this.closed = true
-      clearInterval(this.keepAlive)
+    ws.on('error', err => this.opts.events.onError(`deepgram: ${err.message}`))
+    ws.on('close', () => {
+      if (this.ws !== ws) return
       this.assembler.utteranceEnd()
-      this.finishResolve?.()
-    })
-    this.keepAlive = setInterval(() => {
-      if (this.ws.readyState === WebSocket.OPEN && Date.now() - this.lastAudioAt >= KEEPALIVE_MS) {
-        this.ws.send(JSON.stringify({ type: 'KeepAlive' }))
+      if (this.finishing || this.closed || this.reconnects >= MAX_RECONNECTS) {
+        this.closed = true
+        clearInterval(this.keepAlive)
+        this.finishResolve?.()
+        if (!this.finishing && this.reconnects >= MAX_RECONNECTS) this.opts.events.onError('deepgram: gave up reconnecting')
+        return
       }
-    }, KEEPALIVE_MS)
+      // Unexpected drop: tell the lens, buffer up to ~10 s and reconnect with backoff (P3 review, docs/04).
+      this.opts.events.onError('deepgram: connection dropped, reconnecting')
+      const delay = 500 * 2 ** this.reconnects++
+      setTimeout(() => {
+        if (!this.closed && !this.finishing) this.connect()
+      }, delay).unref()
+    })
   }
 
   write(pcm: Buffer): void {
-    if (this.closed) return
+    if (this.closed || this.finishing) return
     this.lastAudioAt = Date.now()
     if (this.ws.readyState === WebSocket.OPEN) this.ws.send(pcm)
-    else if (this.ws.readyState === WebSocket.CONNECTING && this.pending.length < 100) this.pending.push(pcm) // ~10 s buffer
+    else if (this.pending.length < MAX_BUFFERED_FRAMES) this.pending.push(pcm)
   }
 
   finish(): Promise<void> {
     if (this.closed) return Promise.resolve()
+    this.finishing = true
     return new Promise(resolve => {
       this.finishResolve = resolve
       if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: 'CloseStream' }))
@@ -98,7 +126,7 @@ class DeepgramLive implements SttStream {
 
   close(): void {
     clearInterval(this.keepAlive)
-    if (!this.closed) this.ws.close()
     this.closed = true
+    if (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING) this.ws.close()
   }
 }

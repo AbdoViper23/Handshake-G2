@@ -24,6 +24,11 @@ try {
   throw e
 }
 
+// Last line of defence: log and keep serving instead of exiting on a stray rejection (P3 review).
+process.on('unhandledRejection', reason => {
+  console.error(`[unhandledRejection] ${reason instanceof Error ? reason.message : String(reason)}`)
+})
+
 const dbHandle = await openDb({ databaseUrl: config.databaseUrl, pglitePath: config.databaseUrl ? undefined : '.pglite' })
 const clock = new Clock()
 

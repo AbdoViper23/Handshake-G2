@@ -7,6 +7,13 @@ const QUOTE_MAX = 200 // docs/04 retention: quotes max 200 chars
 
 /** Stores the Review items (pending decision) and moves the session to `review`. */
 export async function saveReview(db: Db, sessionId: string, items: ReviewItemT[], endedAt: Date): Promise<void> {
+  // Only a live session moves to review: a discarded one stays discarded (P3 review).
+  const moved = await db
+    .update(sessions)
+    .set({ status: 'review', endedAt })
+    .where(and(eq(sessions.id, sessionId), eq(sessions.status, 'live')))
+    .returning({ id: sessions.id })
+  if (moved.length === 0) return
   if (items.length > 0) {
     await db.insert(sessionItems).values(
       items.map(it => ({
@@ -20,7 +27,6 @@ export async function saveReview(db: Db, sessionId: string, items: ReviewItemT[]
       })),
     )
   }
-  await db.update(sessions).set({ status: 'review', endedAt }).where(eq(sessions.id, sessionId))
 }
 
 export async function loadReview(db: Db, sessionId: string): Promise<ReviewItemT[]> {

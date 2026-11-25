@@ -41,6 +41,7 @@ export class LiveSession {
   private transcriptTimer: NodeJS.Timeout | null = null
   private queue: Promise<void> = Promise.resolve()
   private endPromise: Promise<ReviewItem[]> | null = null
+  private discarded = false
 
   constructor(
     readonly id: string,
@@ -51,15 +52,26 @@ export class LiveSession {
     private readonly log: SessionLog,
     private readonly onEnded: (s: LiveSession, items: ReviewItem[]) => Promise<void>,
     readonly startedAt: Date,
-  ) {}
+  ) {
+    // A session that never gets a socket still auto-ends (P3 review).
+    this.startGrace()
+  }
 
-  /** Socket (re)attached after hello. Cancels the grace timer. */
-  attach(socket: WebSocket): void {
+  /** Socket (re)attached after hello. Cancels the grace timer. Returns false for a socket that already closed. */
+  attach(socket: WebSocket): boolean {
+    if (socket.readyState !== 1 || this.ended) return false
     if (this.graceTimer) clearTimeout(this.graceTimer)
     this.graceTimer = null
     if (this.socket && this.socket !== socket) this.socket.close()
     this.socket = socket
-    if (!this.stt && !this.ended) this.startStt()
+    if (!this.stt) this.startStt()
+    return true
+  }
+
+  private startGrace(): void {
+    if (this.graceTimer) clearTimeout(this.graceTimer)
+    this.graceTimer = setTimeout(() => void this.end(), GRACE_MS)
+    this.graceTimer.unref()
   }
 
   private startStt(): void {
@@ -101,8 +113,7 @@ export class LiveSession {
     if (this.socket !== socket) return
     this.socket = null
     if (this.ended) return
-    this.graceTimer = setTimeout(() => void this.end(), GRACE_MS)
-    this.graceTimer.unref()
+    this.startGrace()
   }
 
   pcm(buf: Buffer): void {
@@ -152,7 +163,15 @@ export class LiveSession {
         this.log.warn({ sessionId: this.id, err: String(err) }, 'final extraction failed')
       }
       this.reviewItems = items
-      await this.onEnded(this, items)
+      try {
+        await this.onEnded(this, items)
+      } catch (err) {
+        // Persisting failed: tell the lens what did not happen instead of crashing (P3 review).
+        this.log.warn({ sessionId: this.id, err: String(err) }, 'saving review failed')
+        this.send({ type: 'status', level: 'error', text: 'Could not save the review. Nothing saved.' })
+        return items
+      }
+      if (this.discarded) return items
       this.send({
         type: 'review',
         sessionId: this.id,
@@ -164,6 +183,15 @@ export class LiveSession {
       return items
     })()
     return this.endPromise
+  }
+
+  /** POST /discard: stop everything; nothing is saved or replayed. */
+  discard(): void {
+    this.discarded = true
+    this.ended = true
+    this.dispose()
+    this.socket?.close()
+    this.socket = null
   }
 
   dispose(): void {

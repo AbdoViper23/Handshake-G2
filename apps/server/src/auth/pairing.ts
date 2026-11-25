@@ -1,7 +1,7 @@
 import { and, eq, gt, isNull, lt } from 'drizzle-orm'
 import type { Db } from '../db/client.ts'
 import { pairings } from '../db/schema.ts'
-import { decrypt, encrypt, newPairCode } from '../lib/crypto.ts'
+import { decrypt, encrypt, newPairCode , isUuid } from '../lib/crypto.ts'
 import { AppError, Errors } from '../lib/errors.ts'
 import { RateLimiter } from '../lib/rate-limit.ts'
 import { createDevice } from './devices.ts'
@@ -61,7 +61,7 @@ export class PairingService {
 
   /** Polled by the glasses. Hands the token out exactly once. */
   async status(pairId: string): Promise<{ status: 'pending' } | { status: 'expired' } | { status: 'claimed'; deviceToken: string }> {
-    if (!/^[0-9a-f-]{36}$/i.test(pairId)) return { status: 'expired' }
+    if (!isUuid(pairId)) return { status: 'expired' }
     const rows = await this.db.select().from(pairings).where(eq(pairings.id, pairId)).limit(1)
     const p = rows[0]
     if (!p) return { status: 'expired' }

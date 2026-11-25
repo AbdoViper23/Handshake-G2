@@ -1,3 +1,4 @@
+import { isUuid } from '../lib/crypto.ts'
 import { and, desc, eq, isNotNull } from 'drizzle-orm'
 import type { Person } from '@handshake/shared'
 import type { Db } from '../db/client.ts'
@@ -49,7 +50,7 @@ export async function upsertPerson(
 }
 
 export async function getPerson(db: Db, userId: string, personId: string): Promise<PersonRow | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(personId)) return null
+  if (!isUuid(personId)) return null
   const rows = await db.select().from(people).where(and(eq(people.userId, userId), eq(people.id, personId))).limit(1)
   return rows[0] ?? null
 }
