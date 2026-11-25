@@ -1,13 +1,13 @@
 // Hero GIF for the README and landing page, from simulator frames (docs/screenshots/after/sim, 2x).
 // Frames are sampled back to the native 576 x 288 (nearest-neighbor) and quantized to the lens greens.
-// Run: tsx scripts/make-gif.ts [scale=1]   -> docs/media/hero.gif and apps/web/public/hero.gif
+// Run: tsx scripts/make-gif.ts [scale=2]   -> docs/media/hero.gif and apps/web/public/hero.gif
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import gifenc from 'gifenc'
 import { PNG } from 'pngjs'
 
 const { applyPalette, GIFEncoder, quantize } = gifenc
 const DIR = 'docs/screenshots/after/sim'
-const SCALE = Number(process.argv[2] ?? 1)
+const SCALE = Number(process.argv[2] ?? 2)
 // The hero flow (docs/02 flows A-E) with how long each frame stays (ms).
 const FLOW: [string, number][] = [
   ['home-now-omar', 1600],
