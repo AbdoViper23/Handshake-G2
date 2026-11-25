@@ -1,8 +1,36 @@
 {
   "name": "handshake",
   "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @handshake/server --filter @handshake/glasses dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r --if-present test && vitest run --config vitest.config.ts",
+    "typecheck": "pnpm -r --if-present typecheck && tsc -p tsconfig.json --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "eval": "tsx eval/run.ts",
+    "check:env": "tsx scripts/check-env.ts",
+    "write:app-json": "tsx scripts/write-app-json.ts",
+    "e2e": "vitest run --config tests/e2e/vitest.config.ts",
+    "pack": "pnpm --filter @handshake/glasses build && evenhub pack apps/glasses/app.json apps/glasses/dist -o handshake.ehpk",
+    "secret-scan": "tsx scripts/secret-scan.ts"
+  },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@evenrealities/evenhub-cli": "^0.2.0",
-    "@evenrealities/evenhub-simulator": "^0.9.5"
+    "@evenrealities/evenhub-simulator": "^0.9.5",
+    "@types/node": "^26.6.6",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.1"
   }
 }

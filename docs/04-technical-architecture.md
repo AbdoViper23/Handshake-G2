@@ -155,6 +155,12 @@ drafts           id uuid pk, promise_id fk, gmail_draft_id text, to_email, subje
 audit_log        id bigserial, user_id, action text, target text, created_at  (no content bodies)
 ```
 
+Additions made during the build (2026-11-25):
+- `session_items.kind` also allows `reschedule_draft` (the queued "note to Sara" item, D14).
+- `pairings.pending_token_enc`: the device token, AES-GCM encrypted, held only until the glasses poll `/pair/status` once, then cleared.
+- `promises.closed_by` (`user` | `verifier`): the verifier never reopens or changes a promise the user closed (docs/07 §4).
+- `drafts.user_id` added and `drafts.promise_id` made nullable, so reschedule drafts (not tied to a promise) use the same table.
+
 Encryption: `google_refresh_token_enc` with AES-256-GCM using `TOKEN_ENC_KEY` from env.
 
 Retention: `session_items.quote` and `promises.quote` max 200 chars. Discarded/uncommitted sessions deleted after 24 h. Quotes purged after 30 days.

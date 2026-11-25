@@ -58,6 +58,12 @@ D26 (2026-11-25). Eval seeds: 3 scheduling and 3 commitment cases are included. 
 
 D27 (2026-11-25). Even Hub CLIs. Global `npm install -g` failed with `EACCES` (system-owned npm prefix), so `@evenrealities/evenhub-cli` and `@evenrealities/evenhub-simulator` are root devDependencies, run with `npx evenhub ...` and `npx evenhub-simulator ...`.
 
+D28 (2026-11-25). Isolated demo users. Every `POST /v1/demo/session` creates its own demo user (internal email `demo-<uuid>@demo.handshake.local`, display name Karim Hassan) seeded from docs/13, with its own in-memory DemoGoogleAdapter world. Reason: judges trying the demo at the same time must not see each other's bookings or sends. The demo Gmail "from" address stays `karim@demo.handshake.local`.
+
+D29 (2026-11-25). Demo users always use FakeStt (the scripted docs/13 conversation, driven by incoming audio), even when `DEEPGRAM_API_KEY` is set. Linked users always use Deepgram. Claude is real whenever `ANTHROPIC_API_KEY` is set, for demo and linked users; FakeClaude (deterministic rules) only without a key. Reason: the demo must be reproducible without a microphone (browser preview, judges), and the header always says `DEMO`.
+
+D30 (2026-11-25). All-day events never count as conflicts, even when opaque. Reason: precision first (docs/02 metrics: false conflict cards are worse than missed ones); all-day entries are mostly holidays, travel or reminders.
+
 ## Risks
 
 | # | Risk | Likelihood | Impact | Mitigation |

@@ -1,0 +1,138 @@
+import { z } from 'zod'
+
+const optionalString = z
+  .string()
+  .optional()
+  .transform(v => (v && v.trim().length > 0 ? v.trim() : undefined))
+
+const boolString = z
+  .string()
+  .optional()
+  .transform(v => (v === undefined || v.trim() === '' ? undefined : ['1', 'true', 'yes'].includes(v.toLowerCase())))
+
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']).optional().default('development'),
+  PORT: z.coerce.number().int().positive().optional().default(8787),
+  PUBLIC_BASE_URL: z.string().url().optional().default('http://localhost:8787'),
+  DATABASE_URL: optionalString,
+  SESSION_SECRET: optionalString,
+  TOKEN_ENC_KEY: optionalString,
+  DEMO_ENABLED: boolString,
+  DEFAULT_TZ: z.string().optional().default('Asia/Dubai'),
+  GOOGLE_CLIENT_ID: optionalString,
+  GOOGLE_CLIENT_SECRET: optionalString,
+  GOOGLE_REDIRECT_URI: optionalString,
+  ANTHROPIC_API_KEY: optionalString,
+  CLAUDE_FAST_MODEL: z.string().optional().default('claude-haiku-5-5'),
+  CLAUDE_SMART_MODEL: z.string().optional().default('claude-sonnet-5-5'),
+  DEEPGRAM_API_KEY: optionalString,
+  DEEPGRAM_MODEL: z.string().optional().default('nova-3'),
+  NOTION_TOKEN: optionalString,
+  NOTION_DATABASE_ID: optionalString,
+})
+
+export interface Config {
+  nodeEnv: 'development' | 'production' | 'test'
+  port: number
+  publicBaseUrl: string
+  /** Host plus /link for the lens, e.g. "localhost:8787/link". */
+  linkLabel: string
+  databaseUrl: string | undefined
+  sessionSecret: string
+  tokenEncKey: Buffer
+  demoEnabled: boolean
+  defaultTz: string
+  google: { clientId: string; clientSecret: string; redirectUri: string } | undefined
+  anthropic: { apiKey: string; fastModel: string; smartModel: string } | undefined
+  claudeModels: { fast: string; smart: string }
+  deepgram: { apiKey: string; model: string } | undefined
+  deepgramModel: string
+  notion: { token: string; databaseId: string } | undefined
+}
+
+export class ConfigError extends Error {}
+
+/** Development-only fallback secrets. Production must set real values (fail fast). */
+const DEV_SESSION_SECRET = 'dev-only-session-secret-not-for-production'
+const DEV_TOKEN_KEY_HEX = '00'.repeat(32)
+
+/**
+ * Parses env. Fails fast naming the variable. Demo mode works with every integration key missing:
+ * a missing Google/Anthropic/Deepgram key only disables that live integration.
+ */
+export function loadConfig(env: Record<string, string | undefined>): Config {
+  const parsed = EnvSchema.safeParse(env)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    const name = issue?.path.join('.') ?? 'unknown'
+    throw new ConfigError(`Invalid environment variable ${name}: ${issue?.message ?? 'invalid'}`)
+  }
+  const e = parsed.data
+  const prod = e.NODE_ENV === 'production'
+
+  const requireInProd = (name: keyof typeof e, value: unknown): void => {
+    if (prod && (value === undefined || value === '')) {
+      throw new ConfigError(`Missing required environment variable ${String(name)} (required when NODE_ENV=production)`)
+    }
+  }
+  requireInProd('DATABASE_URL', e.DATABASE_URL)
+  requireInProd('SESSION_SECRET', e.SESSION_SECRET)
+  requireInProd('TOKEN_ENC_KEY', e.TOKEN_ENC_KEY)
+
+  const keyHex = e.TOKEN_ENC_KEY ?? DEV_TOKEN_KEY_HEX
+  if (!/^[0-9a-fA-F]{64}$/.test(keyHex)) {
+    throw new ConfigError('Invalid environment variable TOKEN_ENC_KEY: must be 32 bytes as 64 hex characters')
+  }
+
+  const googleParts = [e.GOOGLE_CLIENT_ID, e.GOOGLE_CLIENT_SECRET]
+  if (googleParts.some(Boolean) && !googleParts.every(Boolean)) {
+    throw new ConfigError(
+      `Missing environment variable ${e.GOOGLE_CLIENT_ID ? 'GOOGLE_CLIENT_SECRET' : 'GOOGLE_CLIENT_ID'} (both Google values are needed)`,
+    )
+  }
+  const notionParts = [e.NOTION_TOKEN, e.NOTION_DATABASE_ID]
+  if (notionParts.some(Boolean) && !notionParts.every(Boolean)) {
+    throw new ConfigError(
+      `Missing environment variable ${e.NOTION_TOKEN ? 'NOTION_DATABASE_ID' : 'NOTION_TOKEN'} (both Notion values are needed)`,
+    )
+  }
+
+  const base = e.PUBLIC_BASE_URL.replace(/\/+$/, '')
+  const url = new URL(base)
+  return {
+    nodeEnv: e.NODE_ENV,
+    port: e.PORT,
+    publicBaseUrl: base,
+    linkLabel: `${url.host}/link`,
+    databaseUrl: e.DATABASE_URL,
+    sessionSecret: e.SESSION_SECRET ?? DEV_SESSION_SECRET,
+    tokenEncKey: Buffer.from(keyHex, 'hex'),
+    demoEnabled: e.DEMO_ENABLED ?? true,
+    defaultTz: e.DEFAULT_TZ,
+    google:
+      e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET
+        ? {
+            clientId: e.GOOGLE_CLIENT_ID,
+            clientSecret: e.GOOGLE_CLIENT_SECRET,
+            redirectUri: e.GOOGLE_REDIRECT_URI ?? `${base}/v1/oauth/google/callback`,
+          }
+        : undefined,
+    anthropic: e.ANTHROPIC_API_KEY
+      ? { apiKey: e.ANTHROPIC_API_KEY, fastModel: e.CLAUDE_FAST_MODEL, smartModel: e.CLAUDE_SMART_MODEL }
+      : undefined,
+    claudeModels: { fast: e.CLAUDE_FAST_MODEL, smart: e.CLAUDE_SMART_MODEL },
+    deepgram: e.DEEPGRAM_API_KEY ? { apiKey: e.DEEPGRAM_API_KEY, model: e.DEEPGRAM_MODEL } : undefined,
+    deepgramModel: e.DEEPGRAM_MODEL,
+    notion: e.NOTION_TOKEN && e.NOTION_DATABASE_ID ? { token: e.NOTION_TOKEN, databaseId: e.NOTION_DATABASE_ID } : undefined,
+  }
+}
+
+/** Names of live integrations that are disabled, for the startup log (names only, never values). */
+export function disabledIntegrations(c: Config): string[] {
+  const out: string[] = []
+  if (!c.google) out.push('google (GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET)')
+  if (!c.anthropic) out.push('claude (ANTHROPIC_API_KEY): FakeClaude in demo')
+  if (!c.deepgram) out.push('deepgram (DEEPGRAM_API_KEY): FakeStt in demo')
+  if (!c.notion) out.push('notion (NOTION_TOKEN/NOTION_DATABASE_ID)')
+  return out
+}

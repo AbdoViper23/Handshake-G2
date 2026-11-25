@@ -1,0 +1,148 @@
+# PROGRESS (master checklist)
+
+Re-read this file and CLAUDE.md at the start of every phase and after any context compaction.
+Format: `- [ ] ID title | acceptance | verify`. Log at the bottom: `time | id | commit | result`.
+
+Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
+
+## P1 Foundation
+- [ ] P1.1 Monorepo | pnpm workspaces (apps/glasses, apps/server, apps/web, packages/shared), strict TS, eslint, prettier, vitest, root scripts dev/build/test/typecheck/lint/eval/check:env/e2e/pack | `pnpm typecheck && pnpm lint && pnpm test`
+- [ ] P1.2 check:env | scripts/check-env.ts prints only set/unset per .env.example name | `pnpm check:env`
+- [ ] P1.3 shared contracts | zod for every REST payload, LiveClientMsg, LiveServerMsg, Card union, ReviewItem | `pnpm --filter @handshake/shared test`
+- [ ] P1.4 Server core | Fastify, CORS+OPTIONS (Authorization), request ids, zod config fail-fast naming var, demo works with empty env, /healthz | `pnpm --filter @handshake/server test` (config + healthz tests)
+- [ ] P1.5 DB | Drizzle schema per docs/04, migrations run on PGlite (and Postgres via DATABASE_URL) | db test on PGlite
+- [ ] P1.6 Pairing (M1) | 6-digit code, 10 min expiry, single use, 5/min/IP rate limit on claim, hashed device tokens | pairing unit tests
+- [ ] P1.7 Demo | /v1/demo/session, seed loader per docs/13, /v1/demo/advance, inject-email, reset (demo user only, 403 otherwise) | demo route tests
+- Done when: server boots with empty .env in demo mode; unit tests pass.
+
+## P2 Glasses shell
+- [ ] P2.1 Scaffold | from official asr template (record in README), Vite+TS, SDK installed | `pnpm --filter @handshake/glasses build`
+- [ ] P2.2 VERIFY SDK | resolve docs/05 VERIFY items from .d.ts; update docs/05 + docs/12 Q3/Q4, D15 | docs diff
+- [ ] P2.3 app.json | scripts/write-app-json.ts from VITE_API_BASE_URL; edition 202601, name Handshake, network + g2-microphone | `pnpm write:app-json` + test
+- [ ] P2.4 Bridge | typed wrapper over SDK + MockBridge, identical interface | typecheck + tests
+- [ ] P2.5 Input normalizer | CLICK undefined => tap; long press via sysEvent; menu | unit test
+- [ ] P2.6 Router + layout | screen stack, 3 containers (hdr/body/ftr), header ` | ` join, DEMO prefix | unit tests
+- [ ] P2.7 Text fit | measurement helper per font-measurement skill; every string fits | unit test
+- [ ] P2.8 S0 PAIR | polls /pair/status 2 s, tap = demo mode | MockBridge test
+- [ ] P2.9 S1 HOME | from /v1/home, variants A/B | MockBridge test
+- [ ] P2.10 S2 LIVE | REC timer, transcript tail ≤500 ms updates, counters | MockBridge test
+- [ ] P2.11 Menu items 1-6 re-sent on every rebuild (M10) | test
+- [ ] P2.12 Root exit | double tap on root => shutDownPageContainer(1) | critical test #2
+- [ ] P2.13 Persistence + resume | setLocalStorage token/screen; resume on visibilitychange/socket close/cold boot, never 4/5 | unit test
+- [ ] P2.14 Long-press debounce 400 ms | cancel on menu/4/release | critical test #9
+- [ ] P2.15 Simulator screenshot of Home | `npx evenhub-simulator ... --automation-port 9898` | PNG in docs/screenshots or HUMAN_TODO
+
+## P3 Live pipeline (M2)
+- [ ] P3.1 /v1/live WS | hello auth, binary PCM, JSON msgs, 15 s ping | integration test
+- [ ] P3.2 Deepgram proxy | canonical params docs/06, KeepAlive 5 s, CloseStream | unit test with fake WS server
+- [ ] P3.3 Utterance assembler | join is_final until speech_final/UtteranceEnd, speaker labels | unit test
+- [ ] P3.4 FakeStt | scripted docs/13 conversation, S0=Omar | unit test
+- [ ] P3.5 120 s grace + resume same sessionId | test
+- [ ] P3.6 scripts/stream-wav.ts | streams 16k mono WAV in 100 ms chunks | run against server (live smoke in HUMAN_TODO if no key)
+- [ ] P3.7 E2E skeleton tests/e2e/hero.test.ts | client receives transcript msgs | `pnpm e2e`
+
+## P4 Conflict check (M3, headline)
+- [ ] P4.1 GoogleAdapter interface + DemoGoogleAdapter (calendar/gmail/drive) | seed per docs/13 | tests
+- [ ] P4.2 Real googleapis adapter | same interface, fixture tests | tests
+- [ ] P4.3 Conflict rules | overlap, adjacency not conflict, all-day, declined, transparent | critical test #3
+- [ ] P4.4 Free slots | canonical docs/06 rule; seed gives 16:00 & 17:00 | critical test #8
+- [ ] P4.5 Counterpart from now-event | test
+- [ ] P4.6 chrono pre-filter + time resolution | critical test #4 | unit
+- [ ] P4.7 Claude client + FakeClaude | forced tool, zod, 1 retry, timeouts | unit
+- [ ] P4.8 Scheduling detector | thresholds 0.75, dedupe (5 min, booked slot), parallel day fetch, 60 s cache, latency log | unit
+- [ ] P4.9 Card builder + actions | option order D14, cursor default, create event sendUpdates none | critical test #7
+- [ ] P4.10 S3 CONFLICT, S3b toast, S4 SLOT OK | MockBridge tests
+- [ ] P4.11 E2E: conflict card Free 4:00/5:00, choose 4:00, no invite, latency logged | `pnpm e2e`
+
+## P5 Promises and Review (M4, M5, M6)
+- [ ] P5.1 Commitment detector live + merge by dedupe_key | unit
+- [ ] P5.2 Final extraction (smart, report_scheduling_list) | unit
+- [ ] P5.3 Quote integrity | critical test #5
+- [ ] P5.4 Quick Note POST /v1/notes (PCM, Deepgram prerecorded or FakeStt) + S9 | test
+- [ ] P5.5 S5 REVIEW toggle, Flip owner (menu 6), hold save | MockBridge test
+- [ ] P5.6 Session commit | promises, meetings, invites only for kept meetings, reminders, reschedule draft item | test
+- [ ] P5.7 E2E: save 1 meeting + You owe deck by Thu + Omar owes intro | `pnpm e2e`
+
+## P6 Close (M8)
+- [ ] P6.1 No-send-without-hold test FIRST | critical test #1
+- [ ] P6.2 Drive name-only search top 3 | test
+- [ ] P6.3 draft_email tool + {{FILE_LINK}} | test
+- [ ] P6.4 Gmail drafts create/send/delete (real + demo) | test
+- [ ] P6.5 S7 CLOSE (real To/Subj/first line/file, swipe files), S8 countdown, S10 RECEIPT keep rate | MockBridge tests
+- [ ] P6.6 E2E: deck email sent once only after hold + countdown | `pnpm e2e`
+
+## P7 Verifier (M9)
+- [ ] P7.1 Gmail searches per docs/06, judge_fulfillment, close at ≥0.8 with evidence, never reopen manual | unit
+- [ ] P7.2 Job every 5 min + on app open + /v1/verify/run | test
+- [ ] P7.3 E2E: inject-email closes Omar intro, Home shows it | `pnpm e2e`
+
+## P8 Home, Person, Ask (M7, S1)
+- [ ] P8.1 /v1/home next meeting 60 min + open loops + counts | test
+- [ ] P8.2 /v1/people/:id, /v1/people/recent, S6 PERSON | test
+- [ ] P8.3 E2E: advance {days:2} shows deck late | `pnpm e2e`
+- [ ] P8.4 (Should S1) Ask /v1/ask + S11, answer only from data | test
+
+## P9 Eval
+- [ ] P9.1 30 scheduling + 30 commitment cases (negatives, non-native) | count check
+- [ ] P9.2 eval/run.ts metrics, latency, results.json, markdown table | `pnpm eval`
+- [ ] P9.3 Live run with Claude if key set, else "pending live run" in HUMAN_TODO | results.json
+
+## P10 Web companion
+- [ ] P10.1 /link (Google start, code entry, success, one-time recording notice) | test
+- [ ] P10.2 /privacy per docs/11 | test
+- [ ] P10.3 (Should S3) /preview 576x288 canvas, MockBridge, keyboard | Playwright smoke
+
+## P11 Hardening
+- [ ] P11.1 S12 errors for every external failure; timeouts on all calls | tests
+- [ ] P11.2 Structured logs no PII; rate limits; DELETE /v1/me | tests
+- [ ] P11.3 Text-fit pass on every screen/state | test enumerating screens
+- [ ] P11.4 Screenshots scripts/sim-shots.ts (simulator) or /preview via Playwright → docs/screenshots | PNGs
+- [ ] P11.5 (Should S2) keep-rate weekly line on Home B | test
+- [ ] P11.6 (Should S4) Notion mirror when NOTION_* set | fixture test
+
+## P12 Packaging and docs
+- [ ] P12.1 Production build + `pnpm pack` → handshake.ehpk | file exists
+- [ ] P12.2 Dockerfile + railway.json, migrations on start, health check | docker build (if available)
+- [ ] P12.3 README 13 sections (docs/10), numbers only from real runs | review
+- [ ] P12.4 Feature requests, build disclosure, privacy page | review
+
+## P13 Final QA
+- [ ] P13.1 Clean clone in /tmp: install, build, test, typecheck, lint, e2e, eval, pack | all green
+- [ ] P13.2 Secret scan of history + apps/glasses/dist | critical test #6
+- [ ] P13.3 Walk docs/10 demo script against /preview + e2e | notes
+- [ ] P13.4 HANDOFF.md + final commit "docs: handoff"
+
+## Critical tests (docs/09)
+- [ ] CT1 No send without hold ≥600 ms + 2 s undo; tap during undo => cancel
+- [ ] CT2 Root exit => shutDownPageContainer(1)
+- [ ] CT3 Conflict detection: overlap, adjacent, all-day, declined, transparent
+- [ ] CT4 Time resolution: "Tuesday at three" on Wed => next Tue 15:00; "tomorrow morning" => 10:00
+- [ ] CT5 Quote integrity drops non-substring quotes
+- [ ] CT6 Token safety grep on apps/glasses/dist
+- [ ] CT7 Conflict cursor default on first free alt (or Keep)
+- [ ] CT8 Seed free slots = 16:00, 17:00
+- [ ] CT9 Long-press debounce
+- [ ] CT10 Scripted demo end to end with FakeStt, S0 = Omar
+
+## docs/10 submission checklist
+- [ ] SC1 Repo README complete, license file (repo publishing = HUMAN_TODO: local only)
+- [ ] SC2 No secrets in history
+- [ ] SC3 .ehpk built; app.json valid (edition 202601, no "Even" in name, version 1.0.0, only used permissions)
+- [ ] SC4 Demo video (HUMAN_TODO)
+- [ ] SC5 Demo mode works without any account
+- [ ] SC6 Production server up, /healthz, demo account relinked (HUMAN_TODO)
+- [ ] SC7 README eval numbers match eval/results.json
+- [ ] SC8 Feature requests in README
+- [ ] SC9 DoraHacks form (HUMAN_TODO)
+- [ ] SC10 BUIDL page check (HUMAN_TODO)
+
+## Quality gates
+- [ ] QG1 typecheck, lint, unit, e2e, eval harness green from clean clone
+- [ ] QG2 Zero secrets in git history and apps/glasses/dist
+- [ ] QG3 app.json valid, whitelist generated from config
+- [ ] QG4 Root exit test + no-send-without-hold test pass
+- [ ] QG5 Every lens string fits per font helper
+- [ ] QG6 Demo mode works with empty .env
+- [ ] QG7 Docs match code
+
+## Log
