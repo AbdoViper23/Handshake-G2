@@ -3,7 +3,7 @@ import { ReportSession, type CommitmentItem, type ReviewItem, type ReviewMeeting
 import type { User } from '../db/schema.ts'
 import { LlmUnavailable, TIMEOUTS, type LlmClient } from '../ai/llm.ts'
 import { SESSION_SYSTEM, sessionUser, type ConversationContext } from '../ai/prompts.ts'
-import { dayDiff, formatDayTime, formatMonthDay, formatWeekday, toIsoWithOffset } from '../lib/time.ts'
+import { dayDiff, formatDayTime, formatMonthDay, formatWeekday, parseIsoInTz, startOfDay, toIsoWithOffset } from '../lib/time.ts'
 import type { SessionLog } from './session.ts'
 import type { MeetingState, RescheduleNote } from './pipeline.ts'
 import { mergeCommitment, quoteInTranscript } from './pipeline.ts'
@@ -68,12 +68,21 @@ export async function extractReview(d: Deps, ctx: ConversationContext | null, hi
   const hasInvitee = Boolean(ctx?.counterpart?.email)
 
   const meetings: ReviewMeeting[] = hints.meetings.map(m => meetingItem(m, tz, hasInvitee))
+  const dayOf = (d: Date) => startOfDay(d, tz).getTime()
+  const bookedDays = new Set(hints.meetings.filter(m => m.calendarEventId).map(m => dayOf(m.start)))
+  // The last agreed time per day wins (docs/09 coverage): earlier proposals on that day are superseded.
+  const perDay = new Map<number, { start: Date; fm: NonNullable<typeof final>['meetings'][number] }>()
   for (const fm of final?.meetings ?? []) {
-    if ((fm.status !== 'agreed' && fm.status !== 'proposed') || fm.confidence < DROP_THRESHOLD || !fm.start_iso) continue
-    const start = new Date(fm.start_iso)
-    if (Number.isNaN(start.getTime()) || start <= now || !quoteInTranscript(fm.quote, lines)) continue
+    if ((fm.status !== 'agreed' && fm.status !== 'proposed') || fm.confidence < DROP_THRESHOLD) continue
+    const start = parseIsoInTz(fm.start_iso, tz)
+    if (!start || start <= now || !quoteInTranscript(fm.quote, lines)) continue
+    const prev = perDay.get(dayOf(start))
+    if (!prev || fm.status === 'agreed' || prev.fm.status !== 'agreed') perDay.set(dayOf(start), { start, fm })
+  }
+  for (const { start, fm } of perDay.values()) {
+    // A meeting already booked that day (e.g. 4:00 after "actually four is better") supersedes the final pass.
+    if (bookedDays.has(dayOf(start))) continue
     if (hints.meetings.some(m => sameSlot(m.start, start)) || meetings.some(m => sameSlot(new Date(m.startAt), start))) continue
-    // Superseded times (the last agreed one wins) are left out: drop earlier unbooked items on the same day.
     meetings.push(
       meetingItem(
         { id: randomUUID(), calendarEventId: null, start, durationMin: fm.duration_min > 0 ? fm.duration_min : 30, title: fm.title, quote: fm.quote, confidence: fm.confidence },
@@ -89,8 +98,7 @@ export async function extractReview(d: Deps, ctx: ConversationContext | null, hi
   const promises: ReviewPromise[] = [...merged.values()]
     .filter(c => c.confidence >= DROP_THRESHOLD)
     .map(c => {
-      const due = c.due_iso ? new Date(c.due_iso) : null
-      const validDue = due && !Number.isNaN(due.getTime()) ? due : null
+      const validDue = parseIsoInTz(c.due_iso, tz)
       return {
         kind: 'promise',
         id: randomUUID(),

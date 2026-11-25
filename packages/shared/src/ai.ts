@@ -8,10 +8,10 @@ export const ReportScheduling = z.object({
   has_meeting_intent: z.boolean(),
   status: z.enum(['proposed', 'agreed', 'rejected', 'none']),
   start_iso: z.string().nullable().describe('ISO 8601 with offset, resolved against NOW; null if no specific time'),
-  duration_min: z.number().int().describe('meeting length in minutes, 30 when not said'),
-  title: z.string().describe("max 40 chars, e.g. 'Follow-up with Omar'"),
+  duration_min: z.number().int().min(5).max(480).describe('meeting length in minutes, 30 when not said'),
+  title: z.string().max(80).describe("max 40 chars, e.g. 'Follow-up with Omar'"),
   with_counterpart: z.boolean(),
-  confidence: z.number().describe('0 to 1'),
+  confidence: z.number().min(0).max(1).describe('0 to 1'),
   quote: z.string().describe('shortest exact span from the transcript, max 120 chars'),
 })
 export type ReportScheduling = z.infer<typeof ReportScheduling>
@@ -25,7 +25,7 @@ export const CommitmentItem = z.object({
   object: z.string().describe("noun phrase, max 30 chars, e.g. 'pitch deck'"),
   due_text: z.string().nullable(),
   due_iso: z.string().nullable().describe('ISO 8601 with offset; 18:00 local on the day when only a day is said'),
-  confidence: z.number().describe('0 to 1'),
+  confidence: z.number().min(0).max(1).describe('0 to 1'),
   quote: z.string().describe('exact span from the transcript, max 120 chars'),
   dedupe_key: z.string().describe("lowercase action+object, e.g. 'send pitch deck'"),
 })
@@ -41,7 +41,7 @@ export type ReportSession = z.infer<typeof ReportSession>
 export const JudgeFulfillment = z.object({
   fulfilled: z.boolean(),
   message_index: z.number().int().nullable(),
-  confidence: z.number().describe('0 to 1'),
+  confidence: z.number().min(0).max(1).describe('0 to 1'),
   reason: z.string().describe('max 80 chars'),
 })
 export type JudgeFulfillment = z.infer<typeof JudgeFulfillment>

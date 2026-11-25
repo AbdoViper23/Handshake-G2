@@ -157,3 +157,19 @@ export function isValidTimeZone(tz: string): boolean {
     return false
   }
 }
+
+/**
+ * Parses a model-provided ISO time. With an offset or Z it is exact; without one it is read as wall time in `tz`
+ * (never in the server's zone, P4 review). Returns null when it is not an ISO date-time.
+ */
+export function parseIsoInTz(s: string | null | undefined, tz: string): Date | null {
+  if (!s) return null
+  const t = s.trim()
+  if (/(Z|[+-]\d\d:?\d\d)$/i.test(t)) {
+    const d = new Date(t)
+    return Number.isNaN(d.getTime()) ? null : d
+  }
+  const m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?$/)
+  if (!m) return null
+  return zonedTime(Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4] ?? 18), Number(m[5] ?? 0), tz)
+}

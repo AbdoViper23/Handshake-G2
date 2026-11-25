@@ -10,7 +10,7 @@ import {
 import { conflictsFor, freeSlots, primaryOtherAttendee } from '../calendar/rules.ts'
 import type { PersonRow, User } from '../db/schema.ts'
 import type { CalEvent, GoogleWorkspace } from '../google/types.ts'
-import { formatDayTime, startOfDay } from '../lib/time.ts'
+import { addDays, formatDayTime, parseIsoInTz, startOfDay } from '../lib/time.ts'
 import { LlmUnavailable, TIMEOUTS, type LlmClient } from '../ai/llm.ts'
 import { COMMITMENTS_SYSTEM, SCHEDULING_SYSTEM, commitmentsUser, schedulingUser, type ConversationContext } from '../ai/prompts.ts'
 import type { Utterance } from '../stt/types.ts'
@@ -23,6 +23,7 @@ const DEDUPE_WINDOW_MS = 5 * 60_000
 const DAY_CACHE_MS = 60_000
 const CONTEXT_SCHEDULING = 8
 const CONTEXT_COMMITMENTS = 12
+const CARD_GRACE_MS = 30_000 // network slack after the card's own auto-dismiss
 
 export interface PipelineDeps {
   user: User
@@ -42,6 +43,7 @@ interface CardState {
   quote: string
   confidence: number
   conflict: CalEvent | null
+  shownAt: number
 }
 
 export interface MeetingState {
@@ -99,8 +101,10 @@ export class Pipeline implements SessionPipeline {
     const key = start.toISOString()
     const hit = this.dayCache.get(key)
     if (hit && Date.now() - hit.at < DAY_CACHE_MS) return hit.events
-    const events = this.d.google.calendar.listEvents(start, new Date(start.getTime() + 86_400_000))
-    events.catch(() => this.dayCache.delete(key))
+    const events = this.d.google.calendar.listEvents(start, addDays(start, 1, this.tz))
+    events.catch(() => {
+      if (this.dayCache.get(key)?.events === events) this.dayCache.delete(key)
+    })
     this.dayCache.set(key, { at: Date.now(), events })
     return events
   }
@@ -144,8 +148,8 @@ export class Pipeline implements SessionPipeline {
     const tLlm = Date.now()
     if (!r || (r.status !== 'proposed' && r.status !== 'agreed') || r.confidence < SCHEDULING_THRESHOLD || !r.start_iso) return
     if (!quoteInTranscript(r.quote, s.utterances)) return
-    const slot = new Date(r.start_iso)
-    if (Number.isNaN(slot.getTime()) || slot <= now) return
+    const slot = parseIsoInTz(r.start_iso, this.tz)
+    if (!slot || slot <= now) return
     if (this.isDuplicate(slot)) return
     const durationMin = r.duration_min > 0 && r.duration_min <= 480 ? r.duration_min : 30
     const title = this.eventTitle(s, r.title)
@@ -169,7 +173,7 @@ export class Pipeline implements SessionPipeline {
       this.addPendingMeeting(slot, durationMin, title, r.quote, r.confidence)
       return
     }
-    this.cards.set(card.cardId, { card, slot, durationMin, title, quote: r.quote, confidence: r.confidence, conflict })
+    this.cards.set(card.cardId, { card, slot, durationMin, title, quote: r.quote, confidence: r.confidence, conflict, shownAt: Date.now() })
     this.shown.push({ slot, at: Date.now() })
     s.send({ type: 'card', card })
     const lat = { totalMs: Date.now() - t0, llmMs: tLlm - t0, calendarMs: tCal - tLlm }
@@ -200,7 +204,10 @@ export class Pipeline implements SessionPipeline {
     const st = this.cards.get(cardId)
     const opt = st?.card.options.find(o => o.id === optionId)
     if (!st || !opt) return { ok: false, text: 'Card expired. Nothing booked.' }
-    this.cards.delete(cardId)
+    this.cards.delete(cardId) // before any await: a double tap can never book twice
+    if (s.ended || Date.now() > st.shownAt + st.card.timeoutMs + CARD_GRACE_MS) {
+      return { ok: false, text: 'Card expired. Nothing booked.' }
+    }
     const other = st.conflict ? primaryOtherAttendee(st.conflict) : null
     const otherFirst = other ? firstName(other.name) : 'them'
     if (opt.kind === 'keep') return { ok: true, text: `Kept ${other ? otherFirst : 'existing'}. Nothing booked.` }
@@ -221,6 +228,7 @@ export class Pipeline implements SessionPipeline {
         handshakeSessionId: s.id,
       })
     } catch {
+      this.addPendingMeeting(start, st.durationMin, st.title, st.quote, Math.min(st.confidence, 0.6))
       return { ok: false, text: 'Could not reach calendar. Not booked.' }
     }
     this.dayCache.clear()
@@ -326,8 +334,10 @@ export function mergeCommitment(map: Map<string, CommitmentItem>, item: Commitme
     map.set(key, item)
     return
   }
-  const due =
-    prev.due_iso && item.due_iso ? (Date.parse(item.due_iso) > Date.parse(prev.due_iso) ? item : prev) : item.due_iso ? item : prev
+  const valid = (c: CommitmentItem) => (c.due_iso && !Number.isNaN(Date.parse(c.due_iso)) ? Date.parse(c.due_iso) : null)
+  const a = valid(prev)
+  const b = valid(item)
+  const due = a !== null && b !== null ? (b > a ? item : prev) : b !== null ? item : a !== null ? prev : item
   map.set(key, {
     ...(item.confidence >= prev.confidence ? item : prev),
     confidence: Math.max(item.confidence, prev.confidence),

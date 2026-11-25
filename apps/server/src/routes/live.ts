@@ -78,10 +78,9 @@ export function liveRoutes(app: FastifyInstance, ctx: AppContext): void {
       if (!live) return
       if (msg.type === 'end') void live.end()
       else if (msg.type === 'action') {
-        live.enqueue(async () => {
-          const r = await live.pipeline.onAction(live, msg.cardId, msg.optionId)
-          live.send({ type: 'card_result', cardId: msg.cardId, ok: r.ok, text: r.text })
-        })
+        // Not queued behind detector work: the toast must come right away (P4 review).
+        const r = await live.pipeline.onAction(live, msg.cardId, msg.optionId)
+        live.send({ type: 'card_result', cardId: msg.cardId, ok: r.ok, text: r.text })
       } else if (msg.type === 'dismiss') live.pipeline.onDismiss(live, msg.cardId)
       else if (msg.type === 'counterpart') {
         const person = await getPerson(ctx.db, live.user.id, msg.personId)
