@@ -20,6 +20,7 @@ export interface CloseDeps {
   llm: LlmClient
   now: Date
   linkLabel: string
+  onKept?: (promiseId: string) => Promise<void>
 }
 
 /** Drive keywords: the promise object plus the counterpart company (docs/06). */
@@ -159,6 +160,7 @@ export async function sendClose(d: CloseDeps, user: User, promiseId: string, dra
     .update(promises)
     .set({ status: 'kept', keptAt: d.now, closedBy: 'user', evidenceUrl: messageId ? evidenceUrl(messageId) : null })
     .where(eq(promises.id, p.id))
+  await d.onKept?.(p.id).catch(() => {})
   const all = await d.db.select().from(promises).where(and(eq(promises.userId, user.id), eq(promises.personId, person.id)))
   return { to: draft.toEmail, object: p.object, personName: person.displayName, ...keepRate(all) }
 }

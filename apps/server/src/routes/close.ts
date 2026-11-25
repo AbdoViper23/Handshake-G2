@@ -6,7 +6,7 @@ import type { User } from '../db/schema.ts'
 import { requireUser } from './auth-helpers.ts'
 
 export function closeRoutes(app: FastifyInstance, ctx: AppContext): void {
-  const deps = (user: User): CloseDeps => ({ db: ctx.db, google: ctx.google.forUser(user), llm: ctx.llm, now: ctx.clock.nowFor(user.id), linkLabel: ctx.config.linkLabel })
+  const deps = (user: User): CloseDeps => ({ db: ctx.db, google: ctx.google.forUser(user), llm: ctx.llm, now: ctx.clock.nowFor(user.id), linkLabel: ctx.config.linkLabel, onKept: id => ctx.mirrorKept(id) })
 
   app.post<{ Params: { id: string } }>('/v1/promises/:id/close/prepare', async (req): Promise<ClosePrepareRes> => {
     const user = await requireUser(ctx, req)

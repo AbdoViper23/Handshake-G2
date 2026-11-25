@@ -18,6 +18,7 @@ export interface VerifyDeps {
   log: { info(o: object, m: string): void; warn(o: object, m: string): void }
   /** promiseId -> newest message id already judged "not fulfilled": skip until a newer email arrives (P7 review). */
   judged?: Map<string, string>
+  onKept?: (promiseId: string) => Promise<void>
 }
 
 /** Gmail queries from docs/06: user_owes in Sent to them, counterpart_owes from them, after the promise was made. */
@@ -65,7 +66,10 @@ export async function verifyUser(d: VerifyDeps, user: User): Promise<VerifyRunRe
         .set({ status: 'kept', keptAt: d.now, closedBy: 'verifier', evidenceUrl: mail.url })
         .where(and(eq(promises.id, p.id), eq(promises.status, 'open')))
         .returning({ id: promises.id })
-      if (updated.length > 0) closed++
+      if (updated.length > 0) {
+        closed++
+        await d.onKept?.(p.id).catch(() => {})
+      }
     } catch (err) {
       if (err instanceof LlmUnavailable) continue
       d.log.warn({ promiseId: p.id, err: (err as Error).message }, 'verify failed for one promise')

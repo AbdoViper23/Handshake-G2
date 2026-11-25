@@ -38,4 +38,6 @@ export interface AppContext {
   /** Revoke a linked user's Google token (DELETE /v1/me). */
   revokeGoogle: ((user: User) => Promise<void>) | undefined
   mirrorPromise(user: User, p: { id: string; direction: string; object: string; dueAt: Date | null; personLabel: string }): Promise<void>
+  /** Notion mirror: mark a promise kept (close or verifier). No-op without Notion. */
+  mirrorKept(promiseId: string): Promise<void>
 }

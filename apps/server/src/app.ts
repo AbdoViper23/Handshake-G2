@@ -7,6 +7,7 @@ import { ZodError } from 'zod'
 import type { HealthRes } from '@handshake/shared'
 import type { AppContext } from './context.ts'
 import { AppError } from './lib/errors.ts'
+import { RateLimiter } from './lib/rate-limit.ts'
 import { demoRoutes } from './routes/demo.ts'
 import { askRoutes } from './routes/ask.ts'
 import { closeRoutes } from './routes/close.ts'
@@ -58,6 +59,12 @@ export async function buildApp(
   })
   await app.register(cookie)
   await app.register(websocket, { options: { maxPayload: 256 * 1024 } })
+
+  const apiLimiter = new RateLimiter(600, 60_000)
+  app.addHook('onRequest', async (req, reply) => {
+    if (!req.url.startsWith('/v1/') || req.url.startsWith('/v1/live')) return
+    if (!apiLimiter.take(req.ip)) return reply.status(429).send({ error: { code: 'rate_limited', message: 'Too many requests', lens: 'Too many tries. Wait a minute.' } })
+  })
 
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
   app.addHook('onSend', async (req, reply) => {

@@ -153,7 +153,7 @@ Body: { parent: { database_id }, properties: { Name: { title: [{ text: { content
         Direction: { select: { name: 'You owe' } }, Due: { date: { start: '2026-11-27' } },
         Status: { select: { name: 'Open' } }, Person: { rich_text: [{ text: { content: 'Omar (Acme)' } }] } } }
 ```
-Update status on keep. Database properties must exist with these names and types.
+Update status on keep (close or verifier): the page is found by the `Handshake ID` rich-text property, so the database needs these properties: Name (title), Direction (select), Due (date), Status (select), Person (rich text), Handshake ID (rich text). Notion failures never block a save (`apps/server/src/integrations/notion.ts`).
 
 ## chrono-node (date pre-filter)
 

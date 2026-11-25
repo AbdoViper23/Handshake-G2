@@ -8,6 +8,7 @@ import { GoogleProvider, type RealWorkspaceFactory } from './google/provider.ts'
 import { oauthClient, realWorkspaceFactory } from './google/real.ts'
 import { realGoogleOAuth } from './google/oauth.ts'
 import { decrypt } from './lib/crypto.ts'
+import { NotionMirror } from './integrations/notion.ts'
 import type { Clock } from './lib/clock.ts'
 import { Pipeline } from './live/pipeline.ts'
 import { ClaudeClient } from './ai/claude.ts'
@@ -28,6 +29,7 @@ export interface ServiceOverrides {
   liveNoteStt?: NoteTranscriber | null
   commitDebounceMs?: number
   googleOAuth?: import('./google/oauth.ts').GoogleOAuth
+  notion?: NotionMirror | null
 }
 
 /** Wires the real services. Tests pass overrides (fakes) for anything external. */
@@ -38,6 +40,7 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
   const llm = o.llm ?? (config.anthropic ? new ClaudeClient(config.anthropic.apiKey, config.claudeModels, log) : new FakeClaude())
   const real = o.realGoogle ?? (config.google ? realWorkspaceFactory(config.google, config.tokenEncKey) : undefined)
   const google = new GoogleProvider(demo, real)
+  const notion = o.notion !== undefined ? o.notion : config.notion ? new NotionMirror(config.notion.token, config.notion.databaseId) : null
   // The scheduler reads the context lazily (only after makeContext returned).
   const verifier = new VerifyScheduler(() => ctx)
   const ctx: AppContext = {
@@ -63,7 +66,8 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
             : null,
     onAppOpen: user => verifier.onAppOpen(user),
     verifier,
-    mirrorPromise: async () => {},
+    mirrorPromise: async (_user, p) => notion?.created(p),
+    mirrorKept: async promiseId => notion?.kept(promiseId),
     googleOAuth: o.googleOAuth ?? (config.google ? realGoogleOAuth(config.google) : undefined),
     revokeGoogle: config.google
       ? async user => {

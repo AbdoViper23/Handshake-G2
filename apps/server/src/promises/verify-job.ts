@@ -22,7 +22,7 @@ export class VerifyScheduler {
     if (inFlight) return inFlight
     this.lastRun.set(user.id, Date.now())
     const c = this.ctx()
-    const run = verifyUser({ db: c.db, google: c.google.forUser(user), llm: c.llm, now: c.clock.nowFor(user.id), log: c.log, judged: this.judged }, user)
+    const run = verifyUser({ db: c.db, google: c.google.forUser(user), llm: c.llm, now: c.clock.nowFor(user.id), log: c.log, judged: this.judged, onKept: id => c.mirrorKept(id) }, user)
       .catch(err => {
         c.log.warn({ err: (err as Error).message }, 'verifier run failed')
         return { checked: 0, closed: 0 }
