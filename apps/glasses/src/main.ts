@@ -33,11 +33,11 @@ function statusPage(text: string): void {
 }
 
 const { bridge, preview } = await pickBridge()
+const app = new App({ bridge, env: browserEnv, apiBase: API_BASE, wsUrl: WS_URL, log: m => console.info(`[handshake] ${m}`) })
 if (preview) {
   const { mountPreview } = await import('./preview.ts')
-  mountPreview(preview)
+  mountPreview(preview, () => app)
 } else {
   statusPage('Handshake is running on your glasses.')
 }
-const app = new App({ bridge, env: browserEnv, apiBase: API_BASE, wsUrl: WS_URL, log: m => console.info(`[handshake] ${m}`) })
 await app.start()

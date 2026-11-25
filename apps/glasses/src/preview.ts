@@ -1,3 +1,4 @@
+import type { App } from './app.ts'
 import type { MockBridge } from './bridge/mock.ts'
 
 // Browser preview (S3): the real app logic on a MockBridge, drawn on a 576 x 288 green-on-black canvas.
@@ -25,7 +26,8 @@ function draw(ctx: CanvasRenderingContext2D, bridge: MockBridge): void {
   }
 }
 
-export function mountPreview(bridge: MockBridge): void {
+/** `getApp` returns the running app once started (the demo buttons call its API with its own token). */
+export function mountPreview(bridge: MockBridge, getApp: () => App | null): void {
   const app = document.querySelector<HTMLDivElement>('#app')
   if (!app) return
   document.title = 'Handshake preview'
@@ -37,6 +39,12 @@ export function mountPreview(bridge: MockBridge): void {
       <p id="keys" style="color:#bdbdbd">Enter = tap · Backspace = double tap · ↑/↓ = swipe · hold Space = long press · 1-6 = menu
         <span id="menu" style="color:#7d7d7d"></span></p>
       <p id="mic" style="color:#7d7d7d">Mic off</p>
+      <p id="demo" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button data-act="later">Two days later</button>
+        <button data-act="intro">Omar sends the intro email</button>
+        <button data-act="reset">Reset demo</button>
+        <span id="demo-status" style="color:#7d7d7d"></span>
+      </p>
       <pre id="lens-text" aria-live="polite" style="position:absolute;left:-9999px">lens</pre>
     </main>`
   const canvas = document.querySelector<HTMLCanvasElement>('#lens')
@@ -61,6 +69,29 @@ export function mountPreview(bridge: MockBridge): void {
     }
     if (micEl) micEl.textContent = bridge.micOn ? '● Mic on (silent frames drive the scripted demo)' : 'Mic off'
   }, 200)
+
+  // Demo controls (docs/13 demo-only endpoints): advance the demo clock, inject Omar's email, reset the seed.
+  const status = document.querySelector<HTMLSpanElement>('#demo-status')
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#demo button')) {
+    b.addEventListener('click', async () => {
+      const app = getApp()
+      if (!app?.demo) {
+        if (status) status.textContent = 'Enter demo mode first (Enter on the setup screen).'
+        return
+      }
+      try {
+        if (b.dataset.act === 'later') await app.api.demoAdvance(2)
+        else if (b.dataset.act === 'intro') {
+          await app.api.demoInjectEmail({ from: 'omar@acme.example', subject: 'Intro: Karim <> Sara', snippet: 'Karim, meet Sara, who runs ops at Acme. Sara, Karim is the founder I mentioned...' })
+          await app.api.verifyRun()
+        } else await app.api.demoReset()
+        if (status) status.textContent = 'Done.'
+        app.goHome()
+      } catch {
+        if (status) status.textContent = 'Server not reachable.'
+      }
+    })
+  }
 
   let holding = false
   window.addEventListener('keydown', e => {
