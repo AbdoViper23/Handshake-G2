@@ -79,8 +79,8 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 ## P8 Home, Person, Ask (M7, S1)
 - [x] P8.1 /v1/home next meeting 60 min + open loops + counts | test
 - [x] P8.2 /v1/people/:id, /v1/people/recent, S6 PERSON | test
-- [ ] P8.3 E2E: advance {days:2} shows deck late | `pnpm e2e`
-- [ ] P8.4 (Should S1) Ask /v1/ask + S11, answer only from data | test
+- [x] P8.3 E2E: advance {days:2} shows deck late | `pnpm e2e`
+- [x] P8.4 (Should S1) Ask /v1/ask + S11, answer only from data | test
 
 ## P9 Eval
 - [ ] P9.1 30 scheduling + 30 commitment cases (negatives, non-native) | count check
@@ -157,3 +157,4 @@ Global verify: `pnpm typecheck && pnpm lint && pnpm test` (all workspaces).
 - 11-25 06:50 | P4-review | 1da973d | 9 findings fixed (offset-less ISO, superseded meeting double invite, latency budget, action expiry...) + 9 tests
 - P6 | 3d953f9 (+e58d0dc test typing) | close: prepare/send/cancel, atomic single send, e2e flows C+D green (late deck, hold, countdown, one email, receipt 2/2). Q8 resolved (D37). Added pnpm verify gate.
 - 11-25 06:53 | P7 | cd51883 | verifier + job + on-open + run endpoint; e2e flows A-E all green (9 e2e tests). Demo works with empty .env end to end.
+- 11-25 06:54 | P8 | 457692d | ask (Should S1) + person tests; advance flow covered by e2e flow C

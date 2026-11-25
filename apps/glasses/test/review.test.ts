@@ -18,7 +18,7 @@ describe('S5 REVIEW', () => {
       routes: {
         'POST /v1/sessions/:id/commit': body => {
           committed = body
-          return { json: { saved: 3, invitesSent: 1, remindersSet: 1, draftsCreated: 0, toast: 'Saved 3. Reminder set for Thu.' } }
+          return { json: { saved: 3, invitesSent: 1, remindersSet: 1, draftsCreated: 0, failed: 0, toast: 'Saved 3. Reminder set for Thu.' } }
         },
       },
     })

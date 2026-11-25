@@ -82,6 +82,7 @@ export function sessionRoutes(app: FastifyInstance, ctx: AppContext): void {
   app.post<{ Params: { id: string } }>('/v1/sessions/:id/discard', async req => {
     const user = await requireUser(ctx, req)
     const s = await findSession(ctx, user.id, req.params.id)
+    if (s.status !== 'live' && s.status !== 'review') throw new AppError('not_discardable', 409, 'Session already saved', 'Already saved.')
     ctx.live.get(s.id)?.discard()
     ctx.live.remove(s.id)
     await ctx.db.delete(sessionItems).where(eq(sessionItems.sessionId, s.id))

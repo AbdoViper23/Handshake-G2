@@ -52,6 +52,10 @@ export class DemoWorld implements GoogleWorkspace {
       listEvents: async (timeMin, timeMax, maxResults = 250) => this.listEvents(timeMin, timeMax).slice(0, maxResults),
       insertEvent: async ev => this.insertEvent(ev),
       sendInvites: async (eventId, attendees) => this.sendInvites(eventId, attendees),
+      deleteEvent: async eventId => {
+        const i = this.events.findIndex(e => e.id === eventId)
+        if (i >= 0) this.events.splice(i, 1)
+      },
     }
     this.gmail = {
       createDraft: async msg => {

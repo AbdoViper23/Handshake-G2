@@ -142,8 +142,18 @@ export async function sendClose(d: CloseDeps, user: User, promiseId: string, dra
   try {
     messageId = (await d.google.gmail.sendDraft(draft.gmailDraftId)).messageId
   } catch (err) {
-    await d.db.update(drafts).set({ status: 'prepared' }).where(eq(drafts.id, draft.id))
-    throw googleToApp(err, d.linkLabel, Errors.gmailDown)
+    // A timeout can hide a send that happened. Look in Sent before allowing another try (P5/6 review).
+    const sent = await findSent(d.google, draft.toEmail, draft.subject, draft.createdAt).catch(() => null)
+    if (!sent) {
+      await d.db.update(drafts).set({ status: 'prepared' }).where(eq(drafts.id, draft.id))
+      throw googleToApp(err, d.linkLabel, Errors.gmailDown)
+    }
+    messageId = sent
+  }
+  // No other prepared draft for this promise may stay behind in Gmail.
+  for (const other of await d.db.select().from(drafts).where(and(eq(drafts.promiseId, p.id), eq(drafts.status, 'prepared')))) {
+    await d.google.gmail.deleteDraft(other.gmailDraftId).catch(() => {})
+    await d.db.update(drafts).set({ status: 'cancelled' }).where(eq(drafts.id, other.id))
   }
   await d.db
     .update(promises)
@@ -157,4 +167,10 @@ export async function sendClose(d: CloseDeps, user: User, promiseId: string, dra
 export async function cancelClose(d: CloseDeps, user: User, promiseId: string, draftId: string): Promise<void> {
   const draft = await claimDraft(d.db, user, promiseId, draftId, 'cancelled')
   await d.google.gmail.deleteDraft(draft.gmailDraftId).catch(() => {})
+}
+
+/** The message id of an already-sent email with this recipient and subject, if Gmail has one. */
+async function findSent(g: GoogleWorkspace, to: string, subject: string, since: Date): Promise<string | null> {
+  const hits = await g.gmail.search(`in:sent to:${to} after:${Math.floor(since.getTime() / 1000) - 60}`, 5)
+  return hits.find(m => m.subject === subject)?.id ?? null
 }

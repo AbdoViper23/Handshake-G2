@@ -37,6 +37,8 @@ export interface CalendarPort {
   insertEvent(ev: NewEvent): Promise<CalEvent>
   /** Patch attendees with sendUpdates: 'all'. Only called on Review save. */
   sendInvites(eventId: string, attendees: { email: string; name?: string }[]): Promise<void>
+  /** Delete an event we created (sendUpdates: 'none'), e.g. a live booking the user dropped on Review. */
+  deleteEvent(eventId: string): Promise<void>
 }
 
 export interface MailMeta {

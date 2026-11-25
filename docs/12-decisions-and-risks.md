@@ -78,6 +78,8 @@ D36 (2026-11-25). Live scheduling details. The chrono pre-filter also triggers o
 
 D37 (2026-11-25). Flow C demo timing: the seed has "Acme follow-up with Omar" at now + 2 days + 10 min, so `advance {days: 2}` shows the right-moment Home (next meeting with Omar, deck 1d late, Omar owes intro). It does not affect the Tuesday conflict or its free slots.
 
+D38 (2026-11-25). Review save semantics. A meeting booked live but unchecked on Review is deleted again (`sendUpdates: 'none'`; nobody was ever invited). Each item is marked kept as soon as its record exists, so a retry after a partial failure never duplicates promises, events or invites; a missing reminder is reported on the toast instead of failing the promise. When items fail, the session returns to review and the lens stays on S5 with only the remaining items. Reminders that would fall in the past (due today after 09:00) are set for the next quarter hour. A Gmail send that errors is checked against Sent before the draft becomes sendable again, so a timeout can never lead to a second email. Discard works only on live or review sessions.
+
 ## Risks
 
 | # | Risk | Likelihood | Impact | Mitigation |

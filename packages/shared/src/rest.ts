@@ -116,6 +116,8 @@ export const SessionCommitRes = z.object({
   invitesSent: z.number().int(),
   remindersSet: z.number().int(),
   draftsCreated: z.number().int(),
+  /** Items not saved (they stay pending; the session is back in review so the user can retry). */
+  failed: z.number().int(),
   /** e.g. "Saved 3. Reminder set for Thu." */
   toast: z.string(),
 })

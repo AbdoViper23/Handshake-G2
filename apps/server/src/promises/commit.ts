@@ -4,6 +4,7 @@ import type { Db } from '../db/client.ts'
 import { auditLog, meetings, people, promises, sessionItems, sessions, type PersonRow, type User } from '../db/schema.ts'
 import { GoogleError, type GoogleWorkspace } from '../google/types.ts'
 import { atDayOffset, dayDiff, formatWeekday } from '../lib/time.ts'
+import { sql } from 'drizzle-orm'
 import { AppError, Errors } from '../lib/errors.ts'
 import { loadReview } from '../live/persist.ts'
 import { firstName } from '../live/pipeline.ts'
@@ -46,7 +47,7 @@ export async function commitSession(d: CommitDeps, user: User, sessionId: string
     ? ((await d.db.select().from(people).where(eq(people.id, session.personId)).limit(1))[0] ?? (await unknownPerson(d.db, user.id, d.now)))
     : await unknownPerson(d.db, user.id, d.now)
   const tz = user.tz
-  const res = { saved: 0, invitesSent: 0, remindersSet: 0, draftsCreated: 0 }
+  const res = { saved: 0, invitesSent: 0, remindersSet: 0, draftsCreated: 0, remindersFailed: 0 }
   const reminderDays: Date[] = []
   const failures: string[] = []
   let expired = false
@@ -55,12 +56,14 @@ export async function commitSession(d: CommitDeps, user: User, sessionId: string
     const decision = byId.get(item.id)
     const keep = decision ? decision.keep : item.keep
     if (!keep) {
+      // A live booking the user dropped is removed again; no invite was ever sent for it (D38).
+      if (item.kind === 'meeting' && item.calendarEventId) await d.google.calendar.deleteEvent(item.calendarEventId).catch(() => {})
       await d.db.update(sessionItems).set({ decision: 'dropped', quote: null }).where(eq(sessionItems.id, item.id))
       continue
     }
     try {
+      // saveItem marks the item kept as soon as its record exists, so a retry never duplicates it (P5/6 review).
       await saveItem(d, user, person, session.id, item, decision?.direction, res, reminderDays)
-      await d.db.update(sessionItems).set({ decision: 'kept' }).where(eq(sessionItems.id, item.id))
       res.saved++
     } catch (err) {
       // The item stays pending so the user can retry; nothing is half-sent.
@@ -73,8 +76,9 @@ export async function commitSession(d: CommitDeps, user: User, sessionId: string
   const firstDue = reminderDays.sort((a, b) => a.getTime() - b.getTime())[0]
   let toast = `Saved ${res.saved}.`
   if (firstDue) toast += ` Reminder set for ${dayDiff(d.now, firstDue, tz) === 0 ? 'today' : formatWeekday(firstDue, tz)}.`
+  if (res.remindersFailed > 0) toast += ' Reminder not set.'
   if (failures.length > 0) toast += expired ? ` ${Errors.googleExpired(d.linkLabel).lens}` : ` ${failures.length} not saved. Try again.`
-  return { ...res, toast }
+  return { saved: res.saved, invitesSent: res.invitesSent, remindersSet: res.remindersSet, draftsCreated: res.draftsCreated, failed: failures.length, toast }
 }
 
 async function saveItem(
@@ -84,7 +88,7 @@ async function saveItem(
   sessionId: string,
   item: ReviewItem,
   directionOverride: 'user_owes' | 'counterpart_owes' | undefined,
-  res: { invitesSent: number; remindersSet: number; draftsCreated: number },
+  res: { invitesSent: number; remindersSet: number; draftsCreated: number; remindersFailed: number },
   reminderDays: Date[],
 ): Promise<void> {
   const tz = user.tz
@@ -104,6 +108,11 @@ async function saveItem(
         handshakeSessionId: sessionId,
       })
       eventId = ev.id
+      // Remember the event at once: a retry after an invite failure must not create a second one.
+      await d.db
+        .update(sessionItems)
+        .set({ payload: sql`jsonb_set(${sessionItems.payload}, '{calendarEventId}', to_jsonb(${eventId}::text))` })
+        .where(eq(sessionItems.id, item.id))
     }
     let inviteSent = false
     if (item.sendInvite && invitees.length > 0) {
@@ -114,6 +123,7 @@ async function saveItem(
       await d.db.insert(auditLog).values({ userId: user.id, action: 'invite_sent', target: eventId })
     }
     await d.db.insert(meetings).values({ userId: user.id, personId: person.id, calendarEventId: eventId, startAt: start, endAt: end, createdFromSessionId: sessionId, inviteSent })
+    await markKept(d.db, item.id)
     return
   }
   if (item.kind === 'reschedule_draft') {
@@ -127,6 +137,7 @@ async function saveItem(
     })
     res.draftsCreated++
     await d.db.insert(auditLog).values({ userId: user.id, action: 'draft_created', target: 'reschedule' })
+    await markKept(d.db, item.id)
     return
   }
   const direction = directionOverride ?? item.direction
@@ -148,21 +159,38 @@ async function saveItem(
     })
     .returning({ id: promises.id })
   if (!row) throw new Error('promise insert failed')
+  await markKept(d.db, item.id)
   if (direction === 'user_owes' && dueAt) {
-    // 15-minute reminder at 09:00 on the due date, never with invites (docs/06).
+    // 15-minute reminder at 09:00 on the due date, never with invites (docs/06). Never in the past:
+    // when 09:00 on the due day has passed, remind at the next quarter hour (P5/6 review).
     const days = dayDiff(d.now, dueAt, tz)
-    const start = atDayOffset(d.now, Math.max(0, days), 9, 0, tz)
+    let start = atDayOffset(d.now, Math.max(0, days), 9, 0, tz)
+    if (start <= d.now) start = new Date(Math.ceil((d.now.getTime() + 60_000) / 900_000) * 900_000)
+    try {
+      await reminder(d, user, person, item.object, start, row.id)
+      res.remindersSet++
+      reminderDays.push(dueAt)
+    } catch {
+      res.remindersFailed++ // the promise is saved; only the reminder is missing (told on the toast)
+    }
+  }
+  await d.onPromiseSaved?.({ id: row.id, direction, object: item.object, dueAt, personLabel: person.company ? `${person.displayName} (${person.company})` : person.displayName }).catch(() => {})
+}
+
+async function markKept(db: Db, itemId: string): Promise<void> {
+  await db.update(sessionItems).set({ decision: 'kept' }).where(eq(sessionItems.id, itemId))
+}
+
+async function reminder(d: CommitDeps, user: User, person: PersonRow, object: string, start: Date, promiseId: string): Promise<void> {
+  {
     const ev = await d.google.calendar.insertEvent({
-      summary: `Handshake: ${item.object} to ${firstName(person.displayName) ?? person.displayName}`,
+      summary: `Handshake: ${object} to ${firstName(person.displayName) ?? person.displayName}`,
       start,
       end: new Date(start.getTime() + 15 * 60_000),
-      timeZone: tz,
+      timeZone: user.tz,
       attendees: [],
       description: 'Reminder from Handshake.',
     })
-    await d.db.update(promises).set({ reminderEventId: ev.id }).where(eq(promises.id, row.id))
-    res.remindersSet++
-    reminderDays.push(dueAt)
+    await d.db.update(promises).set({ reminderEventId: ev.id }).where(eq(promises.id, promiseId))
   }
-  await d.onPromiseSaved?.({ id: row.id, direction, object: item.object, dueAt, personLabel: person.company ? `${person.displayName} (${person.company})` : person.displayName }).catch(() => {})
 }

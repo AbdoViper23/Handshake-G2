@@ -147,6 +147,10 @@ export function realWorkspace(auth: OAuth2Client, opts: { rootUrl?: string } = {
           )
           return toCalEvent(r.data)
         }),
+      deleteEvent: eventId =>
+        call('calendar', async () => {
+          await cal.events.delete({ calendarId: 'primary', eventId, sendUpdates: 'none' }, t)
+        }),
       sendInvites: (eventId, attendees) =>
         call('calendar', async () => {
           await cal.events.patch({ calendarId: 'primary', eventId, sendUpdates: 'all', requestBody: { attendees: attendees.map(a => ({ email: a.email })) } }, t)

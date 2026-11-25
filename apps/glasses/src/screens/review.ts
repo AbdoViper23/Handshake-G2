@@ -27,8 +27,10 @@ export class ReviewScreen extends Screen {
     private readonly sessionId: string,
     private readonly counterpart: Person | null,
     items: ReviewItem[],
+    notice: string | null = null,
   ) {
     super(app)
+    this.error = notice
     this.rows = items.slice(0, 5).map(item => ({ item, keep: item.keep, direction: item.kind === 'promise' ? item.direction : null }))
     this.cursor.set(this.rows.length)
   }
@@ -90,6 +92,14 @@ export class ReviewScreen extends Screen {
         this.sessionId,
         this.rows.map(row => ({ id: row.item.id, keep: row.keep, ...(row.direction ? { direction: row.direction } : {}) })),
       )
+      if (res.failed > 0) {
+        // Stay on Review with only what is still pending, so "Try again" is real (P5/6 review).
+        const left = await this.app.api.review(this.sessionId).catch(() => null)
+        if (left && left.items.length > 0) {
+          this.app.replace(this, new ReviewScreen(this.app, this.sessionId, this.counterpart, left.items, res.toast))
+          return
+        }
+      }
       await this.app.store.setPendingReview(null)
       this.app.replace(this, new ToastScreen(this.app, ['SAVED'], [res.toast], () => this.app.goHome()))
     } catch (e) {

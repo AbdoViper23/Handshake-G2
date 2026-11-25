@@ -17,7 +17,7 @@ async function noteCounterpart(ctx: AppContext, userId: string, text: string, fa
   const lower = text.toLowerCase()
   const named = people.find(p => {
     const first = p.displayName.split(/\s+/)[0]?.toLowerCase()
-    return first && first.length > 1 && new RegExp(`\\b${first}\\b`).test(lower)
+    return first && first.length > 1 && new RegExp(`\\b${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(lower)
   })
   return named ?? (await fallback())
 }
@@ -44,11 +44,6 @@ export function noteRoutes(app: FastifyInstance, ctx: AppContext): void {
         return null
       }
     })
-    const [row] = await ctx.db
-      .insert(sessions)
-      .values({ userId: user.id, personId: person?.id ?? null, startedAt: now, status: 'live' })
-      .returning({ id: sessions.id })
-    if (!row) throw new Error('session insert failed')
     const items = await extractReview(
       { user, llm: ctx.llm, now: () => now, log: ctx.log },
       {
@@ -61,6 +56,11 @@ export function noteRoutes(app: FastifyInstance, ctx: AppContext): void {
       },
       { meetings: [], notes: [], commitments: [] },
     )
+    const [row] = await ctx.db
+      .insert(sessions)
+      .values({ userId: user.id, personId: person?.id ?? null, startedAt: now, status: 'live' })
+      .returning({ id: sessions.id })
+    if (!row) throw new Error('session insert failed')
     await saveReview(ctx.db, row.id, items, now)
     return { sessionId: row.id, counterpart: person ? toPerson(person) : null, items }
   })
