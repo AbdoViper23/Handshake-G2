@@ -72,7 +72,7 @@ export class NoteScreen extends Screen {
 
   override async onInput(i: Input): Promise<void> {
     if (i.type === 'tap' && this.opts.viaMenu) await this.finish()
-    else if (i.type === 'double') {
+    else if (i.type === 'double' && this.state === 'recording') {
       this.chunks = []
       this.app.back()
     }
@@ -91,16 +91,16 @@ export class NoteScreen extends Screen {
     }
     this.chunks = []
     if (pcm.length < MIN_BYTES) {
-      this.app.replace(new (await import('./status.ts')).StatusScreen(this.app, 'Too short. Nothing saved.'))
+      this.app.replace(this, new (await import('./status.ts')).StatusScreen(this.app, 'Too short. Nothing saved.'))
       return
     }
     try {
       const r = await this.app.api.note(pcm)
       await this.app.store.setPendingReview(r.sessionId)
-      this.app.replace(new ReviewScreen(this.app, r.sessionId, r.counterpart, r.items))
+      this.app.replace(this, new ReviewScreen(this.app, r.sessionId, r.counterpart, r.items))
     } catch (e) {
       const { StatusScreen } = await import('./status.ts')
-      this.app.replace(new StatusScreen(this.app, e instanceof ApiFailure ? e.lens : 'Note failed. Nothing saved.'))
+      this.app.replace(this, new StatusScreen(this.app, e instanceof ApiFailure ? e.lens : 'Note failed. Nothing saved.'))
     }
   }
 }

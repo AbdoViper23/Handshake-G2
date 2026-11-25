@@ -35,6 +35,7 @@ export class App {
   demo = false
   lastHome: HomeRes | null = null
   live: LiveController | null = null
+  private starting = false
   private stack: Screen[] = []
   private rendered: { screen: Screen | null; texts: Texts | null; menuKey: string } = { screen: null, texts: null, menuKey: '' }
   private created = false
@@ -111,21 +112,31 @@ export class App {
   push(s: Screen): void {
     this.top()?.onExit()
     this.stack.push(s)
-    void this.render().then(() => s.onEnter())
+    this.renderThenEnter(s)
   }
 
-  replace(s: Screen): void {
-    const old = this.stack.pop()
-    old?.onExit()
-    this.stack.push(s)
-    void this.render().then(() => s.onEnter())
+  /**
+   * Replaces `expected` with `next`. Does nothing when `expected` is no longer on top: a late async result
+   * must never replace a screen the user already left (P2 review).
+   */
+  replace(expected: Screen, next: Screen): void {
+    if (this.top() !== expected) return
+    this.stack.pop()?.onExit()
+    this.stack.push(next)
+    this.renderThenEnter(next)
   }
 
   back(): void {
     if (this.stack.length <= 1) return
     this.stack.pop()?.onExit()
     const t = this.top()
-    void this.render().then(() => t?.onEnter())
+    if (t) this.renderThenEnter(t)
+  }
+
+  private renderThenEnter(s: Screen): void {
+    void this.render().then(() => {
+      if (this.top() === s) return s.onEnter()
+    })
   }
 
   /** Go to Home (or Pair when not linked) and refresh it. */
@@ -142,7 +153,7 @@ export class App {
       this.stack = root ? [root] : []
     }
     const t = this.top()
-    void this.render().then(() => t?.onEnter())
+    if (t) this.renderThenEnter(t)
   }
 
   /** S12: show what did not happen, then return. */
@@ -166,12 +177,16 @@ export class App {
     const s = this.top()
     if (!s) return
     const texts = renderTexts(s.view(), this.demo)
-    const menu = menuFor(s.name)
+    const menu = menuFor(s.name, this.live !== null)
     const menuKey = menu.map(m => m.id).join(',')
     if (!this.created) {
       const code = await this.bridge.createStartUpPage(buildPage(texts, menu))
+      if (code !== 0) {
+        // Keep created=false so the next render retries; the mic needs the startup page (docs/05).
+        this.log(`createStartUpPage failed: ${code}`)
+        return
+      }
       this.created = true
-      if (code !== 0) this.log(`createStartUpPage failed: ${code}`)
     } else if (this.rendered.screen !== s || this.rendered.menuKey !== menuKey || !this.rendered.texts) {
       await this.bridge.rebuildPage(buildPage(texts, menu))
     } else {
@@ -251,7 +266,8 @@ export class App {
         this.live?.end()
         return
       case MENU.quickNote.id:
-        if (this.token) this.push(new NoteScreen(this, { viaMenu: true }))
+        // The mic belongs to the live session while one runs.
+        if (this.token && !this.live) this.push(new NoteScreen(this, { viaMenu: true }))
         return
       case MENU.demoToggle.id:
         await (this.demo ? this.leaveDemo() : this.enterDemo())
@@ -269,7 +285,8 @@ export class App {
   }
 
   async startSession(counterpartHint?: string): Promise<void> {
-    if (!this.token || this.live) return
+    if (!this.token || this.live || this.starting) return
+    this.starting = true
     try {
       const res = await this.api.startSession(counterpartHint)
       const live = new LiveController(this, res.sessionId, res.counterpart)
@@ -280,6 +297,8 @@ export class App {
     } catch (e) {
       this.live = null
       this.showError(e, 'Could not start. Nothing recorded.')
+    } finally {
+      this.starting = false
     }
   }
 

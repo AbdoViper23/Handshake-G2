@@ -91,7 +91,7 @@ export class ReviewScreen extends Screen {
         this.rows.map(row => ({ id: row.item.id, keep: row.keep, ...(row.direction ? { direction: row.direction } : {}) })),
       )
       await this.app.store.setPendingReview(null)
-      this.app.replace(new ToastScreen(this.app, ['SAVED'], [res.toast], () => this.app.goHome()))
+      this.app.replace(this, new ToastScreen(this.app, ['SAVED'], [res.toast], () => this.app.goHome()))
     } catch (e) {
       this.saving = false
       this.error = e instanceof Error && 'lens' in e ? String((e as { lens: string }).lens) : 'Not saved. Try again.'

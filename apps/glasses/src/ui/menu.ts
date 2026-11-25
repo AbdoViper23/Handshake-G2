@@ -26,9 +26,11 @@ export type ScreenName =
   | 'ask'
   | 'status'
 
-export function menuFor(screen: ScreenName): MenuItem[] {
-  const live = screen === 'live' || screen === 'conflict' || screen === 'slot_ok'
+/** `liveSession`: a live session is running (its screens, toasts or statuses). Undo/Close get no navigation items. */
+export function menuFor(screen: ScreenName, liveSession = false): MenuItem[] {
+  const live = liveSession || screen === 'live' || screen === 'conflict' || screen === 'slot_ok'
   const items: MenuItem[] = []
+  if (screen === 'undo') return [MENU.demoToggle, MENU.unlink]
   if (!live) items.push(MENU.startSession)
   if (live) items.push(MENU.endSession)
   if (!live && screen !== 'note') items.push(MENU.quickNote)

@@ -47,6 +47,9 @@ export class CloseScreen extends Screen {
       this.draft = await this.app.api.closePrepare(this.promise.id, fileId)
       this.error = null
     } catch (e) {
+      // Never keep a draft the lens no longer shows (S7 shows the real email).
+      if (this.draft) void this.app.api.closeCancel(this.promise.id, this.draft.draftId).catch(() => {})
+      this.draft = null
       this.error = e instanceof ApiFailure ? e.lens : 'Could not prepare. Nothing sent.'
     }
     this.busy = false
@@ -54,13 +57,13 @@ export class CloseScreen extends Screen {
   }
 
   override async onInput(i: Input): Promise<void> {
-    if (this.busy) return
     if (i.type === 'double') {
       if (this.draft) void this.app.api.closeCancel(this.promise.id, this.draft.draftId).catch(() => {})
       this.draft = null
       this.app.back()
       return
     }
+    if (this.busy) return
     if ((i.type === 'up' || i.type === 'down') && this.draft && this.draft.files.length > 1) {
       const files = this.draft.files
       const cur = files.findIndex(f => f.id === this.draft?.file?.id)
@@ -71,7 +74,7 @@ export class CloseScreen extends Screen {
   }
 
   override onHoldEnd(r: HoldResult): void {
-    if (!this.draft || this.busy || r.cancelled || r.durationMs < HOLD_CONFIRM_MS) return
+    if (!this.draft || this.busy || this.error || r.cancelled || r.durationMs < HOLD_CONFIRM_MS) return
     const draft = this.draft
     this.draft = null // a new hold must not reuse a draft that is about to be sent or cancelled
     this.app.push(new UndoScreen(this.app, this.promise, draft, this))
@@ -89,6 +92,7 @@ export class UndoScreen extends Screen {
   private remaining = UNDO_MS / 1000
   private ticker: unknown = null
   private done = false
+  private cancelled = false
 
   constructor(
     app: App,
@@ -100,6 +104,7 @@ export class UndoScreen extends Screen {
   }
 
   view(): View {
+    if (this.cancelled) return { header: ['NOT SENT'], body: ['Not sent. Draft deleted.'], footer: 'Tap: back' }
     return { header: ['SENDING'], body: [`Sending in ${this.remaining}`, `To: ${this.draft.to}`, 'Tap to undo'], footer: '' }
   }
 
@@ -109,6 +114,16 @@ export class UndoScreen extends Screen {
   }
 
   override onExit(): void {
+    this.stopTicker()
+    if (!this.done) {
+      // Leaving S8 any other way (menu, demo toggle) counts as undo: a send needs the hold right before it.
+      this.done = true
+      this.cancelled = true
+      void this.app.api.closeCancel(this.promise.id, this.draft.draftId).catch(() => {})
+    }
+  }
+
+  private stopTicker(): void {
     if (this.ticker !== null) this.app.env.clearInterval(this.ticker)
     this.ticker = null
   }
@@ -121,21 +136,25 @@ export class UndoScreen extends Screen {
       return
     }
     this.done = true
-    this.onExit()
+    this.stopTicker()
     try {
       const res = await this.app.api.closeSend(this.promise.id, this.draft.draftId)
-      this.app.replace(new ReceiptScreen(this.app, res))
+      this.app.replace(this, new ReceiptScreen(this.app, res))
     } catch (e) {
       const { StatusScreen } = await import('./status.ts')
-      this.app.replace(new StatusScreen(this.app, e instanceof ApiFailure ? e.lens : 'Could not send. Not sent.'))
+      this.app.replace(this, new StatusScreen(this.app, e instanceof ApiFailure ? e.lens : 'Could not send. Not sent.'))
     }
   }
 
   override async onInput(i: Input): Promise<void> {
+    if (this.cancelled && (i.type === 'tap' || i.type === 'double')) {
+      this.app.back()
+      return
+    }
     if (this.done) return
     if (i.type === 'tap' || i.type === 'double') {
       this.done = true
-      this.onExit()
+      this.stopTicker()
       try {
         await this.app.api.closeCancel(this.promise.id, this.draft.draftId)
       } catch {

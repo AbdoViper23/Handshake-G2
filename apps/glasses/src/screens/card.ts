@@ -66,7 +66,7 @@ export class CardScreen extends Screen {
     if (msg.type !== 'card_result' || msg.cardId !== this.card.cardId) return
     this.result = msg.text
     const lines = this.result.split('\n')
-    this.app.replace(new ToastScreen(this.app, [msg.ok ? 'DONE' : 'NOT DONE'], lines, () => this.backToLive()))
+    this.app.replace(this, new ToastScreen(this.app, [msg.ok ? 'DONE' : 'NOT DONE'], lines, () => this.backToLive()))
   }
 
   /** Auto-dismiss or double tap: keep existing, item stays in review as unresolved (docs/03). */

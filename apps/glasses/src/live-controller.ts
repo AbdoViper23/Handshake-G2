@@ -55,6 +55,8 @@ export class LiveController {
   /** Resume (D15): re-open the socket with the same sessionId and re-arm the mic. */
   reconnect(): void {
     if (this.stopped) return
+    if (this.retryTimer !== null) this.app.env.clearTimeout(this.retryTimer)
+    this.retryTimer = null
     this.client?.close()
     this.connect()
     void this.armMic()
@@ -136,7 +138,7 @@ export class LiveController {
     const { CardScreen } = await import('./screens/card.ts')
     const top = this.app.top()
     const screen = new CardScreen(this.app, card)
-    if (top && top.name !== 'live') this.app.replace(screen)
+    if (top && top.name !== 'live') this.app.replace(top, screen)
     else this.app.push(screen)
   }
 
