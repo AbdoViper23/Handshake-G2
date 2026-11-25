@@ -23,7 +23,7 @@ Hackathon: "Heads Up: Even Realities Hackathon by TVM Ventures & Daos Hub" (Dora
 5. `docs/03-ux-glasses-screens.md` - exact screen layouts and gesture map.
 6. `docs/08-build-plan.md` - what to build today and the definition of done.
 
-Other docs: `06-integrations.md` (Google, Deepgram, Claude, Notion), `07-ai-pipeline.md` (prompts, JSON schemas, conflict logic), `09-testing-and-eval.md`, `10-demo-and-submission.md`, `11-security-privacy.md`, `12-decisions-and-risks.md`.
+Other docs: `06-integrations.md` (Google, Deepgram, Claude, Notion), `07-ai-pipeline.md` (prompts, JSON schemas, conflict logic), `09-testing-and-eval.md`, `10-demo-and-submission.md`, `11-security-privacy.md`, `12-decisions-and-risks.md`, `13-demo-seed.md` (all demo data, single source of truth).
 
 ## Hard rules (never break)
 
@@ -74,6 +74,8 @@ handshake/
     web/                    # companion web page: /link (Google sign-in + pairing code), privacy page, browser preview
   packages/
     shared/                 # zod schemas + TS types shared by glasses and server
+  scripts/
+    write-app-json.ts       # writes apps/glasses/app.json network whitelist from VITE_API_BASE_URL
   eval/                     # extraction + conflict eval set and runner
   docs/
 ```
@@ -82,29 +84,32 @@ handshake/
 
 - Package manager: pnpm workspaces. Language: TypeScript everywhere, `strict: true`.
 - Glasses app: Vite + TypeScript, no UI framework on the glasses side (the glasses render SDK containers, not DOM). The phone-side WebView DOM can show a minimal status page.
-- Server: Node 20+, Fastify, `@fastify/websocket`, `@fastify/cors`, zod, Drizzle ORM + Postgres (Neon or Railway). SQLite is acceptable for local dev.
+- Server: Node 20+, Fastify, `@fastify/websocket`, `@fastify/cors`, zod, Drizzle ORM, Postgres dialect only: Postgres (Neon or Railway) in production, PGlite (`drizzle-orm/pglite`) for local dev and tests when `DATABASE_URL` is empty. No SQLite.
 - Google: `googleapis` npm package, OAuth 2.0 web flow on the companion page.
-- STT: Deepgram live streaming, model `nova-3`, `encoding=linear16`, `sample_rate=16000`, `channels=1`, `interim_results=true`, `utterance_end_ms=1000`, `diarize=true`, `smart_format=true`.
+- STT: Deepgram live streaming, model `nova-3`. The canonical URL parameters are in `docs/06-integrations.md` (Deepgram section). Do not list them anywhere else.
 - LLM: Anthropic Claude via `@anthropic-ai/sdk`. Model IDs come from env (`CLAUDE_FAST_MODEL`, `CLAUDE_SMART_MODEL`). Defaults: `claude-haiku-5-5` (fast classification/extraction) and `claude-sonnet-5-5` (drafting). Use tool-use / JSON output validated with zod.
 - Date parsing: `chrono-node` as a fast deterministic pre-filter before any LLM call.
 - Tests: vitest. Lint: eslint + prettier.
 
 ## Commands (create these scripts)
 
+The Even Hub CLIs are root devDependencies (global install fails here, docs/12 D27), so call them with `npx`.
+
 ```
 pnpm install
 pnpm dev                    # runs server + glasses vite dev server concurrently
 pnpm --filter glasses dev   # vite on :5173
 pnpm --filter server dev    # fastify on :8787
-evenhub-simulator http://localhost:5173
-evenhub-simulator http://localhost:5173 --automation-port 9898
+npx evenhub-simulator http://localhost:5173
+npx evenhub-simulator http://localhost:5173 --automation-port 9898
 pnpm test
 pnpm eval                   # runs eval/run.ts, writes eval/results.json
-pnpm --filter glasses build && evenhub pack apps/glasses/app.json apps/glasses/dist -o handshake.ehpk
+pnpm --filter glasses build && npx evenhub pack apps/glasses/app.json apps/glasses/dist -o handshake.ehpk
 ```
 
 ## Working conventions
 
+- This repository is local only. Never add a git remote, never push, never use `gh`.
 - Small, reviewable commits with clear messages. Commit after each working vertical slice.
 - Every external call has a timeout, a typed error, and a user-facing fallback string for the lens.
 - Keep lens text short. Max about 42 characters per line and about 9 lines per screen (verify with the `font-measurement` skill). Never rely on emoji; use the glyphs listed in `docs/05`.

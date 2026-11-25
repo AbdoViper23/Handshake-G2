@@ -26,6 +26,38 @@ D10. Drive links instead of attachments. Metadata scope is enough for search and
 
 D11. Postgres via Drizzle. Simple hosted options (Neon/Railway), works with one server instance.
 
+D12 (2026-11-25). Demo seed lives in `docs/13-demo-seed.md` as the single source of truth. Reason: the seed was only in `SECRETS.local.md`, which agents cannot read. KICKOFF_PROMPT.md and docs/08 point to docs/13.
+
+D13 (2026-11-25). Time zone. The demo user is Asia/Dubai (+04:00). A real user's tz always comes from the primary Google calendar; `DEFAULT_TZ=Asia/Dubai` is only a fallback. Eval cases keep their own `now` offsets.
+
+D14 (2026-11-25). Conflict card (S3) order and default. Order: free alternative 1 (default highlight), free alternative 2, "Book <time> anyway + note to <attendee>", "Keep <existing>, skip". The cursor never starts on a double-booking (Hard rule 3: safe default). "Book anyway" creates the event with `sendUpdates: 'none'` and queues a minimal reschedule draft that appears in Review as its own item and is never sent automatically. M3 includes only that draft; C1 stays the fuller assistant. docs/03 is the source of truth for gestures (swipe moves, tap chooses, double tap dismisses). Detector dedupe also skips a slot already booked in the session.
+
+D15 (2026-11-25). Resume detection. Never rebuild or re-arm the mic on FOREGROUND_ENTER (4) or FOREGROUND_EXIT (5); they also fire around the contextual menu. Resume is detected by `document.visibilitychange`, WebSocket close, and cold boot. The meaning of 4/5 gets verified in the `.d.ts` on Day 1 and recorded here.
+
+D16 (2026-11-25). Long press vs menu gesture. On Home (and Person) a long press starts Quick Note (or Ask) only after a 400 ms debounce. A `menuItemClickEvent`, event 4, or a release inside the window cancels it. Quick Note is also menu item 3. Behavior gets verified in the simulator and logged here.
+
+D17 (2026-11-25). No owned domain. `hshk.app` is removed. `PUBLIC_BASE_URL` (for example a Railway subdomain) is the single origin for API, WebSocket and web pages. The lens shows its host plus `/link`. `scripts/write-app-json.ts` writes the `app.json` network whitelist at build time from `VITE_API_BASE_URL`.
+
+D18 (2026-11-25). Drive search is name-only (`name contains`), no `fullText`, under `drive.metadata.readonly`.
+
+D19 (2026-11-25). Deepgram parameters are canonical in docs/06: model=nova-3, encoding=linear16, sample_rate=16000, channels=1, interim_results=true, utterance_end_ms=1000, endpointing=300, smart_format=true, diarize=true, keyterm (counterpart name and company), mip_opt_out=true. CLAUDE.md refers to docs/06 instead of listing them.
+
+D20 (2026-11-25). Free-slot rule is canonical in docs/06: same day, working hours 09:00-19:00 in user tz, same duration, sorted by distance from the proposed time, max 2. Added so the docs/13 seed gives exactly 16:00 and 17:00: candidates start on a whole hour, and a distance tie goes to the later slot.
+
+D21 (2026-11-25). `report_scheduling_list` is defined in docs/07 as `{ meetings: ReportScheduling[] (maxItems 3) }`, reusing the `report_scheduling` item schema.
+
+D22 (2026-11-25). Speaker attribution for MVP. No energy heuristic. Direction comes from (a) wording in the LLM prompt, (b) SDK `speakerRole` if it exists in the `.d.ts`, as a hint only, and (c) the user's fix on Review: contextual menu item 6 "Flip owner" flips the highlighted item's direction. Nowhere do we claim S0 is the user.
+
+D23 (2026-11-25). Header layout. No right-aligned elements, because the font is proportional. The header is one left-aligned line with ` | ` as the separator, for example `REC 02:14 | Omar (Acme)`. The same rule applies to body lines: no column alignment with spaces; use ` - `. In demo mode the header starts with `DEMO | `.
+
+D24 (2026-11-25). Undo is a text countdown only (`Sending in 2`, `Sending in 1`), no image ring. Image refresh is about 800 ms, too slow for a 2 s animation.
+
+D25 (2026-11-25). Database is Postgres dialect only. Local dev and tests use PGlite (`drizzle-orm/pglite`) when `DATABASE_URL` is empty; production uses Postgres (Neon or Railway). No SQLite, so there is one schema and one migration set.
+
+D26 (2026-11-25). Eval seeds: 3 scheduling and 3 commitment cases are included. Targets stay 30 each (docs/09).
+
+D27 (2026-11-25). Even Hub CLIs. Global `npm install -g` failed with `EACCES` (system-owned npm prefix), so `@evenrealities/evenhub-cli` and `@evenrealities/evenhub-simulator` are root devDependencies, run with `npx evenhub ...` and `npx evenhub-simulator ...`.
+
 ## Risks
 
 | # | Risk | Likelihood | Impact | Mitigation |
@@ -35,7 +67,7 @@ D11. Postgres via Drizzle. Simple hosted options (Neon/Railway), works with one 
 | R3 | Latency above 3 s | Medium | Medium | Parallel Calendar fetch, day cache, fast model, keep-alive clients |
 | R4 | Google OAuth Testing-mode token expiry (7 days) during judging | High | Medium | Relink demo account on Nov 29; demo mode always available; clear relink message |
 | R5 | Android WebView suspension kills socket and mic | Medium | Medium | Resume logic, 120 s server session grace, demo on simulator/iOS |
-| R6 | Speaker attribution wrong (who owes whom) | Medium | Medium | Diarization + energy heuristic + SDK speakerRole hint; user can flip direction on Review (Should); wording-based direction in prompt |
+| R6 | Speaker attribution wrong (who owes whom) | Medium | Medium | Wording-based direction in prompt + SDK speakerRole hint if present; user flips direction on Review with menu item "Flip owner" (D22). No energy heuristic. |
 | R7 | Organizers consider Deepgram outside the track | Low | High | Ask early; fallback: phone-mic plus a Track 04 provider (OpenAI/ChatGPT transcription) behind the same STT interface |
 | R8 | Simulator differs from hardware (fonts, gestures) | Medium | Low | Keep text short, test on hardware if any team member has G2 |
 | R9 | Scope creep | High | High | Cut list in docs/08; Must items only until Day 3 end |
@@ -48,3 +80,8 @@ D11. Postgres via Drizzle. Simple hosted options (Neon/Railway), works with one 
 - Q2. Demo Google account acceptable for the video? Answer: (pending)
 - Q3. Exact `speakerRole` availability in SDK 0.0.16 `.d.ts`? Answer: (check on Day 1)
 - Q4. Exact field name for event type inside `textEvent`? Answer: (check on Day 1)
+- Q5. `package_id` is `app.hshk.handshake`, the reverse of a domain we do not own (D17). Keep it as a plain identifier or rename? Answer: (pending)
+- Q6. Does the `app.json` whitelist need a separate entry for the WebSocket origin (`ws://` / `wss://`), or does the `http(s)://` origin cover it? D17 whitelists only the origin of `VITE_API_BASE_URL`. Answer: (check in simulator on Day 1)
+- Q7. S4 SLOT OK puts the cursor on "Book" (tap books without invite). Hard rule 3 says defaults on confirm screens are the safe option. Move the cursor to "Skip"? Answer: (pending)
+- Q8. Flow C "two days later, 10 minutes before the follow-up with Omar": the booked follow-up is next Tuesday (6 days after a Wednesday start), and the deck is due Thursday. `advance {days: 2}` gives `1d late` but no Omar meeting within 60 minutes. Pick: advance to Tuesday (deck `5d late`), seed an extra Omar meeting, or let `/v1/demo/advance` accept a target time. Answer: (pending)
+- Q9. S0 PAIR line `1. Open  <host>/link` must fit about 42 characters. Railway subdomains can be long. Pick a short service name, or show the URL on its own line. Answer: (decide at deploy)

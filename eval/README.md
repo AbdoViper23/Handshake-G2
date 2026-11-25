@@ -2,8 +2,8 @@
 
 Labeled cases for the scheduling and commitment detectors. Format and metrics: see `docs/09-testing-and-eval.md`.
 
-- `cases/scheduling/` target 30 cases (6 seeds included).
-- `cases/commitments/` target 30 cases.
+- `cases/scheduling/` target 30 cases (3 seeds included).
+- `cases/commitments/` target 30 cases (3 seeds included).
 - `run.ts` (to implement) runs both detectors on every case, compares with `expected`, writes `results.json` and prints a markdown table for the README.
 
 Matching rules:

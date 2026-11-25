@@ -1,0 +1,106 @@
+# 13 - Demo Seed (single source of truth)
+
+This file defines every piece of demo data. The `DemoGoogleAdapter`, the demo user seed, `FakeStt`, the e2e test and the real demo Google account all follow it. Do not define demo data anywhere else (D12).
+
+## Time rules
+
+- All times are relative to "now" in **Asia/Dubai (+04:00)** at the moment of seeding (`POST /v1/demo/reset` or server start).
+- "Next Tuesday" and "next Thursday" mean that weekday in the **next calendar week** (weeks start Monday). This always matches the spoken "next week, Tuesday", whatever day the demo runs.
+- "Today", "yesterday" and "N days ago" are calendar days in Asia/Dubai.
+- The demo clock can be shifted with `POST /v1/demo/advance` (see below). Every server computation for the demo user (Home, lateness, verifier, detectors' NOW) uses the shifted clock.
+
+## Demo user
+
+| Field | Value |
+|---|---|
+| Name | Karim Hassan |
+| Email | karim@demo.handshake.local |
+| Role | Founder |
+| Time zone | Asia/Dubai |
+| `users.demo` | true |
+
+## People
+
+| Name | Email | Company |
+|---|---|---|
+| Omar Said | omar@acme.example | Acme |
+| Sara Ali | sara@acme.example | Acme |
+| Lina Farouk | lina@northwind.example | Northwind Capital |
+| Youssef Adel | youssef@gridline.example | Gridline |
+
+## Calendar (primary calendar of the demo user)
+
+| Title | When | Attendees | Notes |
+|---|---|---|---|
+| Coffee with Omar | now - 10 min to now + 50 min | Omar | Resolves the counterpart when Listen starts |
+| Acme sync with Sara | next Tuesday 14:30-15:30 | Sara | The conflict for a 15:00 proposal |
+| Prep: Acme sync | next Tuesday 14:00-14:30 | none | Blocks 14:00 so the alternatives are exactly 16:00 and 17:00 (see below) |
+| Team standup | every weekday 09:30-09:45 | none | Recurring |
+| Investor call - Lina | next Thursday 11:00-11:45 | Lina | |
+
+All events are opaque (`transparency` not set) and accepted.
+
+**Expected free alternatives for a 30-minute proposal at next Tuesday 15:00**, using the canonical rule in docs/06 (whole-hour candidates, 09:00-19:00, sorted by distance, ties to the later slot, max 2): `16:00` and `17:00`. Without "Prep: Acme sync", 14:00 would tie with 16:00 and appear second.
+
+## Drive files
+
+| Name | Modified | Sharing |
+|---|---|---|
+| Acme_deck_v3 | yesterday | anyone with the link can view |
+| Acme_pricing_2026 | 8 days ago | private |
+| Northwind_model_v2 | 2 days ago | private |
+
+A name search for the deck promise (`deck` or `Acme`) returns `Acme_deck_v3` first, then `Acme_pricing_2026` (swipe on S7).
+
+## Pre-existing ledger
+
+| Direction | Person | Action / object | Due | Status | Created | Notes |
+|---|---|---|---|---|---|---|
+| user_owes | Lina | send / updated model | today | open | 6 days ago | Shows as `due today` |
+| counterpart_owes | Youssef | make / intro to Noor | none | open | 3 days ago | |
+| user_owes | Omar | send / Acme pricing | 8 days ago | kept | 8 days ago | Kept 7 days ago, demo evidence link |
+
+Keep rate with Omar before the demo: **1/1**. After the deck is captured: 1/2. After the deck is closed: **2/2**.
+
+## Scripted demo conversation
+
+Used by `FakeStt` (demo mode without `DEEPGRAM_API_KEY`) and by the e2e test. `FakeStt` emits diarization labels in order of first appearance, as Deepgram would: Omar speaks first, so **Omar is `S0` and Karim is `S1`**. This deliberately tests that nothing assumes `S0` is the user (D22).
+
+| # | Speaker | Label | Utterance |
+|---|---|---|---|
+| 1 | Omar | S0 | "Can we follow up next week, Tuesday at three?" |
+| 2 | Karim | S1 | "Tuesday at three works for me." |
+| 3 | Karim | S1 | "Actually four is better, let's do four." |
+| 4 | Karim | S1 | "I'll send you the deck by Thursday." |
+| 5 | Omar | S0 | "Great, and I'll introduce you to Sara from our ops team." |
+
+Expected results (the e2e test asserts these):
+1. After utterance 1 or 2: one ConflictCard for next Tuesday 15:00. Busy line: `Acme sync with Sara 2:30-3:30`. Options in order: `Free: 4:00 PM`, `Free: 5:00 PM`, `Book 3:00 anyway + note to Sara`, `Keep Sara, skip`. Cursor on `Free: 4:00 PM`. Only one card, because of the same-slot dedupe.
+2. The test taps `Free: 4:00 PM`: a 30-minute event with Omar is created at next Tuesday 16:00 with `sendUpdates: 'none'`.
+3. Utterance 3: no new card, because a meeting at 16:00 is already booked in this session.
+4. Utterance 4: commitment `user_owes`, `send` / `deck`, due this coming Thursday.
+5. Utterance 5: commitment `counterpart_owes`, `introduce` / `intro to Sara`, no due date.
+6. End session: Review shows 3 items, all checked: `Meet Tue 4:00 PM (send invite)`, `You owe: deck by Thu`, `Omar owes: intro to Sara`.
+
+## Demo-only endpoints
+
+Available only when `DEMO_ENABLED=true` **and** the bearer token belongs to the demo user. Any other caller gets `403`. They never touch a real Google account.
+
+| Method | Path | Body | Effect |
+|---|---|---|---|
+| POST | `/v1/demo/advance` | `{ days: number }` | Moves the demo clock forward by `days` (used for the "two days later" scene). Cumulative until reset. |
+| POST | `/v1/demo/inject-email` | `{ from, subject, snippet }` | Adds a message to the demo inbox, dated at the demo clock's now. Used to show Omar keeping the intro promise. The verifier picks it up on its next run or on `POST /v1/verify/run`. |
+| POST | `/v1/demo/reset` | none | Deletes all demo-user data, restores this seed, and re-anchors times to the real now. Clears the clock offset. |
+
+Example inject for the verify scene:
+```json
+{ "from": "omar@acme.example", "subject": "Intro: Karim <> Sara", "snippet": "Karim, meet Sara, who runs ops at Acme. Sara, Karim is the founder I mentioned..." }
+```
+
+## "Two days later" scene (OPEN, see docs/12 Q8)
+
+`days: 2` from a Wednesday start lands on Friday. The deck (due Thursday) then reads `1d late`. But the booked follow-up with Omar is next Tuesday, so it is not "within 60 minutes" on Friday. docs/02 Flow C assumes both. This is not decided yet.
+
+## Real demo Google account
+
+The same data is created by hand in a real Google account for live-mode recording. Use team-controlled inboxes instead of the `.example` addresses so invites and emails can be shown arriving. Keep those real addresses out of git.

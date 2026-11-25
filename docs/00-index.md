@@ -17,6 +17,7 @@ Handshake is an Even Realities G2 app for the "Heads Up" hackathon (Track 04, AI
 | `10-demo-and-submission.md` | Video script, README structure, feature requests, checklist. |
 | `11-security-privacy.md` | Any data handling. |
 | `12-decisions-and-risks.md` | Before changing a decision; to log a new one. |
+| `13-demo-seed.md` | Any demo data: seed user, people, calendar, Drive, ledger, scripted conversation, demo-only endpoints. |
 | `STATUS.md` | Daily progress log. |
 | `../KICKOFF_PROMPT.md` | Prompts to paste into Claude Code, in order. |
-| `../SECRETS.local.md` | Humans only. Gitignored. Account setup checklist. |
+| `../SECRETS.local.md` | Humans only. Gitignored. Account setup checklist. Demo data is in `13-demo-seed.md`, not here. |

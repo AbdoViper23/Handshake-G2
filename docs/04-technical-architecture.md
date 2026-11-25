@@ -25,7 +25,7 @@
 
 Principles:
 - The glasses app is a thin client: renders screens, captures input and PCM, persists UI state. All logic that touches Google, STT or Claude runs on the server.
-- One server origin (for example `https://api.hshk.app`) is the only whitelisted network origin in `app.json`.
+- `PUBLIC_BASE_URL` (for example a Railway subdomain; we own no domain) is the single origin for the REST API, the WebSocket and the companion web pages. It is the only whitelisted network origin in `app.json`. `scripts/write-app-json.ts` writes that whitelist at build time from `VITE_API_BASE_URL`, so it never drifts.
 - The server is stateless except for Postgres and in-memory live sessions (one per connected device).
 
 ## Monorepo packages
@@ -41,7 +41,7 @@ Principles:
 
 Google sign-in cannot run in the WebView, and there is no system-browser deep link yet. Flow:
 
-1. Glasses: `POST /v1/pair/start` -> `{ pairId, code: "482913", expiresAt }`. Show code and `hshk.app/link`.
+1. Glasses: `POST /v1/pair/start` -> `{ pairId, code: "482913", expiresAt }`. Show code and `<host of PUBLIC_BASE_URL>/link`.
 2. User opens `/link` on phone or laptop, clicks "Sign in with Google" (OAuth 2.0 web server flow, `access_type=offline`, `prompt=consent`), returns to `/link?step=code`, types the 6-digit code.
 3. Server: `POST /v1/pair/claim { code }` (cookie session of the web user) binds `pairId` to the user and mints a device token (random 32 bytes, stored hashed).
 4. Glasses poll `GET /v1/pair/status?pairId=...` every 2 s. On success they receive `{ deviceToken }` and store it with `bridge.setLocalStorage('hs.deviceToken', token)` (also mirrored in `localStorage`).
@@ -109,6 +109,9 @@ All JSON. Auth: `Authorization: Bearer <deviceToken>` unless noted. CORS: allow 
 | GET | `/v1/oauth/google/start` | web. Redirect to Google consent. |
 | GET | `/v1/oauth/google/callback` | web. Exchange code, store refresh token (encrypted). |
 | POST | `/v1/demo/session` | no auth. Demo device token. |
+| POST | `/v1/demo/advance` | demo user only. `{days}` shifts the demo clock (docs/13). |
+| POST | `/v1/demo/inject-email` | demo user only. `{from, subject, snippet}` adds a demo inbox message (docs/13). |
+| POST | `/v1/demo/reset` | demo user only. Restores the seed (docs/13). |
 | GET | `/v1/home` | Next meeting (60 min window), its attendees' open loops, counts. |
 | GET | `/v1/people/:id` | Person card. |
 | GET | `/v1/people/recent` | Recent counterparts for session picker. |
@@ -125,8 +128,10 @@ All JSON. Auth: `Authorization: Bearer <deviceToken>` unless noted. CORS: allow 
 
 ## Data model (Drizzle, Postgres)
 
+Postgres dialect only. Production: Postgres (Neon or Railway). Local dev and tests: PGlite (`drizzle-orm/pglite`) when `DATABASE_URL` is empty (D25).
+
 ```
-users            id uuid pk, email text unique, name text, tz text default 'Africa/Cairo',
+users            id uuid pk, email text unique, name text, tz text (from the primary Google calendar; fallback DEFAULT_TZ=Asia/Dubai),
                  google_refresh_token_enc text, google_scopes text[], created_at, demo bool
 devices          id uuid pk, user_id fk, token_hash text unique, created_at, last_seen_at
 pairings         id uuid pk, code char(6) unique, user_id fk null, device_id fk null,
@@ -161,7 +166,8 @@ src/main.ts          boot: waitForEvenAppBridge -> createStartUpPageContainer (P
                      -> subscribe onEvenHubEvent -> router.dispatch(event)
 src/bridge/          EvenBridge interface; RealBridge (SDK); MockBridge (browser preview, keyboard input)
 src/router.ts        screen stack; each screen implements { render(): PageSpec; onInput(e); onCard(c) }
-src/ui/layout.ts     builds the 3-container PageSpec; fit(text, maxChars); padRight for header times
+src/ui/layout.ts     builds the 3-container PageSpec; fit(text, maxChars); header(parts) joins
+                     left-aligned parts with ' | ' (no right alignment: proportional font, D23)
 src/net/api.ts       fetch wrapper with timeout 8 s, bearer token, typed responses (zod)
 src/net/live.ts      WebSocket client: hello, binary PCM, JSON messages, reconnect with backoff
 src/audio/mic.ts     start(source), stop(), onChunk(cb); enforces max note length 30 s
@@ -169,18 +175,18 @@ src/state/store.ts   app state; persist keys via bridge.setLocalStorage: deviceT
                      lastHome, pendingReview
 ```
 
-Input normalization: map SDK events to `{type:'tap'|'double'|'up'|'down'|'holdStart'|'holdEnd'|'menu', itemId?}`. Treat CLICK value `undefined` as tap. Long press arrives on `sysEvent`, the rest on `textEvent` of the body container.
+Input normalization: map SDK events to `{type:'tap'|'double'|'up'|'down'|'holdStart'|'holdEnd'|'menu', itemId?}`. Treat CLICK value `undefined` as tap. Long press arrives on `sysEvent`, the rest on `textEvent` of the body container. On Home and Person, `holdStart` is emitted only after a 400 ms debounce; a `menuItemClickEvent`, a FOREGROUND_ENTER (4) or a release inside that window cancels it (D16).
 
-Resume: on any `FOREGROUND_ENTER_EVENT` (4) or app relaunch, rebuild the current screen from persisted state, re-open the live socket if a session was live, re-arm the mic with the same source.
+Resume: never rebuild or re-arm the mic on FOREGROUND_ENTER (4) or FOREGROUND_EXIT (5), because they also fire around the contextual menu (D15). Detect resume with `document.visibilitychange` (becoming visible), the live WebSocket closing, and cold boot. On resume: rebuild the current screen from persisted state, re-open the live socket if a session was live, re-arm the mic with the same source.
 
 ## Deployment
 
 - Server: Railway, Render or Fly. One instance, Node 20, `PORT` from env, HTTPS by platform.
 - DB: Neon Postgres (free tier) or Railway Postgres.
 - Companion web: served by the server under `/` (static build), so OAuth redirect URI is on the same origin.
-- Domain: any HTTPS domain; set `PUBLIC_BASE_URL` and add it to `app.json` whitelist and Google OAuth redirect URIs.
+- Domain: we own no domain. Use the platform's HTTPS subdomain (for example Railway) as `PUBLIC_BASE_URL`. Set `VITE_API_BASE_URL` and `VITE_WS_URL` to the same origin and rebuild, so `scripts/write-app-json.ts` updates the whitelist. Add `${PUBLIC_BASE_URL}/v1/oauth/google/callback` to the Google OAuth redirect URIs and set `GOOGLE_REDIRECT_URI` to it.
 - For local device testing, glasses dev server runs on the laptop LAN IP (`evenhub qr --url http://<lan-ip>:5173`) and the server can be on localhost via the LAN IP (add `http://<lan-ip>:8787` to the dev whitelist only).
 
 ## Configuration (env)
 
-See `.env.example`. Required in production: `DATABASE_URL`, `PUBLIC_BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ANTHROPIC_API_KEY`, `DEEPGRAM_API_KEY`, `TOKEN_ENC_KEY`, `SESSION_SECRET`. Optional: `NOTION_TOKEN`, `NOTION_DATABASE_ID`, `CLAUDE_FAST_MODEL`, `CLAUDE_SMART_MODEL`, `DEMO_ENABLED`.
+See `.env.example`. Required in production: `DATABASE_URL`, `PUBLIC_BASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `ANTHROPIC_API_KEY`, `DEEPGRAM_API_KEY`, `TOKEN_ENC_KEY`, `SESSION_SECRET`. Optional: `NODE_ENV`, `PORT` (8787), `DEFAULT_TZ` (Asia/Dubai), `DEMO_ENABLED`, `CLAUDE_FAST_MODEL`, `CLAUDE_SMART_MODEL`, `DEEPGRAM_MODEL` (nova-3), `NOTION_TOKEN`, `NOTION_DATABASE_ID`. An empty `DATABASE_URL` means local PGlite. Glasses build (public values, baked into the client): `VITE_API_BASE_URL`, `VITE_WS_URL`.

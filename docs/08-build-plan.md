@@ -23,14 +23,15 @@ Goal: in the simulator, Home renders from the server, Listen streams mic audio t
 
 - [C] pnpm monorepo, TS config, eslint/prettier, vitest, `.env.example`, `.gitignore` (include `.env`, `SECRETS.local.md`).
 - [C] `packages/shared`: zod schemas for REST payloads, `LiveClientMsg`, `LiveServerMsg`, `Card` union (`conflict`, `slot_ok`, `status`), `ReviewItem`.
-- [C] Fastify server: `/healthz`, CORS + OPTIONS, request ids, config validation, Drizzle schema and first migration, demo user seed.
+- [C] Fastify server: `/healthz`, CORS + OPTIONS, request ids, config validation, Drizzle schema and first migration (Postgres dialect; PGlite when `DATABASE_URL` is empty), demo user seed from `docs/13-demo-seed.md`.
 - [C] Pairing endpoints and device tokens; demo session endpoint.
-- [A] Scaffold `apps/glasses` from the official `asr` template. Write `app.json` (`package_id: app.hshk.handshake`, `edition: 202601`, permissions: network + g2-microphone).
+- [A] Scaffold `apps/glasses` from the official `asr` template. Write `app.json` (`package_id: app.hshk.handshake`, `edition: 202601`, permissions: network + g2-microphone). `scripts/write-app-json.ts` writes the network whitelist from `VITE_API_BASE_URL`.
 - [A] Bridge wrapper, input normalizer, router, 3-container layout helper, screens S0 PAIR, S1 HOME (static), S2 LIVE.
 - [A] Root double tap calls `shutDownPageContainer(1)`. Contextual menu wired.
+- [A] Verify in the `.d.ts` and simulator, then log in docs/12: meaning of events 4/5 (D15), long press vs menu event sequence (D16), `speakerRole` presence (D22).
 - [B] Deepgram live proxy: WebSocket route `/v1/live`, `hello` auth, binary PCM forward, transcripts back to client (throttled).
 - [B] Local script: stream a WAV file (16 kHz mono) to `/v1/live` for testing without the simulator.
-- [D] Create the demo Google account. Seed Calendar with: a "Coffee with Omar" event now-ish, "Acme sync with Sara" Tue 2:30-3:30, other events. Create Drive file "Acme_deck_v3" shared by link.
+- [D] Create the demo Google account and seed it exactly as `docs/13-demo-seed.md` (calendar, Drive files, people).
 
 Done when: simulator shows Home; Listen shows `REC` and live transcript text from the laptop mic; double tap shows the exit dialog.
 
@@ -39,7 +40,7 @@ Done when: simulator shows Home; Listen shows `REC` and live transcript text fro
 Goal: say "Tuesday at three works" in the simulator and get a correct CONFLICT card with free alternatives in under 3 s.
 
 - [C] Google OAuth web flow and `/link` page (Sign in with Google, code entry). Encrypted refresh token storage.
-- [C] Calendar service: now-event and counterpart resolution, slot check, day free-gap computation, create event (no invites), patch to send invites. `DemoGoogleAdapter` with the same interface.
+- [C] Calendar service: now-event and counterpart resolution, slot check, day free-gap computation, create event (no invites), patch to send invites. `DemoGoogleAdapter` with the same interface, seeded from `docs/13-demo-seed.md`. Demo-only endpoints `/v1/demo/advance`, `/v1/demo/inject-email`, `/v1/demo/reset` (docs/13).
 - [B] chrono-node pre-filter, scheduling detector prompt and tool, decision rule, dedupe, card builder, latency logging.
 - [B] Start eval set: 20 scheduling transcripts (see docs/09).
 - [A] Screens S3 CONFLICT, S3b toast, S4 SLOT OK; card handling from the socket; option selection sends `action`; toast results.
@@ -56,7 +57,7 @@ Goal: end a session and save promises; close a promise with a real Gmail send.
 - [B] Eval set: 20 commitment transcripts; first eval run with numbers.
 - [C] Session commit endpoint: write promises, meetings, send invites, reminder events. Home endpoint with next meeting and open loops. Person endpoint.
 - [C] Close flow: Drive candidate search, `draft_email` call, Gmail draft create, send, delete.
-- [A] Screens S5 REVIEW, S6 PERSON, S7 CLOSE, S8 UNDO (2 s countdown, tap cancels), S10 RECEIPT, S9 QUICK NOTE (hold to talk, release to process).
+- [A] Screens S5 REVIEW, S6 PERSON, S7 CLOSE, S8 UNDO (text countdown `Sending in 2` / `Sending in 1`, tap cancels), S10 RECEIPT, S9 QUICK NOTE (hold to talk, release to process).
 - [D] Write README draft, privacy page text, 5 feature requests draft.
 
 Done when: flows B, C and D in docs/02 work end to end with the live demo Google account. No email can be sent without a hold plus 2 s.
@@ -102,6 +103,6 @@ Done when: demo script runs cleanly 3 times in a row on the deployed server; eva
 1. Notion mirror.
 2. Ask (S11).
 3. Browser preview.
-4. Alternative free slots in the conflict card (keep only "Book" and "Keep existing").
+4. Alternative free slots in the conflict card (keep only "Book anyway + note" and "Keep existing", with the cursor on "Keep existing").
 5. Verifier for `counterpart_owes` (keep `user_owes`).
 Never cut: conflict card, review and save, close with hold and undo, demo mode, root exit contract, README eval numbers.

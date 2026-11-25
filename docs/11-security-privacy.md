@@ -27,7 +27,7 @@ Business potential and safety is 10% of the score, and the Even Realities brand 
 ## Third parties
 
 - Google APIs (Calendar, Gmail, Drive): user data, under Google API Services User Data Policy. Use data only for the user-facing features described. No ads, no transfer, no human reading.
-- Deepgram: audio for transcription. Set `mip_opt_out=true` on requests to opt out of model improvement if available on our plan.
+- Deepgram: audio for transcription. Every request sets `mip_opt_out=true` (docs/06) to opt out of model improvement.
 - Anthropic: transcript snippets, promise text, email subjects/snippets for classification and drafting. API data is not used for training by default.
 
 ## Threats and mitigations

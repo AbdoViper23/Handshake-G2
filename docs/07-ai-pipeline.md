@@ -5,10 +5,11 @@ All prompts live in `apps/server/src/ai/prompts/*.ts` as exported template funct
 ## Inputs common to all prompts
 
 ```
-NOW: 2026-11-25T15:52:00+02:00 (Wednesday)   // in user tz
-USER: Karim Hassan <karim@example.com>
-COUNTERPART: Omar Said <omar@acme.com>, Acme   // may be "unknown"
-TRANSCRIPT (latest last, speakers diarized; S0 is likely the USER):
+NOW: 2026-11-25T15:52:00+04:00 (Wednesday)   // in user tz (demo user: Asia/Dubai)
+USER: Karim Hassan <karim@demo.handshake.local>
+COUNTERPART: Omar Said <omar@acme.example>, Acme   // may be "unknown"
+SPEAKER_HINT: S1 is likely the USER (from SDK speakerRole; omit this line when unavailable)
+TRANSCRIPT (latest last; S0/S1 are diarization labels, not identities):
 [S1] Can we follow up next week?
 [S0] Sure, Tuesday at three works for me.
 ```
@@ -44,7 +45,8 @@ System prompt (summary, write it fully in code):
 
 Decision rule (server):
 - `status in [proposed, agreed]` and `confidence >= 0.75` and `start_iso` present -> run Calendar check.
-- Dedupe: ignore if a card for the same slot (same start within 15 min) was shown in this session in the last 5 minutes.
+- Dedupe: ignore if a card for the same slot (same start within 15 min) was shown in this session in the last 5 minutes, or if a meeting at that slot was already booked in this session.
+- Conflict card options and default highlight: docs/03 S3 (cursor starts on the first free alternative, D14). Free alternatives: canonical rule in docs/06 (D20).
 - Conflict -> ConflictCard. Free -> SlotOkCard (only for `agreed`; for `proposed` free slots stay silent and go to Review).
 
 ## 2. Commitment detector (live, fast model)
@@ -82,14 +84,30 @@ Tool `report_commitments`:
 Prompt rules:
 - A commitment is a first-person promise to do something for the other person or a clear agreement that one side will deliver something ("I'll send", "I will intro you", "let me get back to you by Friday", "you'll share the numbers?" "yes I will").
 - Not commitments: opinions, hypotheticals ("we could"), past actions, tasks for third parties, pleasantries ("let's keep in touch").
-- Direction: who must act. If the speaker label is uncertain, use the wording ("I'll" from S0 -> user_owes) and lower confidence.
+- Direction: who must act. Decide from the wording ("I'll" / "I will" / "let me" from the user -> user_owes; "you'll" / "he'll" / "she'll" about the counterpart, or a promise the counterpart makes -> counterpart_owes). Speaker labels are diarization indices, not identities: never assume S0 is the user. Use SPEAKER_HINT only as a hint. When unsure, lower confidence; the user fixes direction on Review with "Flip owner" (D22).
 - Keep `object` concrete enough to search Drive or Gmail (prefer "pitch deck" over "it").
 
 Merge: items with the same `dedupe_key` and direction are merged, keeping the highest confidence and the latest due date mentioned.
 
 ## 3. Final session extraction (smart model)
 
-On End session, run once over the full session transcript (max about 15 minutes of text) with both tools available (`report_scheduling_list`, `report_commitments`) and the live-detected items as hints. Output becomes the Review list (max 5 items, meetings first, then `user_owes`, then `counterpart_owes`, each sorted by confidence). Items below 0.5 are dropped. Items 0.5-0.7 are shown unchecked with `?`.
+On End session, run once over the full session transcript (max about 15 minutes of text) with both tools available (`report_scheduling_list`, `report_commitments`) and the live-detected items as hints.
+
+Tool `report_scheduling_list` (D21) reuses the `report_scheduling` object above as its item schema:
+```json
+{
+  "type": "object",
+  "properties": {
+    "meetings": {
+      "type": "array",
+      "maxItems": 3,
+      "items": { "$ref": "#/definitions/report_scheduling" }
+    }
+  },
+  "required": ["meetings"]
+}
+```
+In code, build it from the same zod schema as `report_scheduling` (`z.object({ meetings: z.array(ReportScheduling).max(3) })`); `$ref` above is notation only. Meetings already booked live keep their calendar event id. A queued reschedule draft from S3 ("Book anyway + note") is added to Review as its own item. Output becomes the Review list (max 5 items, meetings first, then `user_owes`, then `counterpart_owes`, each sorted by confidence). Items below 0.5 are dropped. Items 0.5-0.7 are shown unchecked with `?`.
 
 Quick Note uses the same extraction, with the note text framed as "USER dictating a summary of a conversation that already happened".
 

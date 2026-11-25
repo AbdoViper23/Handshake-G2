@@ -22,7 +22,7 @@ Then:
 Implement the Day 1 tasks for role C from docs/08-build-plan.md:
 - pnpm monorepo per the layout in CLAUDE.md (apps/glasses, apps/server, apps/web, packages/shared), strict TypeScript, eslint, prettier, vitest, root scripts (dev, test, eval, build).
 - packages/shared: zod schemas and types for the REST API and live socket messages described in docs/04, and the Card and ReviewItem types used by docs/03.
-- apps/server: Fastify with @fastify/cors (handle OPTIONS preflight, allow Authorization header), request ids, config.ts validating env with zod (fail fast naming the variable, but allow DEMO_ENABLED to run without Google, Anthropic or Deepgram keys), Drizzle schema exactly as docs/04 with the first migration, /healthz, pairing endpoints, device tokens (store only a hash), POST /v1/demo/session with a seeded demo user.
+- apps/server: Fastify with @fastify/cors (handle OPTIONS preflight, allow Authorization header), request ids, config.ts validating env with zod (fail fast naming the variable, but allow DEMO_ENABLED to run without Google, Anthropic or Deepgram keys), Drizzle schema exactly as docs/04 with the first migration, /healthz, pairing endpoints, device tokens (store only a hash), POST /v1/demo/session with the demo user seeded per docs/13-demo-seed.md. Database: Postgres dialect only, PGlite (drizzle-orm/pglite) when DATABASE_URL is empty.
 - A DemoGoogleAdapter interface stub (implemented on Day 2).
 - Unit tests for pairing code expiry and token hashing.
 Commit in small steps with clear messages. At the end, print how to run it and what is left for Day 2.
@@ -34,7 +34,7 @@ Commit in small steps with clear messages. At the end, print how to run it and w
 Implement the Day 1 tasks for role A from docs/08-build-plan.md.
 - Scaffold apps/glasses from the official template: npx degit even-realities/evenhub-templates/asr apps/glasses. Record this in README under "What existed before Nov 23".
 - Read node_modules/@evenrealities/even_hub_sdk type definitions and resolve every VERIFY item in docs/05 (event type field name in textEvent, speakerRole presence, list container fields, border radius spelling). Update docs/05 and docs/12 open questions with what you found.
-- Write app.json per docs/05 (package_id app.hshk.handshake, edition 202601, name Handshake, version 0.1.0, min_sdk_version matching the installed SDK, entrypoint index.html, permissions network and g2-microphone only, supported_languages en). Whitelist the dev server origin from VITE_API_BASE_URL.
+- Write app.json per docs/05 (package_id app.hshk.handshake, edition 202601, name Handshake, version 0.1.0, min_sdk_version matching the installed SDK, entrypoint index.html, permissions network and g2-microphone only, supported_languages en). Generate the network whitelist with scripts/write-app-json.ts from VITE_API_BASE_URL (docs/12 D17).
 - Build src/bridge (typed wrapper over the SDK plus a MockBridge with the same interface), src/router.ts, src/ui/layout.ts (3-container layout from docs/03), input normalizer (treat CLICK undefined as tap; long press on sysEvent), and screens S0 PAIR, S1 HOME (static data first), S2 LIVE.
 - Root double tap calls shutDownPageContainer(1). Contextual menu items from docs/03, re-sent on every rebuild.
 - Mic: audioControl(true, AudioInputSource.Glasses) on Listen, forward audioEvent.audioPcm to the live socket client as binary frames, stop on End.
@@ -51,16 +51,16 @@ Implement the Day 1 tasks for role B from docs/08-build-plan.md and docs/06 (Dee
 - Send throttled transcript messages to the client (max 2 per second). KeepAlive every 5 s when idle, CloseStream on end. Session grace of 120 s on disconnect.
 - Utterance assembler: join is_final segments until speech_final or UtteranceEnd; emit utterances with speaker labels.
 - scripts/stream-wav.ts: streams a 16 kHz mono WAV file to /v1/live in 100 ms chunks for testing without the simulator.
-- In demo mode without DEEPGRAM_API_KEY, use a FakeStt that emits scripted utterances from eval/cases so the full pipeline can run offline.
+- In demo mode without DEEPGRAM_API_KEY, use a FakeStt that emits the scripted demo conversation from docs/13-demo-seed.md (and eval/cases transcripts) so the full pipeline can run offline.
 - Unit tests for the utterance assembler.
 ```
 
 ## Prompt 4 - Day 2 conflict check (all roles, after Day 1 merges)
 
 ```
-Implement Day 2 from docs/08-build-plan.md end to end: Google OAuth web flow and the /link page (apps/web), encrypted refresh tokens, the Calendar service from docs/06 (now-event counterpart resolution, slot conflict check, free-gap alternatives, create event with sendUpdates none, patch to send invites), the DemoGoogleAdapter with seeded events from SECRETS checklist item 9 (Coffee with Omar now, Acme sync with Sara Tuesday 2:30-3:30 PM), the scheduling detector exactly as docs/07 (chrono-node pre-filter, Claude fast model forced tool call, zod validation, thresholds, dedupe, parallel day fetch, latency logging), and glasses screens S3 CONFLICT, S3b toast and S4 SLOT OK from docs/03 with option actions over the socket.
+Implement Day 2 from docs/08-build-plan.md end to end: Google OAuth web flow and the /link page (apps/web), encrypted refresh tokens, the Calendar service from docs/06 (now-event counterpart resolution, slot conflict check, free-gap alternatives, create event with sendUpdates none, patch to send invites), the DemoGoogleAdapter seeded exactly per docs/13-demo-seed.md (plus the demo-only endpoints advance, inject-email, reset), the scheduling detector exactly as docs/07 (chrono-node pre-filter, Claude fast model forced tool call, zod validation, thresholds, dedupe, parallel day fetch, latency logging), and glasses screens S3 CONFLICT, S3b toast and S4 SLOT OK from docs/03 with option actions over the socket.
 Add the 20 scheduling eval cases described in docs/09 and a first version of eval/run.ts.
-Definition of done: saying "Tuesday at three works for me" in the simulator shows the conflict card with two free alternatives in under 3 seconds in demo mode and with the real demo Google account. Report measured latency.
+Definition of done: saying "Tuesday at three works for me" in the simulator shows the conflict card with Free 4:00 PM and Free 5:00 PM (cursor on 4:00) in under 3 seconds in demo mode and with the real demo Google account. Report measured latency.
 ```
 
 ## Prompt 5 - Day 3 promises, review, close

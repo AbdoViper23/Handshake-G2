@@ -43,23 +43,27 @@ M2. **Live Session ("Listen")**
 M3. **Live Conflict Check** (the headline feature)
 - When the conversation agrees or proposes a meeting time, the server checks Google Calendar for that slot.
 - If free: a small confirmation card "Book Omar Tue 3:00 PM? Tap to book." (no interruption beyond one card).
-- If busy: a conflict card shows the existing event and choices:
-  - Tap: book the new meeting and draft a reschedule email for the conflicting one.
-  - Swipe: cycle alternative free slots near the proposed time (computed from free/busy), so the user can propose one aloud.
-  - Double tap: dismiss (keep existing, do nothing).
+- If busy: a conflict card shows the existing event and a short option list. docs/03 S3 is the source of truth for layout and gestures: swipe moves the highlight, tap chooses the highlighted option, double tap dismisses (keep existing, do nothing). Fixed order:
+  1. Free alternative 1. **Default highlight: the cursor never starts on a double-booking.**
+  2. Free alternative 2.
+  3. "Book <time> anyway + note to <conflicting attendee>": creates the new event (`sendUpdates: 'none'`) and queues a minimal reschedule draft for the conflicting attendee. The draft appears in Review as its own item and is never sent automatically.
+  4. "Keep <existing>, skip".
+- Free alternatives follow the canonical rule in docs/06: same day, working hours 09:00-19:00 in user tz, same duration, sorted by distance from the proposed time, max 2. The user can propose one aloud.
+- M3 includes only this minimal queued draft. The fuller reschedule assistant with suggested slots stays C1.
 - Booking creates the Calendar event (with the counterpart as attendee if their email is known). Invitations are sent only after the user confirms on the review screen (see M5). Default: event created without sending invites; invites go out on explicit confirm.
 - Target latency from end of utterance to card: under 3 seconds.
 
 M4. **Promise capture**
 - Commitments are extracted in both directions: `user_owes` and `counterpart_owes`, with action, object, due date (resolved to ISO when possible), confidence and the source quote.
 - Low-confidence items are kept as "suggested" until confirmed.
+- Direction comes from the wording ("I'll" vs "you'll"/"he'll") and the SDK `speakerRole` hint if it exists. Diarization labels are not identities. The user fixes direction on Review with menu item "Flip owner".
 
 M5. **Session Review**
 - On session end, a review card lists detected promises and meetings (max 5, most confident first). Tap toggles keep/drop for the highlighted item, swipe moves, long press confirms all kept items.
 - Confirmed promises go to the ledger. Due dates create a Calendar reminder event for the user (optional per item, default on for `user_owes` with a due date).
 
 M6. **Quick Note** (works without a live session)
-- Long press anywhere on Home: record while held. The user says one or two sentences after a conversation ("Met Omar from Acme, promised the deck Thursday, he will intro me to Sara"). Same extraction, same review card.
+- Long press anywhere on Home (after a 400 ms debounce that cancels if the system menu opens), or menu item "Quick note": record while held. The user says one or two sentences after a conversation ("Met Omar from Acme, promised the deck Thursday, he will intro me to Sara"). Same extraction, same review card.
 
 M7. **Person Card and right-moment surfacing**
 - Home shows the next meeting within 60 minutes and the open loops with its attendees.
@@ -68,7 +72,7 @@ M7. **Person Card and right-moment surfacing**
 M8. **One-tap Close**
 - From a `user_owes` item: the server finds the most relevant Drive file (by keywords from the promise, most recently modified, owned by user) and drafts a Gmail to the counterpart with the Drive link and a short AI-written body.
 - The lens shows the actual recipient, subject, first line and file name (not an AI summary of them).
-- Long press sends. A 2-second undo ring follows; tap during it cancels. Then a receipt: "Sent to omar@acme.com - deck_v3 - promise closed - kept 7/8".
+- Long press sends. A 2-second text countdown follows ("Sending in 2", "Sending in 1"); tap during it cancels. Then a receipt: "Sent to omar@acme.example - Acme_deck_v3 - promise kept - kept 2/2".
 
 M9. **Auto-verify**
 - A server job checks Gmail for evidence: `user_owes` items look in Sent to the counterpart after creation; `counterpart_owes` items look in Inbox from the counterpart. Claude judges whether the email fulfills the promise. Fulfilled items close with an evidence link.
@@ -76,7 +80,7 @@ M9. **Auto-verify**
 
 M10. **Root exit contract and settings menu**
 - Double tap on Home calls `shutDownPageContainer(1)`.
-- Contextual menu: Start session, End session, Quick note, Demo mode on/off, Unlink account.
+- Contextual menu: Start session, End session, Quick note, Demo mode on/off, Unlink account, and Flip owner (Review only). See docs/03.
 
 ### Should have (if Must is done by end of Day 3)
 
@@ -103,25 +107,25 @@ C3. Attach the Drive file bytes instead of a link (needs `drive.readonly`).
 
 ### Flow A - Conflict in conversation (demo hero)
 1. Karim meets Omar for coffee. Calendar event "Coffee with Omar" is now; Omar is an attendee.
-2. Karim opens Handshake, taps Listen. Header: `REC  Omar (Acme)`.
-3. Omar: "Can we follow up Tuesday at three?" Karim: "Tuesday at three works."
-4. Within 3 seconds the lens shows: `CONFLICT Tue 3:00 PM` / `Busy: Sara - Acme sync 2:30-3:30` / `Tap: book Omar, move Sara` / `Swipe: free 4:00 or 5:00`.
-5. Karim swipes once, sees `4:00 PM free`, says to Omar "Actually 4 is better", taps.
+2. Karim opens Handshake, taps Listen. Header: `REC 00:05 | Omar (Acme)`.
+3. Omar: "Can we follow up next week, Tuesday at three?" Karim: "Tuesday at three works for me." (Scripted dialogue: docs/13.)
+4. Within 3 seconds the lens shows `CONFLICT | Tue 3:00 PM` / `Busy: Sara - Acme sync 2:30-3:30` and the options `Free: 4:00 PM` (highlighted), `Free: 5:00 PM`, `Book 3:00 anyway + note to Sara`, `Keep Sara, skip`.
+5. Karim sees `Free: 4:00 PM` already highlighted, says to Omar "Actually four is better, let's do four.", and taps.
 6. Card: `Booked Tue 4:00 PM with Omar (invite on review)`.
 
 ### Flow B - Promise capture and review
-1. During the same talk Karim says "I'll send you the deck by Thursday." Omar says "I'll introduce you to Sara."
+1. During the same talk Karim says "I'll send you the deck by Thursday." Omar says "Great, and I'll introduce you to Sara from our ops team."
 2. Karim taps End. Review card shows 3 items: meeting Tue 4:00, `You owe: deck by Thu`, `Omar owes: intro to Sara`.
 3. Long press confirms. Invite to Omar is sent, promises saved, Thursday reminder created.
 
 ### Flow C - Right moment
-1. Two days later, 10 minutes before "Acme follow-up" with Omar, Karim opens Handshake.
-2. Home: `NEXT 4:00 PM Omar (Acme)` / `You owe: deck - 1 day late` / `Omar owes: intro to Sara`.
+1. Two days later, 10 minutes before "Acme follow-up" with Omar, Karim opens Handshake. (Timing of this scene is open: docs/12 Q8.)
+2. Home: `NEXT 4:00 PM - Omar (Acme)` / `You owe: deck - 1d late` / `Omar owes: intro to Sara`.
 3. Tap opens the Close flow.
 
 ### Flow D - Close
-1. Lens: `To: omar@acme.com` / `Subj: Deck as promised` / `"Hi Omar, here is the deck we discussed..."` / `File: Acme_deck_v3`.
-2. Long press: undo ring for 2 s, then `Sent. Promise kept. 7/8 with Omar.`
+1. Lens: `To: omar@acme.example` / `Subj: Deck as promised` / `"Hi Omar, here is the deck we discussed..."` / `File: Acme_deck_v3`.
+2. Long press: 2 s text countdown (`Sending in 2`, `Sending in 1`), then `Sent. Promise kept. 2/2 with Omar.`
 
 ### Flow E - Auto-verify
 1. Omar emails Karim the intro. The verifier marks `Omar owes: intro to Sara` as kept with the email link.

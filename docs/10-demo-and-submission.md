@@ -8,15 +8,15 @@ Principles: show the lens big, prove it is live (real Calendar and Gmail visible
 |---|---|---|---|
 | 0:00-0:15 | Hook | Two people at a cafe table (or simple title card), then the lens | "You agree a meeting time, and you are already booked. You promise a deck, and you forget it. Handshake catches both, in the conversation." |
 | 0:15-0:35 | Start | Lens: Home shows NEXT Coffee with Omar. Tap Listen. Header `REC Omar (Acme)` | "Tap once. It knows who you are with from your calendar." |
-| 0:35-1:15 | Conflict (hero) | Dialogue: "Tuesday at three?" "Works for me." Within about 2 s the lens shows CONFLICT, Busy: Sara 2:30-3:30, options. Swipe to Free 4:00, tap. Toast: Booked. Cut to Google Calendar showing the new event. | "It heard the time, checked my calendar, and caught the clash before I committed. One swipe, one tap." |
+| 0:35-1:15 | Conflict (hero) | Dialogue: "Tuesday at three?" "Works for me." Within about 2 s the lens shows CONFLICT, Busy: Sara 2:30-3:30, options with Free 4:00 PM already highlighted. "Actually four is better, let's do four." Tap. Toast: Booked. Cut to Google Calendar showing the new event. | "It heard the time, checked my calendar, and caught the clash before I committed. It already offers the free slot. One tap." |
 | 1:15-1:45 | Promises | Dialogue: "I'll send you the deck by Thursday." "I'll intro you to Sara." Tap End. Review card with 3 items. Hold to save. Calendar shows the invite sent and a Thursday reminder. | "Promises both ways. I confirm with one hold." |
-| 1:45-2:15 | Right moment + close | Title "Two days later". Home: NEXT Omar, You owe: deck 1d late. Tap. Close card shows real To, Subject, first line, file. Hold, undo ring, Receipt "Kept 7/8". Cut to Gmail Sent showing the email with the Drive link. | "Before I see him again, it shows what I owe. One hold sends the real email with the right file. Two seconds to undo." |
+| 1:45-2:15 | Right moment + close | Title "Two days later". Home: NEXT Omar, You owe: deck 1d late. Tap. Close card shows real To, Subject, first line, file. Hold, 2 s countdown, Receipt "Kept with Omar: 2/2". Cut to Gmail Sent showing the email with the Drive link. | "Before I see him again, it shows what I owe. One hold sends the real email with the right file. Two seconds to undo." |
 | 2:15-2:30 | Verify | Gmail: Omar's intro email arrives. Home: "Omar kept: intro to Sara". | "And it checks when they keep theirs." |
 | 2:30-2:50 | Trust and numbers | Text slide: no audio stored, no biometrics, nothing sent without a hold. Eval table: precision/recall, p50 latency. | "No audio stored, nothing sent without you. Measured: <numbers>." |
 | 2:50-3:00 | Close | Logo + "Track 04 - AI Assistants & Work" + repo URL | "Handshake. Keep your word." |
 
 Production tips:
-- Script the dialogue and use the demo Google account. Rehearse 3 times.
+- Script the dialogue from `docs/13-demo-seed.md` and use the demo Google account. Rehearse 3 times.
 - If live STT misfires during recording, re-take; never fake a screen. If any part uses demo mode, the header shows `DEMO` and the narration says so.
 - Capture the lens with the simulator window or `GET /api/screenshot/glasses` frames; scale 2x with nearest-neighbor so text stays sharp.
 - Burn in captions for the dialogue (judges may watch muted).

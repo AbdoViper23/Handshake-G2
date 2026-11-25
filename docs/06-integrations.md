@@ -17,7 +17,7 @@ Library: `googleapis` (npm). One `OAuth2Client` per user built from the stored r
 5. Put client id and secret in `.env`.
 
 Notes:
-- In Testing mode, refresh tokens for external users expire after about 7 days. Acceptable for the hackathon; the app shows "Google link expired. Relink at hshk.app/link" on `invalid_grant`.
+- In Testing mode, refresh tokens for external users expire after about 7 days. Acceptable for the hackathon; the app shows "Google link expired. Relink at <host>/link" on `invalid_grant` (`<host>` = host of `PUBLIC_BASE_URL`).
 - Gmail and Drive metadata scopes are restricted; Testing mode avoids verification for test users.
 
 ### Scopes (request exactly these)
@@ -49,7 +49,7 @@ calendar.events.list({
 ```
 Treat as conflict any event that overlaps, is not `transparency: 'transparent'`, and where the user's `responseStatus` is not `declined`. Use `summary` and attendee names for the card. (We use `events.list` instead of `freebusy.query` because the card needs the conflicting event title.)
 
-Free alternative slots: one `events.list` for the whole day (timeMin start of day, timeMax end of day in user tz), compute gaps of at least the meeting duration within working hours 09:00-19:00, prefer slots closest to the proposed time, return up to 2.
+Free alternative slots (**canonical rule**; docs/03 and docs/02 defer to this, D20): one `events.list` for the whole day (timeMin start of day, timeMax end of day in user tz). Candidates: same day as the proposed slot, start on a whole hour, same duration as the proposed meeting, fully inside working hours 09:00-19:00 in user tz, no overlap with any conflicting event (same overlap rules as above), not the proposed slot itself. Sort by distance from the proposed start; on a tie the later slot wins. Return max 2.
 
 "Now" event for counterpart resolution: `events.list` with `timeMin = now - 15 min`, `timeMax = now + 15 min`; pick the event in progress; attendees excluding `self: true` and resources.
 
@@ -73,7 +73,7 @@ On Review commit with "send invite": `events.patch({ eventId, sendUpdates: 'all'
 
 Reminder for a `user_owes` promise with a due date: create a 15-minute event at 09:00 on the due date, title `Handshake: deck to Omar`, `sendUpdates: 'none'`.
 
-Time zone: use the primary calendar `timeZone` (`calendar.calendars.get({calendarId:'primary'})`) and store it in `users.tz`.
+Time zone: the real user's tz always comes from the primary calendar `timeZone` (`calendar.calendars.get({calendarId:'primary'})`), stored in `users.tz`. `DEFAULT_TZ` (Asia/Dubai) is only a fallback. The demo user is Asia/Dubai (docs/13). Eval cases keep their own `now` offsets (D13).
 
 ### Gmail
 
@@ -105,31 +105,31 @@ Counterpart email discovery when unknown: search `from:"${name}" OR to:"${name}"
 Find candidate files for a promise ("deck", "proposal", "pricing"):
 ```ts
 drive.files.list({
-  q: `trashed = false and (name contains '${kw1}' or fullText contains '${kw1}')`,
+  q: `trashed = false and (name contains '${kw1}' or name contains '${kw2}')`,  // name only, no fullText (D18)
   orderBy: 'modifiedTime desc',
   pageSize: 3,
   fields: 'files(id,name,mimeType,modifiedTime,webViewLink,owners(me))',
 })
 ```
-Escape single quotes in keywords. Keywords come from the promise `object` field plus counterpart company. MVP sends the `webViewLink` in the email body and tells the user on the card if the file is not shared (we cannot change sharing with metadata scope). For the demo, pre-share the demo file as "anyone with the link can view".
+Name-only search: `fullText` is not used under `drive.metadata.readonly`. Escape single quotes in keywords. Keywords come from the promise `object` field plus counterpart company. MVP sends the `webViewLink` in the email body and tells the user on the card if the file is not shared (we cannot change sharing with metadata scope). For the demo, pre-share the demo file as "anyone with the link can view".
 
 ## Deepgram (speech-to-text infrastructure)
 
-Live streaming over WebSocket from the server:
+Live streaming over WebSocket from the server. **This is the canonical parameter list** (D19); CLAUDE.md and other docs refer here. `model` comes from `DEEPGRAM_MODEL` (default `nova-3`).
 ```
 wss://api.deepgram.com/v1/listen?model=nova-3&encoding=linear16&sample_rate=16000&channels=1
   &interim_results=true&utterance_end_ms=1000&endpointing=300&smart_format=true&diarize=true
-  &keyterm=<counterpart name>&keyterm=<company>
+  &keyterm=<counterpart name>&keyterm=<company>&mip_opt_out=true
 Header: Authorization: Token <DEEPGRAM_API_KEY>
 ```
 - Send raw PCM bytes from the glasses unchanged (already s16le 16 kHz mono).
 - Messages: `type: "Results"` with `channel.alternatives[0].transcript`, `is_final`, `speech_final`, `words[].speaker` (when diarize); `type: "UtteranceEnd"`.
 - Send `{"type":"KeepAlive"}` every 5 s when no audio flows (for example when the app pauses), and `{"type":"CloseStream"}` on session end.
 - Treat `is_final: true` segments as utterances; join until `speech_final` or `UtteranceEnd`.
-- Quick Note (pre-recorded, up to 30 s): `POST https://api.deepgram.com/v1/listen?model=nova-3&encoding=linear16&sample_rate=16000&channels=1&smart_format=true` with the PCM body.
+- Quick Note (pre-recorded, up to 30 s): `POST https://api.deepgram.com/v1/listen?model=nova-3&encoding=linear16&sample_rate=16000&channels=1&smart_format=true&mip_opt_out=true` with the PCM body.
 - The SDK `@deepgram/sdk` is optional; a plain `ws` client is fine and easier to control.
 
-Speaker attribution: Deepgram diarization gives speaker indices, not identities. Heuristic: the wearer is usually the speaker with the highest average energy on the glasses mic; also use SDK `speakerRole` if present. The LLM receives utterances labeled `S0`, `S1` plus a hint of which is likely the user, and the Review screen lets the user fix direction. Never claim certainty.
+Speaker attribution (MVP, D22): Deepgram diarization gives speaker indices, not identities. `S0` is only the first speaker heard; never treat it as the user. No energy heuristic. Direction comes from (a) the wording in the LLM prompt ("I'll" vs "you'll"/"he'll"), (b) the SDK `speakerRole` hint if it exists in the `.d.ts`, passed to the LLM as a hint only, and (c) the user's fix on Review (menu item 6 "Flip owner"). Never claim certainty.
 
 ## Anthropic Claude (Track 04 qualifying)
 

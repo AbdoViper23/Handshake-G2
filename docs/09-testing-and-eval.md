@@ -21,6 +21,10 @@ Technical execution is 20% of the score. Competitors publish measured evals (for
 4. Time resolution: "Tuesday at three" on a Wednesday resolves to next Tuesday 15:00 in user tz; "tomorrow morning" resolves to 10:00 default.
 5. Quote integrity: items whose quote is not a substring of the transcript are dropped.
 6. Token safety: grep test that `apps/glasses/dist` contains no strings matching API key patterns (`sk-ant-`, `AIza`, Deepgram key prefix, `GOCSPX-`).
+7. Safe default: the conflict card cursor starts on the first free alternative, or on "Keep, skip" when there is none. Never on "Book anyway" (D14).
+8. Free slots: for the docs/13 seed, a 15:00 proposal next Tuesday returns exactly 16:00 and 17:00 (D20).
+9. Long press debounce: a menu event or release within 400 ms of a long press on Home does not start recording (D16).
+10. Scripted demo conversation (docs/13) end to end with FakeStt in demo mode, including `S0` = Omar.
 
 ## Simulator automation
 
