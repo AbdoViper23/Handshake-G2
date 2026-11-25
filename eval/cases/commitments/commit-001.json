@@ -1,0 +1,18 @@
+{
+  "id": "commit-001",
+  "note": "Two-way promises with and without due date",
+  "now": "2026-11-25T15:52:00+02:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    { "speaker": "S0", "text": "I'll send you the pitch deck by Thursday." },
+    { "speaker": "S1", "text": "Great, and I'll introduce you to Sara from our ops team." }
+  ],
+  "expected": {
+    "scheduling": { "status": "none", "start_iso": null },
+    "commitments": [
+      { "direction": "user_owes", "dedupe_key": "send pitch deck", "due_iso": "2026-11-26" },
+      { "direction": "counterpart_owes", "dedupe_key": "introduce sara", "due_iso": null }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "sched-002",
+  "note": "Negative: past meeting mentioned",
+  "now": "2026-11-25T15:52:00+02:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    { "speaker": "S1", "text": "When we met on Tuesday at three you mentioned the pilot." },
+    { "speaker": "S0", "text": "Right, the pilot with the logistics team." }
+  ],
+  "expected": {
+    "scheduling": { "status": "none", "start_iso": null },
+    "commitments": []
+  }
+}

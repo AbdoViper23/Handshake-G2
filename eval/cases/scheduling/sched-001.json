@@ -1,0 +1,15 @@
+{
+  "id": "sched-001",
+  "note": "Explicit agreement on a weekday and hour",
+  "now": "2026-11-25T15:52:00+02:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    { "speaker": "S1", "text": "Could we do a follow-up next week?" },
+    { "speaker": "S0", "text": "Sure, Tuesday at three works for me." }
+  ],
+  "expected": {
+    "scheduling": { "status": "agreed", "start_iso": "2026-12-01T15:00:00+02:00" },
+    "commitments": []
+  }
+}

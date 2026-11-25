@@ -1,0 +1,16 @@
+{
+  "id": "sched-003",
+  "note": "Counter-proposal, last agreed time wins",
+  "now": "2026-11-25T15:52:00+02:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    { "speaker": "S1", "text": "How about tomorrow at ten?" },
+    { "speaker": "S0", "text": "Ten is tight for me, can we do eleven thirty?" },
+    { "speaker": "S1", "text": "Eleven thirty is fine." }
+  ],
+  "expected": {
+    "scheduling": { "status": "agreed", "start_iso": "2026-11-26T11:30:00+02:00" },
+    "commitments": []
+  }
+}

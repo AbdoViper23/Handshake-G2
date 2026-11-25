@@ -1,0 +1,27 @@
+# Secrets (never commit)
+.env
+.env.*
+!.env.example
+SECRETS.local.md
+*.pem
+*.key
+credentials*.json
+client_secret*.json
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.ehpk
+
+# Local data
+*.sqlite
+*.db
+.pglite/
+recordings/
+
+# Misc
+*.log
+.DS_Store

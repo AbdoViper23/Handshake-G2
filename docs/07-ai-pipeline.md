@@ -1,0 +1,153 @@
+# 07 - AI Pipeline: Detectors, Prompts, Schemas
+
+All prompts live in `apps/server/src/ai/prompts/*.ts` as exported template functions. All outputs are forced tool calls validated with zod schemas from `packages/shared`.
+
+## Inputs common to all prompts
+
+```
+NOW: 2026-11-25T15:52:00+02:00 (Wednesday)   // in user tz
+USER: Karim Hassan <karim@example.com>
+COUNTERPART: Omar Said <omar@acme.com>, Acme   // may be "unknown"
+TRANSCRIPT (latest last, speakers diarized; S0 is likely the USER):
+[S1] Can we follow up next week?
+[S0] Sure, Tuesday at three works for me.
+```
+
+## 1. Scheduling detector (live, fast model)
+
+Trigger: a final utterance where chrono-node finds a date or hour, or the scheduling keyword regex matches. Context: last 8 utterances.
+
+Tool `report_scheduling`:
+```json
+{
+  "type": "object",
+  "properties": {
+    "has_meeting_intent": { "type": "boolean" },
+    "status": { "type": "string", "enum": ["proposed", "agreed", "rejected", "none"] },
+    "start_iso": { "type": ["string", "null"], "description": "ISO 8601 with offset, resolved against NOW" },
+    "duration_min": { "type": "integer", "default": 30 },
+    "title": { "type": "string", "description": "max 40 chars, e.g. 'Follow-up with Omar'" },
+    "with_counterpart": { "type": "boolean" },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "quote": { "type": "string", "description": "shortest exact span from the transcript, max 120 chars" }
+  },
+  "required": ["has_meeting_intent", "status", "confidence", "quote"]
+}
+```
+
+System prompt (summary, write it fully in code):
+- You detect whether two people in a live conversation are setting a future meeting between them.
+- Only report `proposed` or `agreed` when a specific day and time (or day plus "morning/afternoon") is on the table for a meeting between USER and COUNTERPART. Mentions of past events, other people's meetings, deadlines, or vague "sometime next week" are `none`.
+- Resolve relative dates against NOW in the user's time zone. "Tuesday" means the next Tuesday after NOW. "three" in a business context means 15:00.
+- Prefer precision over recall. If unsure, set confidence below 0.6.
+- Never invent a time that was not said.
+
+Decision rule (server):
+- `status in [proposed, agreed]` and `confidence >= 0.75` and `start_iso` present -> run Calendar check.
+- Dedupe: ignore if a card for the same slot (same start within 15 min) was shown in this session in the last 5 minutes.
+- Conflict -> ConflictCard. Free -> SlotOkCard (only for `agreed`; for `proposed` free slots stay silent and go to Review).
+
+## 2. Commitment detector (live, fast model)
+
+Trigger: on `UtteranceEnd` or every 3 final utterances, debounced 2 s. Context: last 12 utterances plus already-captured items (to avoid duplicates).
+
+Tool `report_commitments`:
+```json
+{
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "properties": {
+          "direction": { "type": "string", "enum": ["user_owes", "counterpart_owes"] },
+          "action": { "type": "string", "description": "verb phrase, max 30 chars, e.g. 'send'" },
+          "object": { "type": "string", "description": "noun phrase, max 30 chars, e.g. 'the pitch deck'" },
+          "due_text": { "type": ["string", "null"] },
+          "due_iso": { "type": ["string", "null"] },
+          "confidence": { "type": "number" },
+          "quote": { "type": "string", "description": "exact span, max 120 chars" },
+          "dedupe_key": { "type": "string", "description": "lowercase action+object, e.g. 'send pitch deck'" }
+        },
+        "required": ["direction", "action", "object", "confidence", "quote", "dedupe_key"]
+      }
+    }
+  },
+  "required": ["items"]
+}
+```
+
+Prompt rules:
+- A commitment is a first-person promise to do something for the other person or a clear agreement that one side will deliver something ("I'll send", "I will intro you", "let me get back to you by Friday", "you'll share the numbers?" "yes I will").
+- Not commitments: opinions, hypotheticals ("we could"), past actions, tasks for third parties, pleasantries ("let's keep in touch").
+- Direction: who must act. If the speaker label is uncertain, use the wording ("I'll" from S0 -> user_owes) and lower confidence.
+- Keep `object` concrete enough to search Drive or Gmail (prefer "pitch deck" over "it").
+
+Merge: items with the same `dedupe_key` and direction are merged, keeping the highest confidence and the latest due date mentioned.
+
+## 3. Final session extraction (smart model)
+
+On End session, run once over the full session transcript (max about 15 minutes of text) with both tools available (`report_scheduling_list`, `report_commitments`) and the live-detected items as hints. Output becomes the Review list (max 5 items, meetings first, then `user_owes`, then `counterpart_owes`, each sorted by confidence). Items below 0.5 are dropped. Items 0.5-0.7 are shown unchecked with `?`.
+
+Quick Note uses the same extraction, with the note text framed as "USER dictating a summary of a conversation that already happened".
+
+## 4. Fulfillment verifier (fast model)
+
+Input: one promise (direction, action, object, due, counterpart) and up to 5 candidate emails (subject, date, snippet, attachment names, link names).
+
+Tool `judge_fulfillment`:
+```json
+{
+  "type": "object",
+  "properties": {
+    "fulfilled": { "type": "boolean" },
+    "message_index": { "type": ["integer", "null"] },
+    "confidence": { "type": "number" },
+    "reason": { "type": "string", "description": "max 80 chars" }
+  },
+  "required": ["fulfilled", "confidence", "reason"]
+}
+```
+Close the promise only when `fulfilled` and `confidence >= 0.8`. Otherwise leave open. Never reopen a promise the user closed manually.
+
+## 5. Close drafter (smart model)
+
+Input: promise, counterpart, user name, chosen Drive file name and link, tone hint "brief, warm, professional".
+
+Tool `draft_email`:
+```json
+{
+  "type": "object",
+  "properties": {
+    "subject": { "type": "string", "description": "max 50 chars" },
+    "body": { "type": "string", "description": "max 600 chars, plain text, include {{FILE_LINK}} placeholder once, sign with user first name" }
+  },
+  "required": ["subject", "body"]
+}
+```
+Server replaces `{{FILE_LINK}}` with the real `webViewLink`. If no file is needed (for example "intro to Sara"), the body has no placeholder. The lens shows To, Subject, the first 40 characters of the body and the file name.
+
+## 6. Ask (Should, smart model)
+
+Input: question text plus a compact JSON of the user's open and recently kept promises and meetings with this person or matching names (server filters to at most 30 items). Output tool `answer`: `{ lines: string[] (max 3, 42 chars each), source_label: string }`. Must only use given data; if nothing matches, answer "No record of that." and do not guess.
+
+## Latency budget for the conflict card
+
+| Step | Target |
+|---|---|
+| Deepgram final after speech end | 300-700 ms |
+| chrono pre-filter | under 5 ms |
+| Claude fast classification | 600-1200 ms |
+| Calendar events.list (2 calls in parallel: slot + day) | 200-400 ms |
+| Card push and render | 100-300 ms |
+| **Total** | **about 1.5-2.6 s** |
+
+Optimizations: start the day `events.list` in parallel with the Claude call as soon as chrono finds a date; cache the user's day events for 60 s; keep one Anthropic client with keep-alive.
+
+## Safety rules inside prompts
+
+- Never output content that would be sent without user review.
+- Never include personal data that was not in the input.
+- Quotes must be exact substrings of the transcript (server checks `transcript.includes(quote)` and drops the item if not).

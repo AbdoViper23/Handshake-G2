@@ -1,0 +1,15 @@
+{
+  "id": "commit-002",
+  "note": "Negative: hypothetical and pleasantry",
+  "now": "2026-11-25T15:52:00+02:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "transcript": [
+    { "speaker": "S1", "text": "Maybe at some point we could look at a joint pilot." },
+    { "speaker": "S0", "text": "Sounds interesting, let's keep in touch." }
+  ],
+  "expected": {
+    "scheduling": { "status": "none", "start_iso": null },
+    "commitments": []
+  }
+}

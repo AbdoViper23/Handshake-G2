@@ -1,0 +1,143 @@
+# 02 - Product Spec
+
+## One line
+
+Handshake is a quiet third party in your real conversations: it catches meeting conflicts the moment a time is agreed, remembers what each side promised, and lets you keep your word with one tap.
+
+## Problem
+
+1. People agree meeting times face to face ("Tuesday at 3 works") without checking their calendar. They discover the double booking later and have to cancel, which damages trust.
+2. Spoken promises ("I'll send you the deck Thursday", "I'll intro you to Sara") are the easiest to forget, because only the other person is tracking them.
+3. When you meet that person again, you walk in without remembering what you owe them or what they owe you.
+4. Existing tools work on email, Slack and recorded video meetings, and report later on a laptop. Nothing works in the in-person moment, hands-free.
+
+## Users
+
+Primary: founders, sales and business development, consultants, recruiters, investors. People who live in Google Workspace and have many short in-person or phone conversations a day.
+
+Demo persona: "Karim, a founder at a Dubai startup. He meets 6-10 people a day at events and coffees. He uses Gmail, Google Calendar and Drive."
+
+## Core loop
+
+```
+TALK  ->  CATCH  ->  REMEMBER  ->  SURFACE  ->  CLOSE  ->  VERIFY
+live      conflict    promises      before next    1 tap      Gmail
+session   + promises  ledger        meeting        send       evidence
+```
+
+## Features and scope (MoSCoW)
+
+### Must have (MVP, required for submission)
+
+M1. **Pairing and sign-in**
+- First launch shows a 6-digit code and a short URL. The user opens the companion page on phone or laptop, signs in with Google, enters the code. Glasses poll and receive a session token.
+- Demo mode available without sign-in, clearly labeled `DEMO`, using seeded data.
+
+M2. **Live Session ("Listen")**
+- User starts a session from Home (tap) or the contextual menu. Header shows `REC` and the counterpart name.
+- Counterpart is resolved automatically from the Calendar event happening now (its attendees). If none, the user picks from recent people or says the name.
+- Audio streams from the glasses mic to the server, then to Deepgram live STT.
+- Every final utterance runs through two detectors: scheduling and commitments.
+- User ends the session with a tap on the session screen or with the contextual menu.
+
+M3. **Live Conflict Check** (the headline feature)
+- When the conversation agrees or proposes a meeting time, the server checks Google Calendar for that slot.
+- If free: a small confirmation card "Book Omar Tue 3:00 PM? Tap to book." (no interruption beyond one card).
+- If busy: a conflict card shows the existing event and choices:
+  - Tap: book the new meeting and draft a reschedule email for the conflicting one.
+  - Swipe: cycle alternative free slots near the proposed time (computed from free/busy), so the user can propose one aloud.
+  - Double tap: dismiss (keep existing, do nothing).
+- Booking creates the Calendar event (with the counterpart as attendee if their email is known). Invitations are sent only after the user confirms on the review screen (see M5). Default: event created without sending invites; invites go out on explicit confirm.
+- Target latency from end of utterance to card: under 3 seconds.
+
+M4. **Promise capture**
+- Commitments are extracted in both directions: `user_owes` and `counterpart_owes`, with action, object, due date (resolved to ISO when possible), confidence and the source quote.
+- Low-confidence items are kept as "suggested" until confirmed.
+
+M5. **Session Review**
+- On session end, a review card lists detected promises and meetings (max 5, most confident first). Tap toggles keep/drop for the highlighted item, swipe moves, long press confirms all kept items.
+- Confirmed promises go to the ledger. Due dates create a Calendar reminder event for the user (optional per item, default on for `user_owes` with a due date).
+
+M6. **Quick Note** (works without a live session)
+- Long press anywhere on Home: record while held. The user says one or two sentences after a conversation ("Met Omar from Acme, promised the deck Thursday, he will intro me to Sara"). Same extraction, same review card.
+
+M7. **Person Card and right-moment surfacing**
+- Home shows the next meeting within 60 minutes and the open loops with its attendees.
+- Person card: name, company, "You owe" items with lateness, "They owe" items, keep rate (kept/total of your promises to them).
+
+M8. **One-tap Close**
+- From a `user_owes` item: the server finds the most relevant Drive file (by keywords from the promise, most recently modified, owned by user) and drafts a Gmail to the counterpart with the Drive link and a short AI-written body.
+- The lens shows the actual recipient, subject, first line and file name (not an AI summary of them).
+- Long press sends. A 2-second undo ring follows; tap during it cancels. Then a receipt: "Sent to omar@acme.com - deck_v3 - promise closed - kept 7/8".
+
+M9. **Auto-verify**
+- A server job checks Gmail for evidence: `user_owes` items look in Sent to the counterpart after creation; `counterpart_owes` items look in Inbox from the counterpart. Claude judges whether the email fulfills the promise. Fulfilled items close with an evidence link.
+- Runs every 5 minutes and when the app opens.
+
+M10. **Root exit contract and settings menu**
+- Double tap on Home calls `shutDownPageContainer(1)`.
+- Contextual menu: Start session, End session, Quick note, Demo mode on/off, Unlink account.
+
+### Should have (if Must is done by end of Day 3)
+
+S1. **Ask**: hold and ask "What did I promise Omar?" or "Who owes me something?" Two-line answer with source.
+S2. **Keep rate** trend per person and weekly ("You kept 6 of 8 this week").
+S3. **Browser preview** for judges: the glasses screens rendered in a 576 x 288 canvas on a static web page using a mock bridge and demo data.
+S4. **Notion sync**: confirmed promises mirrored into a Notion database (Track 04 app, adds breadth).
+
+### Could have
+
+C1. Reschedule assistant: draft a polite reschedule email to the conflicting attendee with 2 alternative slots.
+C2. Daily digest card on first open of the day: due today, overdue, owed to you.
+C3. Attach the Drive file bytes instead of a link (needs `drive.readonly`).
+
+### Won't have (this hackathon) - see docs/12 for reasons
+
+- Face recognition, voice prints, speaker identification by biometric, FHE.
+- Telegram, LinkedIn, Slack, Gemini or any app outside Track 04.
+- Automatic sending of email or invites without a gesture.
+- Storing audio or full transcripts.
+- Background listening when the app is not open (platform does not allow it).
+
+## Key user flows
+
+### Flow A - Conflict in conversation (demo hero)
+1. Karim meets Omar for coffee. Calendar event "Coffee with Omar" is now; Omar is an attendee.
+2. Karim opens Handshake, taps Listen. Header: `REC  Omar (Acme)`.
+3. Omar: "Can we follow up Tuesday at three?" Karim: "Tuesday at three works."
+4. Within 3 seconds the lens shows: `CONFLICT Tue 3:00 PM` / `Busy: Sara - Acme sync 2:30-3:30` / `Tap: book Omar, move Sara` / `Swipe: free 4:00 or 5:00`.
+5. Karim swipes once, sees `4:00 PM free`, says to Omar "Actually 4 is better", taps.
+6. Card: `Booked Tue 4:00 PM with Omar (invite on review)`.
+
+### Flow B - Promise capture and review
+1. During the same talk Karim says "I'll send you the deck by Thursday." Omar says "I'll introduce you to Sara."
+2. Karim taps End. Review card shows 3 items: meeting Tue 4:00, `You owe: deck by Thu`, `Omar owes: intro to Sara`.
+3. Long press confirms. Invite to Omar is sent, promises saved, Thursday reminder created.
+
+### Flow C - Right moment
+1. Two days later, 10 minutes before "Acme follow-up" with Omar, Karim opens Handshake.
+2. Home: `NEXT 4:00 PM Omar (Acme)` / `You owe: deck - 1 day late` / `Omar owes: intro to Sara`.
+3. Tap opens the Close flow.
+
+### Flow D - Close
+1. Lens: `To: omar@acme.com` / `Subj: Deck as promised` / `"Hi Omar, here is the deck we discussed..."` / `File: Acme_deck_v3`.
+2. Long press: undo ring for 2 s, then `Sent. Promise kept. 7/8 with Omar.`
+
+### Flow E - Auto-verify
+1. Omar emails Karim the intro. The verifier marks `Omar owes: intro to Sara` as kept with the email link.
+2. Next time Karim opens Home it shows `Omar kept: intro to Sara`.
+
+## Success metrics for the demo and README
+
+- Conflict card latency p50 and p90 (target p50 under 2.5 s).
+- Promise extraction precision and recall on the eval set (target both at or above 0.85).
+- Direction accuracy (who owes whom) at or above 0.9.
+- Scheduling detection precision at or above 0.9 (false conflict cards are worse than missed ones).
+- Zero sends without an explicit hold gesture (tested).
+
+## Business story (for the 10% criterion and the VC judges)
+
+- Who pays: professionals whose income depends on follow-through (sales, BD, founders, consultants).
+- Pricing reference points from the Even Hub ecosystem: reply apps around 5 to 10 USD per month, workspace assistants 20 to 40 USD per month. Handshake: free tier (10 promises/month, conflict check unlimited), Pro 9.99 USD per month, Team plan with shared ledgers later.
+- Expansion: Outlook/Microsoft 365, CRM sync, team accountability, phone and laptop companions.
+- Safety: no audio stored, no biometrics, no auto-send, user-controlled deletion, minimal Google scopes, data retention 30 days for transcript snippets.
