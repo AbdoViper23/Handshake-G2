@@ -6,6 +6,7 @@ import { isBlocking } from '../calendar/rules.ts'
 import type { GoogleWorkspace } from '../google/types.ts'
 import { dayDiff, dueLabel, formatMonthDay, formatTime, startOfDay, toIsoWithOffset } from '../lib/time.ts'
 import { toPerson, upsertPerson } from '../people/service.ts'
+import { receiptNews } from './receipt.ts'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -26,7 +27,17 @@ export function promiseView(p: PromiseRow, person: PersonRow, now: Date, tz: str
     evidenceUrl: p.evidenceUrl,
     keptAt: p.keptAt ? toIsoWithOffset(p.keptAt, tz) : null,
     evidenceLabel: evidenceLabel(p, person, tz),
+    canNudge: canNudge(p, now),
   }
+}
+
+/** An undated promise they owe counts as late after this long (D49 Nudge). */
+export const UNDATED_LATE_MS = 2 * DAY
+
+/** Late enough to nudge: they owe it, it is open, and past its due date or undated and older than 2 days. */
+export function canNudge(p: PromiseRow, now: Date): boolean {
+  if (p.status !== 'open' || p.direction !== 'counterpart_owes') return false
+  return p.dueAt ? p.dueAt.getTime() < now.getTime() : now.getTime() - p.createdAt.getTime() > UNDATED_LATE_MS
 }
 
 /**
@@ -128,6 +139,7 @@ export async function buildHome(db: Db, user: User, g: GoogleWorkspace, now: Dat
     nextMeeting: next,
     loops,
     recentlyKept,
+    receiptNews: await receiptNews(db, user, now),
     counts: {
       openLoopsToday: open.filter(r => todayPersonIds.has(r.person.id)).length,
       // Due today or already late (variant B shows them together).
@@ -153,6 +165,7 @@ export async function buildPerson(db: Db, user: User, person: PersonRow, now: Da
       .sort((a, b) => (b.keptAt?.getTime() ?? 0) - (a.keptAt?.getTime() ?? 0))
       .slice(0, 2)
       .map(r => promiseView(r, person, now, user.tz)),
+    receiptNews: await receiptNews(db, user, now, person.id),
   }
 }
 

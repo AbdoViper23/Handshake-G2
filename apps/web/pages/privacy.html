@@ -14,6 +14,8 @@
 <tr><td>Live transcript</td><td>Server memory only</td><td>The session, plus 24 hours if you never saved its review</td><td>Detecting meetings and promises</td></tr>
 <tr><td>Audio</td><td>Not stored</td><td>0</td><td>Transcription only</td></tr>
 <tr><td>Email content</td><td>Not stored</td><td>0</td><td>Subjects and snippets are checked once to see if a promise was kept</td></tr>
+<tr><td>Receipts you send: the agreed items with first names, and a fingerprint (hash) of the link</td><td>Database</td><td>30 days, then deleted</td><td>Letting the other person confirm or fix what you agreed</td></tr>
+<tr><td>The other person's answer on a receipt: "confirm", or a fix of at most 140 characters</td><td>Database</td><td>Deleted with the receipt after 30 days; a fix you accept stays on that promise as a note for 30 days</td><td>Keeping both lists the same</td></tr>
 </table></div>
 
 <h2>Third parties</h2>
@@ -22,10 +24,15 @@
 <li><strong>Deepgram</strong>: audio for transcription, with model-improvement opt-out (<code>mip_opt_out</code>) on every request.</li>
 <li><strong>Notion</strong> (only if the team enables it): saved promises (title, direction, due date, person name) mirrored to one Notion database. Demo visitors are never mirrored.</li>
 <li><strong>Anthropic (Claude)</strong>: transcript snippets, promise text and email subjects/snippets for detection, drafting and checking. API data is not used for training by default.</li>
+<li><strong>OpenRouter</strong> (only if the operator switches the AI provider to it): the same text as for Claude, sent to the chosen model through OpenRouter instead.</li>
 </ul>
 
 <h2>Nothing leaves without you</h2>
-<p>Emails are sent only after you hold to send and a 2-second undo window passes. Calendar invites go out only when you hold to save the review. Events booked during a conversation are created without notifying anyone.</p>
+<p>Emails are sent only after you hold to send and a 2-second undo window passes. Calendar invites go out only when you hold to save the review. Events booked during a conversation are created without notifying anyone; when you both agree on a free time out loud, that booking can happen without a tap, with a 6-second undo on the lens. A receipt is emailed to the other person only when you hold to save the review with "Send receipt" checked.</p>
+
+<h2>If someone sent you a receipt</h2>
+<p>A Handshake receipt is an email from the person you met, listing what you both agreed (meeting time, who will do what), with a link. The link needs no account and sets no cookies. The page shows only those items and first names. You can confirm everything, or fix any one item once (up to 140 characters). Your answer goes to the sender's Handshake list; a fix to their side changes it only if they accept it.</p>
+<p>The link stops working after 30 days, and the receipt and your answers are deleted then. The page is not indexed by search engines. Only a fingerprint (hash) of the link is stored, not the link itself. To have your answer removed sooner, ask the sender or use the contact below.</p>
 
 <h2>No biometrics</h2>
 <p>No face recognition, no voice prints, no speaker identification models, no camera.</p>

@@ -1,8 +1,8 @@
-import type { ClosePrepareRes, CloseSendRes, PromiseView } from '@handshake/shared'
+import type { ClosePrepareRes, CloseSendRes, NudgeSendRes, PromiseView } from '@handshake/shared'
 import type { App } from '../app.ts'
 import { HOLD_CONFIRM_MS, type Input } from '../input.ts'
 import { ApiFailure } from '../net/api.ts'
-import { CLOSE, firstName, MODE, STATUS } from '../ui/copy.ts'
+import { CLOSE, firstName, MODE, NUDGE, STATUS } from '../ui/copy.ts'
 import { fitWords, textWidth, wrap } from '../ui/fit.ts'
 import { COLOR, FRAME_W, TEXT_W, type Block, type View } from '../ui/layout.ts'
 import { Screen, type HoldResult } from './base.ts'
@@ -12,8 +12,9 @@ export const UNDO_MS = 2000
 const UNDO_TICK_MS = 250
 
 /** To and File never get truncated on the send screens: they wrap onto a second line instead. */
-function recipientLines(d: ClosePrepareRes, width: number, fileIndex: number): string[] {
+function recipientLines(d: ClosePrepareRes, width: number, fileIndex: number, nudge = false): string[] {
   const to = wrap(CLOSE.to(d.to), 2, width)
+  if (nudge) return to // a reminder carries no file
   const file = d.file
     ? wrap(CLOSE.file(d.file.name, fileIndex + 1, d.files.length), 2, width)
     : [CLOSE.noFile]
@@ -34,6 +35,8 @@ export class CloseScreen extends Screen {
   constructor(
     app: App,
     readonly promise: PromiseView,
+    /** D49: "nudge" drafts a polite reminder for a late promise they owe; same screen, hold and undo. */
+    readonly kind: 'close' | 'nudge' = 'close',
   ) {
     super(app)
   }
@@ -43,7 +46,7 @@ export class CloseScreen extends Screen {
   }
 
   view(): View {
-    const what = CLOSE.headerWhat(this.promise.object, this.first)
+    const what = headerWhat(this.kind, this.promise.object, this.first)
     if (this.error) {
       return {
         header: [MODE.notSent, what],
@@ -55,7 +58,7 @@ export class CloseScreen extends Screen {
     if (!d || this.busy) {
       return {
         header: [MODE.send, what],
-        blocks: [{ lines: [CLOSE.preparing(this.first)], frame: true }],
+        blocks: [{ lines: [this.kind === 'nudge' ? NUDGE.preparing(this.first) : CLOSE.preparing(this.first)], frame: true }],
         footer: CLOSE.cancelFooter,
       }
     }
@@ -63,11 +66,12 @@ export class CloseScreen extends Screen {
       0,
       d.files.findIndex(f => f.id === d.file?.id),
     )
-    const blocks: Block[] = [{ lines: recipientLines(d, FRAME_W, fileIndex), frame: true }]
+    const blocks: Block[] = [{ lines: recipientLines(d, FRAME_W, fileIndex, this.kind === 'nudge'), frame: true }]
     blocks.push({
       lines: [
         this.holding ? CLOSE.releaseNow : fitWords(CLOSE.subject(d.subject), TEXT_W),
-        fitWords(CLOSE.quote(d.firstLine), TEXT_W),
+        // A reminder has no file line, so its first line gets two rows instead of a cut.
+        ...(this.kind === 'nudge' ? wrap(CLOSE.quote(d.firstLine), 2, TEXT_W) : [fitWords(CLOSE.quote(d.firstLine), TEXT_W)]),
       ],
       color: this.holding ? COLOR.primary : COLOR.secondary,
     })
@@ -88,7 +92,10 @@ export class CloseScreen extends Screen {
     this.busy = true
     await this.app.render()
     try {
-      this.draft = await this.app.api.closePrepare(this.promise.id, fileId)
+      this.draft =
+        this.kind === 'nudge'
+          ? await this.app.api.nudgePrepare(this.promise.id)
+          : await this.app.api.closePrepare(this.promise.id, fileId)
       this.error = null
     } catch (e) {
       // Never keep a draft the lens no longer shows (S7 shows the real email).
@@ -142,6 +149,10 @@ export class CloseScreen extends Screen {
   }
 }
 
+function headerWhat(kind: 'close' | 'nudge', object: string, first: string): string[] {
+  return kind === 'nudge' ? NUDGE.headerWhat(object, first) : CLOSE.headerWhat(object, first)
+}
+
 /** "━━━━━━━━──────" filled for the time left: drains as the send gets closer. */
 function bar(fraction: number, width = TEXT_W): string {
   const n = Math.max(1, Math.floor(width / Math.max(1, textWidth('━'))))
@@ -172,11 +183,12 @@ export class UndoScreen extends Screen {
 
   view(): View {
     const first = firstName(this.promise.personName)
-    const what = CLOSE.headerWhat(this.promise.object, first)
+    const nudge = this.closeScreen.kind === 'nudge'
+    const what = headerWhat(this.closeScreen.kind, this.promise.object, first)
     if (this.cancelled) {
       return {
         header: [MODE.notSent, what],
-        blocks: messageBlocks(CLOSE.cancelled, CLOSE.stillOpen(this.promise.object, first)),
+        blocks: messageBlocks(CLOSE.cancelled, nudge ? NUDGE.stillOpen(this.promise.object, first) : CLOSE.stillOpen(this.promise.object, first)),
         footer: CLOSE.cancelledFooter,
       }
     }
@@ -227,7 +239,10 @@ export class UndoScreen extends Screen {
     this.done = true
     this.stopTicker()
     try {
-      const res = await this.app.api.closeSend(this.promise.id, this.draft.draftId)
+      const res =
+        this.closeScreen.kind === 'nudge'
+          ? await this.app.api.nudgeSend(this.promise.id, this.draft.draftId)
+          : await this.app.api.closeSend(this.promise.id, this.draft.draftId)
       this.app.replace(this, new ReceiptScreen(this.app, res))
     } catch (e) {
       const { StatusScreen } = await import('./status.ts')
@@ -264,7 +279,7 @@ export class ReceiptScreen extends Screen {
 
   constructor(
     app: App,
-    private readonly res: CloseSendRes,
+    private readonly res: CloseSendRes | NudgeSendRes,
   ) {
     super(app)
   }
@@ -272,6 +287,16 @@ export class ReceiptScreen extends Screen {
   view(): View {
     const r = this.res
     const first = firstName(r.personName)
+    if ('nudge' in r) {
+      return {
+        header: [MODE.sent],
+        blocks: [
+          { lines: [fitWords(NUDGE.sentTitle(first), TEXT_W)] },
+          { lines: [fitWords(CLOSE.to(r.to), TEXT_W), fitWords(NUDGE.stillOpen(r.object, first), TEXT_W)], color: COLOR.secondary },
+        ],
+        footer: CLOSE.sentFooter,
+      }
+    }
     const sent = CLOSE.sentTitle(r.object, first)
     return {
       header: [MODE.sent],

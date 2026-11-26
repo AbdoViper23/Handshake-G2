@@ -124,9 +124,21 @@ export const GUIDE: Step[] = [
   },
   {
     say: 'Hold to save',
-    why: 'Nothing is written without a hold. Saving sends the invite to Omar and sets a reminder.',
+    why: 'Nothing is written or sent without a hold. Saving sends the invite to Omar, sets a reminder, and emails Omar a receipt of what you agreed.',
     gesture: 'hold',
     until: 'SAVED',
+  },
+  {
+    say: 'Omar opens his receipt and confirms',
+    why: 'Saving emailed Omar a receipt in your thread. He confirms on a page with no account, so you both hold the same list.',
+    caption: 'Omar taps "Confirm all" on his receipt page (simulated click).',
+    auto: async app => {
+      // The same click Omar makes: POST /r/<token>/confirm on the link from his email (demo world).
+      const { url } = await app.api.demoReceiptLink()
+      await fetch(`${new URL(url).pathname}/confirm`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: '' })
+      app.goHome()
+    },
+    until: 'Omar confirmed the agreement',
   },
   {
     say: 'Two days later, before you meet Omar again',

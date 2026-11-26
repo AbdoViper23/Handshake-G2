@@ -19,13 +19,16 @@ const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' 
 
 export const personSource = pgEnum('person_source', ['calendar', 'gmail', 'manual'])
 export const sessionStatus = pgEnum('session_status', ['live', 'review', 'committed', 'discarded'])
-export const itemKind = pgEnum('item_kind', ['meeting', 'promise', 'reschedule_draft'])
+export const itemKind = pgEnum('item_kind', ['meeting', 'promise', 'reschedule_draft', 'receipt'])
 export const itemDecision = pgEnum('item_decision', ['pending', 'kept', 'dropped'])
 export const direction = pgEnum('direction', ['user_owes', 'counterpart_owes'])
 export const promiseStatus = pgEnum('promise_status', ['open', 'kept', 'dropped'])
 export const promiseSource = pgEnum('promise_source', ['session', 'note', 'manual'])
 export const draftStatus = pgEnum('draft_status', ['prepared', 'sent', 'cancelled'])
 export const closedBy = pgEnum('closed_by', ['user', 'verifier'])
+export const receiptItemKind = pgEnum('receipt_item_kind', ['meeting', 'user_owes', 'counterpart_owes'])
+export const receiptItemStatus = pgEnum('receipt_item_status', ['pending', 'confirmed', 'fixed'])
+export const fixAcceptance = pgEnum('fix_acceptance', ['none', 'pending', 'accepted', 'declined', 'applied'])
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -126,6 +129,8 @@ export const promises = pgTable(
     /** Who closed it. The verifier never reopens or changes a promise closed by the user (docs/07 §4). */
     closedBy: closedBy('closed_by'),
     reminderEventId: text('reminder_event_id'),
+    /** D49: the counterpart's fix from a receipt, once applied (theirs) or accepted on the lens (yours). Max 140. */
+    note: text('note'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   t => [index('promises_user_status').on(t.userId, t.status)],
@@ -160,6 +165,48 @@ export const drafts = pgTable('drafts', {
   createdAt: ts('created_at').notNull().defaultNow(),
 })
 
+/**
+ * D49 Handshake Receipt: one per saved session that emailed the counterpart. Only the SHA-256 of the link token is
+ * stored; the link expires after 30 days and retention deletes the row (and its items) then.
+ */
+export const receipts = pgTable('receipts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  personId: uuid('person_id')
+    .notNull()
+    .references(() => people.id, { onDelete: 'cascade' }),
+  sessionId: uuid('session_id').references(() => sessions.id, { onDelete: 'set null' }),
+  tokenHash: char('token_hash', { length: 64 }).notNull().unique(),
+  gmailMessageId: text('gmail_message_id'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  expiresAt: ts('expires_at').notNull(),
+})
+
+/** One agreed item on a receipt, and what the counterpart said about it (confirm or a short fix, once). */
+export const receiptItems = pgTable(
+  'receipt_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    receiptId: uuid('receipt_id')
+      .notNull()
+      .references(() => receipts.id, { onDelete: 'cascade' }),
+    kind: receiptItemKind('kind').notNull(),
+    /** As shown to the counterpart, first names only, e.g. "Karim will send the deck by Thu, Nov 26". */
+    label: text('label').notNull(),
+    promiseId: uuid('promise_id').references(() => promises.id, { onDelete: 'set null' }),
+    meetingId: uuid('meeting_id').references(() => meetings.id, { onDelete: 'set null' }),
+    status: receiptItemStatus('status').notNull().default('pending'),
+    fixText: text('fix_text'),
+    respondedAt: ts('responded_at'),
+    /** For a fix: "pending" until you accept or decline on the lens (your promise, the meeting); "applied" for theirs. */
+    acceptance: fixAcceptance('acceptance').notNull().default('none'),
+    decidedAt: ts('decided_at'),
+  },
+  t => [index('receipt_items_receipt').on(t.receiptId)],
+)
+
 export const auditLog = pgTable('audit_log', {
   id: bigserial('id', { mode: 'number' }).primaryKey(),
   userId: uuid('user_id'),
@@ -173,4 +220,6 @@ export type PersonRow = typeof people.$inferSelect
 export type PromiseRow = typeof promises.$inferSelect
 export type SessionRow = typeof sessions.$inferSelect
 export type SessionItemRow = typeof sessionItems.$inferSelect
+export type ReceiptRow = typeof receipts.$inferSelect
+export type ReceiptItemRow = typeof receiptItems.$inferSelect
 export type DraftRow = typeof drafts.$inferSelect

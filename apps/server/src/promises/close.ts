@@ -124,7 +124,7 @@ export async function prepareClose(d: CloseDeps, user: User, promiseId: string, 
   }
 }
 
-async function claimDraft(db: Db, user: User, promiseId: string, draftId: string, to: 'sent' | 'cancelled') {
+export async function claimDraft(db: Db, user: User, promiseId: string, draftId: string, to: 'sent' | 'cancelled') {
   if (!isUuid(draftId) || !isUuid(promiseId)) throw Errors.notFound('draft')
   const rows = await db
     .update(drafts)

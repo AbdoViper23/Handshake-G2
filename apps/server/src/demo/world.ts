@@ -30,6 +30,8 @@ interface StoredMail extends MailMeta {
   rfcId: string
   references: string
   inReplyTo: string | null
+  /** Full text of what was sent (demo world only, in memory; real Gmail keeps its own copy). */
+  body?: string
 }
 
 const rfcId = (id: string) => `<${id}@demo.handshake.local>`
@@ -284,6 +286,7 @@ export class DemoWorld implements GoogleWorkspace {
       rfcId: rfcId(id),
       references: d.reply?.references ?? '',
       inReplyTo: d.reply?.inReplyTo ?? null,
+      body: d.body,
       from: DEMO_USER.email,
       to: [d.to],
       subject: d.subject,
@@ -315,6 +318,13 @@ export class DemoWorld implements GoogleWorkspace {
     }
     this.mail.push(mail)
     return mail
+  }
+
+  /** The newest link containing `marker` in a sent email (the receipt link for the /preview demo, D49). */
+  lastLink(marker: string): string | null {
+    const sent = this.mail.filter(m => m.box === 'sent' && m.body?.includes(marker)).sort((a, b) => b.date.getTime() - a.date.getTime())
+    const m = sent[0]?.body?.match(/https?:\/\/\S+/g)?.find(u => u.includes(marker))
+    return m ?? null
   }
 
   sentMail(): MailMeta[] {

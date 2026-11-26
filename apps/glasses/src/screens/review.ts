@@ -35,8 +35,9 @@ export class ReviewScreen extends Screen {
   ) {
     super(app)
     this.error = notice
-    this.rows = items
-      .slice(0, 5)
+    // At most 5 items, plus the receipt row (D49), which is always last.
+    const receipt = items.find(i => i.kind === 'receipt')
+    this.rows = [...items.filter(i => i.kind !== 'receipt').slice(0, 5), ...(receipt ? [receipt] : [])]
       .map(item => ({ item, keep: item.keep, direction: item.kind === 'promise' ? item.direction : null }))
     this.cursor.set(this.rows.length)
   }
@@ -50,10 +51,12 @@ export class ReviewScreen extends Screen {
     if (this.heard) return fitWords(REVIEW.heard(this.heard), TEXT_W)
     const sel = this.rows[this.cursor.index]
     if (sel?.direction && sel.item.uncertain) return REVIEW.flipHint
+    const receipt = this.rows.find(r => r.item.kind === 'receipt' && r.keep)?.item
+    const receiptLine = receipt?.kind === 'receipt' ? fitWords(REVIEW.receiptOn(firstName(receipt.toName)), TEXT_W) : null
     const invites = this.rows.filter(r => r.keep && r.item.kind === 'meeting' && r.item.sendInvite).length
-    return invites > 0
-      ? REVIEW.invites(invites, this.counterpart ? firstName(this.counterpart.displayName) : null)
-      : REVIEW.nothingSent
+    if (sel?.item.kind === 'receipt' && receiptLine) return receiptLine
+    if (invites > 0) return REVIEW.invites(invites, this.counterpart ? firstName(this.counterpart.displayName) : null)
+    return receiptLine ?? REVIEW.nothingSent
   }
 
   view(): View {
@@ -68,18 +71,21 @@ export class ReviewScreen extends Screen {
         footer: REVIEW.emptyFooter,
       }
     }
-    const kept = this.rows.filter(r => r.keep).length
+    // "Save k of n?" counts what goes into the ledger; the receipt row is how it is shared.
+    const things = this.rows.filter(r => r.item.kind !== 'receipt')
+    const kept = things.filter(r => r.keep).length
     const title = this.saving
       ? REVIEW.saving(kept)
       : this.holding
         ? REVIEW.release
-        : (this.error ?? REVIEW.ask(kept, this.rows.length))
+        : (this.error ?? REVIEW.ask(kept, things.length))
     return {
       header,
       blocks: [
         { lines: [fitWords(title, TEXT_W)] },
         { lines: this.rows.map((r, i) => this.line(r, i === this.cursor.index)), frame: true },
-        { lines: [this.context()], color: COLOR.secondary },
+        // Five items plus the receipt row fill the lens: the row says what saving does, so the hint goes.
+        ...(this.rows.length > 5 ? [] : [{ lines: [this.context()], color: COLOR.secondary }]),
       ],
       footer: this.saving ? REVIEW.savingFooter : this.error ? REVIEW.retryFooter : REVIEW.footer,
     }

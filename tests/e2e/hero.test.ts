@@ -96,6 +96,7 @@ describe('hero flow (docs/02 flows A-E)', () => {
       `${CURSOR}■ Meeting Tue 4:00 PM + invite`,
       `${INDENT}■ You owe: deck by Thu`,
       `${INDENT}■ Omar owes: intro to Sara`,
+      `${INDENT}■ Send receipt to Omar`, // D49: on by default, Omar's email is known
     ])
     expect(s.bridge.text('body')).toContain('Save 3 of 3?')
     expect(s.bridge.micOn).toBe(false)
@@ -114,6 +115,22 @@ describe('hero flow (docs/02 flows A-E)', () => {
     await until(() => s.bridge.text('hdr').includes('HANDSHAKE'), 'home after save', 5000)
     await until(() => s.bridge.text('body').includes('You owe: deck - due Thu'), 'deck loop on home')
     expect(s.bridge.text('body')).toContain('Omar owes: intro to Sara')
+  })
+
+  it('Handshake Receipt (D49): Omar got one reply in the thread; he opens the link and confirms; Home says so', async () => {
+    const world = s.ctx.demo.world(userId(s))
+    const receipts = world.mail.filter(m => m.box === 'sent' && (m.body ?? '').includes('/r/'))
+    expect(receipts).toHaveLength(1)
+    expect(receipts[0]).toMatchObject({ to: ['omar@acme.example'], subject: 'Re: Coffee this week', inReplyTo: '<msg-coffee-omar@demo.handshake.local>' })
+    const path = new URL(world.lastLink('/r/')!).pathname
+    const page = await s.server.inject({ method: 'GET', url: path })
+    expect(page.statusCode).toBe(200)
+    expect(page.body).toContain('What you and Karim agreed')
+    expect(page.body).toContain('Omar will make the intro to Sara')
+    const confirm = await s.server.inject({ method: 'POST', url: `${path}/confirm`, payload: '', headers: { 'content-type': 'application/x-www-form-urlencoded' } })
+    expect(confirm.statusCode).toBe(303)
+    s.app.goHome()
+    await until(() => s.bridge.text('body').includes('Omar confirmed the agreement'), 'receipt confirmed on home')
   })
 
   it('Flow C: two days later, Home shows the meeting with Omar and the late deck (D37)', async () => {
@@ -142,7 +159,8 @@ describe('hero flow (docs/02 flows A-E)', () => {
     expect(world.sentMail().length).toBe(sentBefore) // nothing sent during the undo window
     await until(() => s.bridge.text('body').includes('2 of 2 kept with Omar'), 'receipt', 6000)
     expect(s.bridge.text('body')).toContain('To: omar@acme.example')
-    const sent = world.sentMail().filter(m => m.subject === 'Re: Coffee this week')
+    // The deck email (the receipt from Review is in the same thread, D49, and is counted separately above).
+    const sent = world.mail.filter(m => m.box === 'sent' && m.subject === 'Re: Coffee this week' && !(m.body ?? '').includes('/r/'))
     expect(sent).toHaveLength(1)
     expect(sent[0]?.snippet).toContain('https://docs.google.com/presentation/d/demo-acme-deck-v3/view')
   })

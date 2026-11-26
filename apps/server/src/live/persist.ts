@@ -46,5 +46,6 @@ export async function loadReview(db: Db, sessionId: string): Promise<ReviewItemT
 export function order(it: ReviewItemT): number {
   if (it.kind === 'meeting') return 0
   if (it.kind === 'reschedule_draft') return 1
+  if (it.kind === 'receipt') return 4 // always last: it lists what the others save
   return it.direction === 'user_owes' ? 2 : 3
 }

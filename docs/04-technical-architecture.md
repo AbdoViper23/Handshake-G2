@@ -132,6 +132,14 @@ All JSON. Auth: `Authorization: Bearer <deviceToken>` unless noted. CORS: allow 
 | POST | `/v1/verify/run` | Trigger verifier for this user now. |
 | DELETE | `/v1/me` | Delete all user data and revoke Google token. |
 | GET | `/healthz` | no auth. |
+| GET | `/r/:token` | web, no account (D49). Receipt page: the agreed items with first names only, "Confirm all", a fix per item. `noindex`, `no-referrer`, `no-store`, 30 GET / 10 POST per IP per minute. 404 when the token is unknown, malformed or older than 30 days. |
+| POST | `/r/:token/confirm` | web, no account. Confirms every item not yet answered (303 back to the page). |
+| POST | `/r/:token/fix` | web, no account. Form `{item, text}` (1-140 chars). Once per item: their own promise is applied at once; yours and the meeting wait for your tap. |
+| POST | `/v1/receipt-items/:id/accept` | Accept a counterpart's fix to your promise (note plus a new due date when the fix names one) or the meeting (noted, calendar unchanged). Once. |
+| POST | `/v1/receipt-items/:id/decline` | Keep yours; the ledger does not change. Once. |
+| POST | `/v1/promises/:id/nudge/prepare` | Draft a polite reminder for a late promise they owe, as a reply in the latest thread (D49). |
+| POST | `/v1/promises/:id/nudge/send` | Send it (after hold + 2 s undo on the lens); the promise stays open. Cancel uses `/close/cancel`. |
+| GET | `/v1/demo/receipt-link` | demo user only. The receipt link "emailed" to Omar, for the /preview guided demo (D49). |
 
 ## Data model (Drizzle, Postgres)
 
@@ -167,6 +175,19 @@ Additions made during the build (2026-11-25):
 - `pairings.pending_token_enc`: the device token, AES-GCM encrypted, held only until the glasses poll `/pair/status` once, then cleared.
 - `promises.closed_by` (`user` | `verifier`): the verifier never reopens or changes a promise the user closed (docs/07 §4).
 - `drafts.user_id` added and `drafts.promise_id` made nullable, so reschedule drafts (not tied to a promise) use the same table.
+
+Additions for zero-touch and Handshake Receipt (2026-11-26, migration `0001_receipts`, D48/D49):
+- `session_items.kind` also allows `receipt` (the "Send receipt to <name>" Review row).
+- `promises.note text null`: the counterpart's fix, once applied (theirs) or accepted (yours). Cleared after 30 days like quotes.
+```
+receipts         id uuid pk, user_id fk, person_id fk, session_id fk null, token_hash char(64) unique (SHA-256 of a
+                 192-bit random token; the token itself is never stored), gmail_message_id text null,
+                 created_at, expires_at (created_at + 30 days; retention deletes the row and its items)
+receipt_items    id uuid pk, receipt_id fk cascade, kind enum('meeting','user_owes','counterpart_owes'),
+                 label text (as shown to the counterpart, first names only), promise_id fk null, meeting_id fk null,
+                 status enum('pending','confirmed','fixed'), fix_text text null (max 140), responded_at null,
+                 acceptance enum('none','pending','accepted','declined','applied'), decided_at null
+```
 
 Encryption: `google_refresh_token_enc` with AES-256-GCM using `TOKEN_ENC_KEY` from env.
 

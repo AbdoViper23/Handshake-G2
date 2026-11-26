@@ -83,6 +83,13 @@ M10. **Root exit contract and settings menu**
 - Double tap on Home calls `shutDownPageContainer(1)`.
 - Contextual menu: Start session, End session, Quick note, Demo mode on/off, Unlink account, and Flip owner (Review only). See docs/03.
 
+M11. **Handshake Receipt: a two-sided agreement (D49)**
+- Review gets a last row "Send receipt to <name>", checked by default when the counterpart's email is known. On the same hold-to-save it sends one plain-text email to them, as a reply in the latest thread when there is one: the agreed meeting time, what the user will do (with due dates), what the counterpart will do, and a link to `<PUBLIC_BASE_URL>/r/<token>`. The email says it was created with Handshake from notes taken during the conversation and links to /privacy.
+- `/r/<token>` needs no account: the same items with first names only, "Confirm all", and "Something's wrong" per item with a short fix (max 140 characters). Each item is answered once. The link is a random 192-bit token (only its hash is stored), expires after 30 days, is rate limited and `noindex`.
+- The lens shows the answer on Home and Person: "Omar confirmed the agreement" or "Omar changed: intro next week". A fix to their own promise is applied to the ledger at once; a fix to one of the user's promises (or the meeting) waits on Home as its own row until the user taps to accept (2x keeps theirs).
+- **Nudge**: on Person, a late promise they owe (past due, or undated and older than 2 days) shows "nudge?". Tap drafts a short polite reminder in the same thread; it is sent with the existing hold plus 2-second undo, and the promise stays open.
+- Demo: the receipt goes to the demo Gmail adapter; the /preview guided demo shows Omar opening it and confirming (a simulated click).
+
 ### Should have (if Must is done by end of Day 3)
 
 S1. **Ask**: hold and ask "What did I promise Omar?" or "Who owes me something?" Two-line answer with source.

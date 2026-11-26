@@ -86,7 +86,7 @@ describe('P4 review: cards and actions', () => {
     await proposed.say('How about Tuesday at eleven?')
     expect(proposed.cards()).toHaveLength(0)
     const items = await proposed.s.end()
-    expect(items.map(i => (i.kind === 'meeting' ? `${i.startLabel} keep=${i.keep} booked=${i.calendarEventId !== null}` : i.kind))).toEqual(['Tue 11:00 AM keep=true booked=false'])
+    expect(items.map(i => (i.kind === 'meeting' ? `${i.startLabel} keep=${i.keep} booked=${i.calendarEventId !== null}` : i.kind))).toEqual(['Tue 11:00 AM keep=true booked=false', 'receipt']) // D49 receipt row (Omar's email is known)
   })
   it('actions after End are refused', async () => {
     const t = setup(scripted({ start_iso: '2026-12-01T15:00:00+04:00' }))

@@ -540,8 +540,8 @@ export class Pipeline implements SessionPipeline {
       notes: this.notes,
       commitments: [...this.commitments.values()],
     }
-    if (s.utterances.length === 0) return extractReview(this.d, null, hints)
-    return extractReview(this.d, this.conversation(s, 400), hints)
+    const items = await extractReview(this.d, s.utterances.length === 0 ? null : this.conversation(s, 400), hints)
+    return withReceipt(items, s.counterpart)
   }
 }
 
@@ -607,4 +607,16 @@ export function agreedOption(
   if (offered) return bookable(offered) ? { kind: 'option', opt: offered } : null
   if (sameSlot(slot, cardSlot)) return null // the busy time itself: that is "book anyway"
   return { kind: 'new', slot }
+}
+
+/**
+ * D49: Review gets "Send receipt to <name>" when there is something both sides agreed and the counterpart's email
+ * is known (checked by default). It is sent only by the hold-to-save.
+ */
+export function withReceipt(items: ReviewItem[], counterpart: PersonRow | null): ReviewItem[] {
+  if (!counterpart?.email || !items.some(i => i.kind === 'meeting' || i.kind === 'promise')) return items
+  return [
+    ...items,
+    { kind: 'receipt', id: randomUUID(), toName: counterpart.displayName, toEmail: counterpart.email, confidence: 1, quote: null, keep: true, uncertain: false },
+  ]
 }

@@ -1,13 +1,4 @@
-import type {
-  ClosePrepareRes,
-  ConflictCard,
-  HomeRes,
-  Person,
-  PersonRes,
-  PromiseView,
-  ReviewItem,
-  SlotOkCard,
-} from '@handshake/shared'
+import type { ClosePrepareRes, ConflictCard, HomeRes, Person, PersonRes, PromiseView, ReceiptNews, ReviewItem, SlotOkCard } from '@handshake/shared'
 
 // Lens fixtures: docs/13 demo values plus worst-case long values. Used by the dev gallery (simulator and preview
 // screenshots) and by the text-fit tests, so every state that is photographed is also measured.
@@ -341,4 +332,32 @@ export const draftWorst: ClosePrepareRes = {
     { id: 'f5', name: 'z' },
   ],
   fileShared: false,
+}
+
+// ---- D49 Handshake Receipt ----
+export const receiptRow: ReviewItem = { kind: 'receipt', id: 'r-rcpt', toName: 'Omar Said', toEmail: 'omar@acme.example', confidence: 1, quote: null, keep: true, uncertain: false }
+export const reviewWithReceipt: ReviewItem[] = [...reviewItems, receiptRow]
+export const reviewFullReceipt: ReviewItem[] = [...reviewFull, { ...receiptRow, toName: longPerson.displayName }]
+export const newsConfirmed: ReceiptNews = { id: 'n1', personId: omar.id, personName: omar.displayName, kind: 'confirmed', was: null, fix: null, needsAccept: false, at: '2026-11-25T17:10:00+04:00' }
+export const newsChangedTheirs: ReceiptNews = { id: 'n2', personId: omar.id, personName: omar.displayName, kind: 'changed', was: 'make the intro to Sara', fix: 'intro next week', needsAccept: false, at: '2026-11-25T17:10:00+04:00' }
+export const newsFixMine: ReceiptNews = { id: 'n3', personId: omar.id, personName: omar.displayName, kind: 'changed', was: 'send the deck by Thu, Nov 26', fix: 'deck by Friday please', needsAccept: true, at: '2026-11-25T17:12:00+04:00' }
+export const newsFixLong: ReceiptNews = {
+  ...newsFixMine,
+  personName: longPerson.displayName,
+  was: 'send the complete updated financial model with all appendices by Wed, Dec 30',
+  fix: 'Could you send the model with the Q4 appendix and the cap table by the Friday after next, please?',
+}
+export const homeReceiptConfirmed = (): HomeRes => ({ ...homeLoops(), receiptNews: [newsConfirmed] })
+export const homeReceiptFix = (): HomeRes => ({ ...homeLoops(), receiptNews: [newsFixMine, newsChangedTheirs] })
+export const homeReceiptLong = (): HomeRes => ({ ...homeWorst(), receiptNews: [newsFixLong, { ...newsChangedTheirs, personName: longPerson.displayName, fix: newsFixLong.fix }] })
+export const introLate: PromiseView = { ...intro, canNudge: true }
+export const personNudge: PersonRes = { person: omar, youOwe: [deck], theyOwe: [introLate], kept: 1, total: 2, receiptNews: [newsConfirmed] }
+export const draftNudge: ClosePrepareRes = {
+  draftId: 'd-n',
+  to: 'omar@acme.example',
+  subject: 'Re: Coffee this week',
+  firstLine: 'Hi Omar, a quick reminder about the intro to Sara from Wed, Nov 25.',
+  file: null,
+  files: [],
+  fileShared: null,
 }

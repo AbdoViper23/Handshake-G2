@@ -12,6 +12,7 @@ import { LiveScreen } from '../screens/live.ts'
 import { NoteScreen } from '../screens/note.ts'
 import { PairScreen } from '../screens/pair.ts'
 import { PersonScreen } from '../screens/person.ts'
+import { FixScreen } from '../screens/fix.ts'
 import { ReviewScreen } from '../screens/review.ts'
 import { AskScreen } from '../screens/ask.ts'
 import { OnboardingScreen } from '../screens/onboarding.ts'
@@ -132,6 +133,10 @@ export const GALLERY: GalleryState[] = [
     make: home(F.homeLoops(), { cursor: set(new Cursor(), { index: 1, count: 3 }) }),
   },
   { name: 'home-kept', make: home(F.homeKept()) },
+  // D49 receipt answers
+  { name: 'home-receipt-confirmed', make: home(F.homeReceiptConfirmed()) },
+  { name: 'home-receipt-fix', make: home(F.homeReceiptFix()) },
+  { name: 'home-receipt-long', make: home(F.homeReceiptLong()) },
   { name: 'home-nothing-soon', make: home(F.homeNothingSoon()) },
   { name: 'home-empty', make: home(F.homeEmpty()) },
   { name: 'home-long', make: home(F.homeWorst()) },
@@ -298,6 +303,12 @@ export const GALLERY: GalleryState[] = [
   // S5 REVIEW
   { name: 'review', make: app => new ReviewScreen(app, 's', F.omar, F.reviewItems) },
   { name: 'review-full', make: app => new ReviewScreen(app, 's', F.omar, F.reviewFull) },
+  { name: 'review-receipt', make: app => new ReviewScreen(app, 's', F.omar, F.reviewWithReceipt) },
+  {
+    name: 'review-receipt-selected',
+    make: app => set(new ReviewScreen(app, 's', F.omar, F.reviewWithReceipt), { cursor: set(new Cursor(), { index: 3, count: 4 }) }),
+  },
+  { name: 'review-full-receipt-long', make: app => new ReviewScreen(app, 's', F.longPerson, F.reviewFullReceipt) },
   {
     name: 'review-unsure-selected',
     make: app =>
@@ -353,6 +364,15 @@ export const GALLERY: GalleryState[] = [
   },
   { name: 'person-empty', make: app => set(new PersonScreen(app, F.sara.id), { data: F.personEmpty }) },
   { name: 'person-kept', make: app => set(new PersonScreen(app, F.omar.id), { data: F.personKept }) },
+  {
+    name: 'person-nudge',
+    make: app => set(new PersonScreen(app, F.omar.id), { data: F.personNudge, cursor: set(new Cursor(), { index: 1, count: 2 }) }),
+  },
+  { name: 'fix-accept', make: app => new FixScreen(app, F.newsFixMine) },
+  { name: 'fix-accept-busy', make: app => set(new FixScreen(app, F.newsFixMine), { busy: true }) },
+  { name: 'fix-accept-long', make: app => new FixScreen(app, F.newsFixLong) },
+  { name: 'fix-updated', make: app => new ToastScreen(app, [MODE.updated], ['Due date now Fri.'], () => {}, 2500) },
+  { name: 'fix-kept-yours', make: app => new ToastScreen(app, [MODE.noChange], ['Kept yours. Nothing changed.'], () => {}, 2500) },
   // D47: first open after the verifier closed a promise
   {
     name: 'verified-toast',
@@ -396,6 +416,12 @@ export const GALLERY: GalleryState[] = [
   // S7 CLOSE, S8 UNDO, S10 RECEIPT
   { name: 'close-preparing', make: close(F.deck, {}) },
   { name: 'close', make: close(F.deck, { draft: F.draft }) },
+  { name: 'nudge', make: app => set(new CloseScreen(app, F.introLate, 'nudge'), { draft: F.draftNudge }) },
+  { name: 'nudge-preparing', make: app => set(new CloseScreen(app, F.introLate, 'nudge'), { busy: true }) },
+  {
+    name: 'nudge-sent',
+    make: app => new ReceiptScreen(app, { nudge: true, to: 'omar@acme.example', object: 'intro to Sara', personName: 'Omar Said' }),
+  },
   { name: 'close-holding', make: close(F.deck, { draft: F.draft, holding: true }) },
   { name: 'close-private-file', make: close(F.deck, { draft: F.draftPrivate }) },
   { name: 'close-no-file', make: close(F.deck, { draft: F.draftNoFile }) },

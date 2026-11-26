@@ -35,6 +35,14 @@ export function demoRoutes(app: FastifyInstance, ctx: AppContext): void {
     return { ok: true as const }
   })
 
+  /** D49 /preview: the link in the receipt just "emailed" to Omar, so the guided demo can open it as he would. */
+  app.get('/v1/demo/receipt-link', async req => {
+    const user = await requireDemoUser(ctx, req)
+    const url = ctx.demo.world(user.id).lastLink('/r/')
+    if (!url) throw Errors.notFound('receipt')
+    return { url }
+  })
+
   app.post('/v1/demo/reset', async req => {
     const user = await requireDemoUser(ctx, req)
     await wipeDemoData(ctx.db, user.id)

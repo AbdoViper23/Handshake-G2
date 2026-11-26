@@ -5,13 +5,16 @@ import {
   ClosePrepareRes,
   CloseSendRes,
   DemoAdvanceRes,
+  DemoReceiptLinkRes,
   DemoSessionRes,
   HealthRes,
   HomeRes,
+  NudgeSendRes,
   OkRes,
   PairStartRes,
   PairStatusRes,
   PersonRes,
+  ReceiptDecisionRes,
   RecentPeopleRes,
   ReviewRes,
   SessionCommitRes,
@@ -102,6 +105,7 @@ export class Api {
   demoInjectEmail = (m: { from: string; subject: string; snippet: string }) =>
     this.req('POST', '/v1/demo/inject-email', OkRes, m)
   demoReset = () => this.req('POST', '/v1/demo/reset', OkRes)
+  demoReceiptLink = () => this.req('GET', '/v1/demo/receipt-link', DemoReceiptLinkRes)
   home = () => this.req('GET', '/v1/home', HomeRes)
   person = (id: string) => this.req('GET', `/v1/people/${encodeURIComponent(id)}`, PersonRes)
   recentPeople = () => this.req('GET', '/v1/people/recent', RecentPeopleRes)
@@ -136,6 +140,14 @@ export class Api {
       { draftId },
       15_000,
     )
+  /** D49 Nudge: prepare (draft) and send; cancel is closeCancel. */
+  nudgePrepare = (promiseId: string) =>
+    this.req('POST', `/v1/promises/${encodeURIComponent(promiseId)}/nudge/prepare`, ClosePrepareRes, {}, 25_000)
+  nudgeSend = (promiseId: string, draftId: string) =>
+    this.req('POST', `/v1/promises/${encodeURIComponent(promiseId)}/nudge/send`, NudgeSendRes, { draftId }, 15_000)
+  /** D49: accept or decline a counterpart's fix to your side of a receipt. */
+  decideFix = (itemId: string, accept: boolean) =>
+    this.req('POST', `/v1/receipt-items/${encodeURIComponent(itemId)}/${accept ? 'accept' : 'decline'}`, ReceiptDecisionRes, {})
   closeCancel = (promiseId: string, draftId: string) =>
     this.req('POST', `/v1/promises/${encodeURIComponent(promiseId)}/close/cancel`, OkRes, { draftId })
   ask = (question: string, personId?: string) =>

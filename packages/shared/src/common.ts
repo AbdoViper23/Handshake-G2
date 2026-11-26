@@ -34,6 +34,8 @@ export const PromiseView = z.object({
   keptAt: IsoDate.nullable(),
   /** Kept only: where the proof is and when, e.g. "Omar's email, Nov 27" or "your email, Nov 27" (D47). */
   evidenceLabel: z.string().nullable().optional(),
+  /** D49: they owe it and it is late (past due, or undated and older than 2 days): Person offers "Nudge". */
+  canNudge: z.boolean().optional(),
 })
 export type PromiseView = z.infer<typeof PromiseView>
 

@@ -11,6 +11,7 @@ import { RateLimiter } from './lib/rate-limit.ts'
 import { demoRoutes } from './routes/demo.ts'
 import { askRoutes } from './routes/ask.ts'
 import { closeRoutes } from './routes/close.ts'
+import { receiptRoutes } from './routes/receipts.ts'
 import { homeRoutes } from './routes/home.ts'
 import { liveRoutes } from './routes/live.ts'
 import { noteRoutes } from './routes/notes.ts'
@@ -95,6 +96,7 @@ export async function buildApp(
   homeRoutes(app, ctx)
   noteRoutes(app, ctx)
   closeRoutes(app, ctx)
+  receiptRoutes(app, ctx)
   verifyRoutes(app, ctx)
   askRoutes(app, ctx)
   webRoutes(app, ctx)

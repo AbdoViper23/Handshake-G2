@@ -22,7 +22,9 @@ Business potential and safety is 10% of the score, and the Even Realities brand 
 | Quotes (max 200 chars) | Postgres | 30 days | Show source on lens, eval of accuracy |
 | Live transcript | server memory only | session + 24 h if uncommitted | Detection and review |
 | Audio | none (streamed) | 0 | STT |
-| Email content | not stored; subjects/snippets sent to Claude transiently for verification | 0 | Verifier |
+| Email content | not stored; subjects/snippets sent to the LLM transiently for verification | 0 | Verifier |
+| Receipts (D49): the agreed items as sent (first names only), the SHA-256 of the link token | Postgres | 30 days, then deleted | Let the counterpart confirm or fix |
+| Counterpart's answer on a receipt: confirm, or a fix of max 140 chars | Postgres | deleted with the receipt (30 days); an applied/accepted fix is kept on the promise as a note, cleared after 30 days like quotes | Keep both sides' lists the same |
 
 ## Third parties
 
@@ -38,9 +40,19 @@ Business potential and safety is 10% of the score, and the Even Realities brand 
 | Token theft from glasses storage | Device token is revocable, scoped to one user, rotated on relink |
 | Pairing code brute force | 6 digits, 10-minute expiry, 5 attempts per IP per minute, single use |
 | Prompt injection via emails (verifier) | Emails are data, not instructions; verifier tool only returns a boolean judgement; it cannot trigger sends |
+| Receipt link guessed or leaked | 192-bit random token, hash-only storage, 30-day expiry, per-IP rate limit, `noindex`, `no-referrer`; the page shows first names and the agreed items only; each item can be answered once |
 | Wrong recipient | Lens shows the exact To address before hold-to-send; recipient comes from Calendar attendee or user-confirmed Gmail address |
 | Accidental booking or send | Defaults to safe options, hold gestures, undo window, review step for invites |
 | Recording people without awareness | Explicit session start, visible REC, documented guidance: tell the other person you take notes (like any note-taker) |
+
+## Handshake Receipt: the counterpart's side (D49)
+
+- What they get: one plain-text email, sent only when the user holds to save Review with "Send receipt" checked. It says it was created with Handshake from notes taken during the conversation and links to /privacy.
+- What the page shows: only the agreed items and first names (no emails, last names, companies, calendars or other people's meetings). No account, no cookies, no tracking.
+- The link: a random 192-bit token in the URL; only its SHA-256 is stored. It expires after 30 days. The page sends `noindex`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store`. 30 page views and 10 answers per IP per minute (in-memory counter, IPs not stored).
+- What they can do: confirm everything, or fix one item once (max 140 characters). A fix to their own promise updates the user's ledger at once; a fix to the user's promise or the meeting waits for the user's tap on the lens.
+- Retention and deletion: the receipt and every answer are deleted when the link expires (30 days). A counterpart who wants their answer removed earlier can ask the sender or the contact on /privacy; deleting the user's account deletes all receipts too.
+- Nudge: a reminder email for a late promise they owe, sent like any Handshake email (hold plus 2-second undo).
 
 ## Privacy page (apps/web/privacy) must state
 

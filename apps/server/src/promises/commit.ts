@@ -8,6 +8,7 @@ import { atDayOffset, dayDiff, formatWeekday } from '../lib/time.ts'
 import { sql } from 'drizzle-orm'
 import { AppError, Errors } from '../lib/errors.ts'
 import { loadReview } from '../live/persist.ts'
+import { sendReceipt } from './receipt.ts'
 import { firstName } from '../live/pipeline.ts'
 
 export interface CommitDeps {
@@ -16,6 +17,8 @@ export interface CommitDeps {
   now: Date
   /** For the relink message when Google says the token expired. */
   linkLabel: string
+  /** For the receipt link (D49). */
+  publicBaseUrl: string
   /** Mirror of confirmed promises (Notion, S4). Failures never block the commit. */
   onPromiseSaved?: (p: { id: string; direction: string; object: string; dueAt: Date | null; personLabel: string }) => Promise<void>
 }
@@ -53,7 +56,9 @@ export async function commitSession(d: CommitDeps, user: User, sessionId: string
   const failures: string[] = []
   let expired = false
 
+  const receiptItem = items.find(i => i.kind === 'receipt')
   for (const item of items) {
+    if (item.kind === 'receipt') continue // after everything else: it lists what was saved
     const decision = byId.get(item.id)
     const keep = decision ? decision.keep : item.keep
     if (!keep) {
@@ -72,14 +77,32 @@ export async function commitSession(d: CommitDeps, user: User, sessionId: string
       if (err instanceof GoogleError && err.kind === 'expired') expired = true
     }
   }
+  let receiptSent = false
+  if (receiptItem) {
+    const keep = byId.get(receiptItem.id)?.keep ?? receiptItem.keep
+    if (!keep || failures.length > 0) {
+      // Dropped, or other items still pending (a retry sends it once everything is saved).
+      if (!keep) await d.db.update(sessionItems).set({ decision: 'dropped' }).where(eq(sessionItems.id, receiptItem.id))
+    } else {
+      try {
+        // D49: the one email that goes out on save, and only because the user held to save.
+        receiptSent = await sendReceipt(d, user, person, session.id)
+        await markKept(d.db, receiptItem.id)
+      } catch (err) {
+        failures.push('receipt')
+        if (err instanceof GoogleError && err.kind === 'expired') expired = true
+      }
+    }
+  }
   if (failures.length > 0) await d.db.update(sessions).set({ status: 'review' }).where(eq(sessions.id, session.id))
 
   const firstDue = reminderDays.sort((a, b) => a.getTime() - b.getTime())[0]
   let toast = `Saved ${res.saved}.`
   if (firstDue) toast += ` Reminder set for ${dayDiff(d.now, firstDue, tz) === 0 ? 'today' : formatWeekday(firstDue, tz)}.`
   if (res.remindersFailed > 0) toast += ' Reminder not set.'
+  if (receiptSent) toast += ` Receipt sent to ${firstName(person.displayName) ?? person.displayName}.`
   if (failures.length > 0) toast += expired ? ` ${Errors.googleExpired(d.linkLabel).lens}` : ` ${failures.length} not saved. Try again.`
-  return { saved: res.saved, invitesSent: res.invitesSent, remindersSet: res.remindersSet, draftsCreated: res.draftsCreated, failed: failures.length, toast }
+  return { saved: res.saved, invitesSent: res.invitesSent, remindersSet: res.remindersSet, draftsCreated: res.draftsCreated, failed: failures.length, toast, receiptSent }
 }
 
 async function saveItem(
@@ -127,6 +150,7 @@ async function saveItem(
     await markKept(d.db, item.id)
     return
   }
+  if (item.kind === 'receipt') return
   if (item.kind === 'reschedule_draft') {
     if (!item.toEmail) throw new AppError('no_recipient', 400, 'No email for the reschedule note', 'No email address. Not drafted.')
     const who = firstName(item.toName) ?? 'there'

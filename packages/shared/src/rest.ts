@@ -58,6 +58,24 @@ export const NextMeeting = z.object({
 })
 export type NextMeeting = z.infer<typeof NextMeeting>
 
+/**
+ * D49: what the counterpart did with a receipt, for Home and Person. "confirmed": every item confirmed.
+ * "changed": one item fixed; `needsAccept` when it is your promise or the meeting (the ledger waits for your tap).
+ */
+export const ReceiptNews = z.object({
+  id: z.string(),
+  personId: z.string(),
+  personName: z.string(),
+  kind: z.enum(['confirmed', 'changed']),
+  /** The item as sent, e.g. "send the deck by Thu" (changed only). */
+  was: z.string().nullable(),
+  /** Their fix, max 140 chars (changed only). */
+  fix: z.string().nullable(),
+  needsAccept: z.boolean(),
+  at: IsoDate,
+})
+export type ReceiptNews = z.infer<typeof ReceiptNews>
+
 export const HomeRes = z.object({
   now: IsoDate,
   /** e.g. "3:52 PM" in the user's tz. */
@@ -69,6 +87,8 @@ export const HomeRes = z.object({
   loops: z.array(PromiseView),
   /** Promises closed by the verifier since the last view (Flow E). */
   recentlyKept: z.array(PromiseView),
+  /** D49: receipt answers from counterparts (confirmed / changed), newest first. */
+  receiptNews: z.array(ReceiptNews).optional(),
   counts: z.object({
     openLoopsToday: z.number().int(),
     dueToday: z.number().int(),
@@ -88,6 +108,8 @@ export const PersonRes = z.object({
   total: z.number().int(),
   /** Most recently kept promises between you two, newest first, with their evidence (D47). */
   keptItems: z.array(PromiseView).optional(),
+  /** D49: receipt answers from this person, newest first. */
+  receiptNews: z.array(ReceiptNews).optional(),
 })
 export type PersonRes = z.infer<typeof PersonRes>
 
@@ -122,6 +144,8 @@ export const SessionCommitRes = z.object({
   failed: z.number().int(),
   /** e.g. "Saved 3. Reminder set for Thu." */
   toast: z.string(),
+  /** D49: the receipt email went to the counterpart in this save. */
+  receiptSent: z.boolean().optional(),
 })
 export type SessionCommitRes = z.infer<typeof SessionCommitRes>
 
@@ -171,6 +195,26 @@ export type CloseSendRes = z.infer<typeof CloseSendRes>
 
 export const CloseCancelReq = z.object({ draftId: z.string() })
 export type CloseCancelReq = z.infer<typeof CloseCancelReq>
+
+/** D49 Nudge: a polite reminder for a late promise they owe, sent like Close (hold + 2 s undo). It stays open. */
+export const NudgeSendRes = z.object({
+  nudge: z.literal(true),
+  to: z.string(),
+  object: z.string(),
+  personName: z.string(),
+})
+export type NudgeSendRes = z.infer<typeof NudgeSendRes>
+
+/** Demo only (D49): the receipt link just "emailed" to Omar, so /preview can open it as he would. */
+export const DemoReceiptLinkRes = z.object({ url: z.string() })
+export type DemoReceiptLinkRes = z.infer<typeof DemoReceiptLinkRes>
+
+export const ReceiptDecisionRes = z.object({
+  ok: z.literal(true),
+  /** What happened, for the lens, e.g. "Due date now Fri." or "Kept yours. Nothing changed." */
+  text: z.string(),
+})
+export type ReceiptDecisionRes = z.infer<typeof ReceiptDecisionRes>
 
 // ---- Ask (S1) and verify (M9) ----
 

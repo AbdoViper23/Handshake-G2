@@ -95,5 +95,16 @@ export const ReviewRescheduleDraft = ReviewBase.extend({
 })
 export type ReviewRescheduleDraft = z.infer<typeof ReviewRescheduleDraft>
 
-export const ReviewItem = z.discriminatedUnion('kind', [ReviewMeeting, ReviewPromise, ReviewRescheduleDraft])
+/**
+ * Handshake Receipt (D49): on save, email the counterpart what was agreed, with a link to confirm or fix it.
+ * Default on when their email is known. Sent only by the hold-to-save, never on its own.
+ */
+export const ReviewReceipt = ReviewBase.extend({
+  kind: z.literal('receipt'),
+  toName: z.string(),
+  toEmail: z.string(),
+})
+export type ReviewReceipt = z.infer<typeof ReviewReceipt>
+
+export const ReviewItem = z.discriminatedUnion('kind', [ReviewMeeting, ReviewPromise, ReviewRescheduleDraft, ReviewReceipt])
 export type ReviewItem = z.infer<typeof ReviewItem>

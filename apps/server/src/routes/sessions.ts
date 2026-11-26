@@ -72,7 +72,7 @@ export function sessionRoutes(app: FastifyInstance, ctx: AppContext): void {
     const s = await findSession(ctx, user.id, req.params.id)
     const body = SessionCommitReq.parse(req.body)
     return commitSession(
-      { db: ctx.db, google: ctx.google.forUser(user), now: ctx.clock.nowFor(user.id), linkLabel: ctx.config.linkLabel, onPromiseSaved: p => ctx.mirrorPromise(user, p) },
+      { db: ctx.db, google: ctx.google.forUser(user), now: ctx.clock.nowFor(user.id), linkLabel: ctx.config.linkLabel, publicBaseUrl: ctx.config.publicBaseUrl, onPromiseSaved: p => ctx.mirrorPromise(user, p) },
       user,
       s.id,
       body.decisions,

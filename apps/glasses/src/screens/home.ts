@@ -1,7 +1,7 @@
-import type { HomeRes, PromiseView } from '@handshake/shared'
+import type { HomeRes, PromiseView, ReceiptNews } from '@handshake/shared'
 import type { Input } from '../input.ts'
 import { ApiFailure } from '../net/api.ts'
-import { firstName, HOME, keptParts, MODE, personAlts, promiseParts } from '../ui/copy.ts'
+import { firstName, HOME, keptParts, MODE, newsLine, personAlts, promiseParts } from '../ui/copy.ts'
 import { firstFit, fitKeepTail, fitWords } from '../ui/fit.ts'
 import { COLOR, CURSOR, INDENT, TEXT_W, type Block, type View } from '../ui/layout.ts'
 import { Cursor, Screen, type HoldResult } from './base.ts'
@@ -9,7 +9,7 @@ import { Cursor, Screen, type HoldResult } from './base.ts'
 const REFRESH_MS = 60_000
 const SOON_MIN = 60
 
-type Item = { kind: 'promise'; p: PromiseView } | { kind: 'listen' }
+type Item = { kind: 'promise'; p: PromiseView } | { kind: 'listen' } | { kind: 'fix'; n: ReceiptNews }
 
 /** S1 HOME (root). Variant A when a meeting is on or soon (its loops first), else variant B. Cached data first. */
 export class HomeScreen extends Screen {
@@ -24,9 +24,12 @@ export class HomeScreen extends Screen {
 
   /** Variant A: open loops first, then "Start listening". Variant B: "Start listening" first (docs/03 S1). */
   private items(): Item[] {
-    const loops = (this.data?.loops ?? []).slice(0, 3).map(p => ({ kind: 'promise' as const, p }))
+    // D49: a fix to your side waits for your tap, so it is the first thing to choose (one loop fewer then).
+    const fix = (this.data?.receiptNews ?? []).find(n => n.needsAccept)
+    const head: Item[] = fix ? [{ kind: 'fix', n: fix }] : []
+    const loops = (this.data?.loops ?? []).slice(0, fix ? 2 : 3).map(p => ({ kind: 'promise' as const, p }))
     const listen: Item = { kind: 'listen' }
-    return this.data?.nextMeeting ? [...loops, listen] : [listen, ...loops]
+    return this.data?.nextMeeting ? [...head, ...loops, listen] : [...head, listen, ...loops]
   }
 
   /** "Now with Omar (Acme)", "Omar (Acme) in 10 min", "Omar (Acme) at 4:30 PM". */
@@ -47,12 +50,16 @@ export class HomeScreen extends Screen {
   private line(it: Item, selected: boolean): string {
     const prefix = selected ? CURSOR : INDENT
     if (it.kind === 'listen') return `${prefix}${HOME.listen}`
+    if (it.kind === 'fix') return fitWords(`${prefix}${newsLine(it.n)}`, TEXT_W)
     const { head, tail } = promiseParts(it.p, this.data?.nextMeeting?.person?.id ?? null)
     return fitKeepTail(`${prefix}${head}`, tail, TEXT_W)
   }
 
   private context(d: HomeRes): string[] {
     const out: string[] = []
+    // D49: "Omar confirmed the agreement" / "Omar changed: intro next week" (one already on the list is not repeated).
+    const news = (d.receiptNews ?? []).find(n => !n.needsAccept)
+    if (news) out.push(newsLine(news))
     const kept = d.recentlyKept[0]
     if (kept) {
       const { head, tail } = keptParts(kept)
@@ -89,7 +96,13 @@ export class HomeScreen extends Screen {
     else if (this.offline) blocks.push({ lines: [HOME.offline], color: COLOR.secondary, rows: 2 })
     const sel = items[this.cursor.index]
     const tap =
-      !sel || sel.kind === 'listen' ? 'listen' : sel.p.direction === 'user_owes' ? 'follow up' : 'details'
+      !sel || sel.kind === 'listen'
+        ? 'listen'
+        : sel.kind === 'fix'
+          ? 'review'
+          : sel.p.direction === 'user_owes'
+            ? 'follow up'
+            : 'details'
     return { header, blocks, footer: HOME.footer(tap, items.length) }
   }
 
@@ -134,6 +147,11 @@ export class HomeScreen extends Screen {
       const it = this.selected()
       if (!it) return
       if (it.kind === 'listen') return this.app.startSession()
+      if (it.kind === 'fix') {
+        const { FixScreen } = await import('./fix.ts')
+        this.app.push(new FixScreen(this.app, it.n))
+        return
+      }
       if (it.p.direction === 'user_owes') {
         const { CloseScreen } = await import('./close.ts')
         this.app.push(new CloseScreen(this.app, it.p))

@@ -1,4 +1,4 @@
-import type { CardOption, Person, PromiseView, ReviewItem } from '@handshake/shared'
+import type { CardOption, Person, PromiseView, ReceiptNews, ReviewItem } from '@handshake/shared'
 import { hints } from './layout.ts'
 
 // Every lens string (docs/UX-AUDIT.md). Screens compose these; they never write copy of their own.
@@ -33,6 +33,8 @@ export const MODE = {
   waking: 'WAKING UP',
   kept: 'KEPT',
   settings: 'SETTINGS',
+  change: 'CHANGE',
+  updated: 'UPDATED',
 } as const
 
 export const rec = (clock: string) => `REC ${clock}`
@@ -141,7 +143,7 @@ export const HOME = {
   counts: (due: number, owed: number, kept: number, total: number) =>
     `Due today ${due} | Owed to you ${owed} | Kept ${kept} of ${total}`,
   offline: 'Offline. Showing saved data.',
-  footer: (tap: 'listen' | 'follow up' | 'details', rows: number) =>
+  footer: (tap: 'listen' | 'follow up' | 'details' | 'review', rows: number) =>
     hints(['Tap', tap], rows > 1 && ['Swipe', 'move'], ['Hold', 'note'], ['2x', 'exit']),
 }
 
@@ -254,6 +256,9 @@ export const REVIEW = {
   invites: (n: number, first: string | null) =>
     n === 1 && first ? `Saving sends the invite to ${first}` : `Saving sends ${n} invites`,
   nothingSent: 'Nothing is sent until you hold',
+  /** D49: the receipt row and what saving does with it. */
+  receipt: (first: string) => `Send receipt to ${first}`,
+  receiptOn: (first: string) => `Saving emails ${first} a receipt to confirm`,
   flipHint: 'Wrong way round? Menu: Flip owner',
   footer: hints(['Tap', 'keep/drop'], ['Swipe', 'move'], ['Hold', 'save'], ['2x', 'later']),
   emptyTitle: 'Nothing caught this time',
@@ -274,6 +279,7 @@ export function reviewLabel(
   const unsure = it.uncertain ? REVIEW.unsure : ''
   if (it.kind === 'meeting') return { head: REVIEW.meeting(it.startLabel, it.sendInvite), tail: unsure }
   if (it.kind === 'reschedule_draft') return { head: REVIEW.draft(firstName(it.toName)), tail: unsure }
+  if (it.kind === 'receipt') return { head: REVIEW.receipt(firstName(it.toName)), tail: '' }
   const owner =
     direction === 'user_owes'
       ? REVIEW.youOwe
@@ -299,12 +305,36 @@ export const PERSON = {
     detail: 'Not kept yet. Gmail is checked every 5 minutes.',
   }),
   errorDetail: 'Try again in a moment.',
-  footer: (tap: 'follow up' | 'details' | null, rows = 2, canAsk = true) =>
+  footer: (tap: 'follow up' | 'details' | 'nudge' | null, rows = 2, canAsk = true) =>
     hints(tap && ['Tap', tap], tap && rows > 1 && ['Swipe', 'move'], canAsk && ['Hold', 'ask'], [
       '2x',
       'back',
     ]),
   nothingWith: (first: string) => `Nothing open with ${first}`,
+  /** D49 Nudge: they owe it and it is late. */
+  nudgeTail: ' - nudge?',
+}
+
+/** D49 Handshake Receipt answers on Home and Person, and the accept screen for a fix to your side. */
+export const RECEIPT = {
+  confirmed: (first: string) => `${first} confirmed the agreement`,
+  changed: (first: string, fix: string) => `${first} changed: ${fix}`,
+  acceptTitle: (first: string) => `${first} changed your agreement`,
+  was: (s: string) => `Was: ${s}`,
+  now: (s: string) => `Now: ${s}`,
+  acceptFooter: hints(['Tap', 'accept'], ['2x', 'keep yours']),
+  deciding: 'Updating...',
+  workingFooter: 'One moment',
+  /** Ledger changes only on this tap (D49). */
+  ledgerNote: 'Your ledger changes only if you accept.',
+}
+
+/** D49 Nudge (S7 in nudge mode): same To/Subject/first-line screen, hold + 2 s undo. */
+export const NUDGE = {
+  headerWhat: (object: string, first: string) => [`nudge ${first}: ${object}`, `nudge ${first}`],
+  preparing: (first: string) => `Writing a reminder to ${first}...`,
+  sentTitle: (first: string) => `Nudge sent to ${first}`,
+  stillOpen: (object: string, first: string) => `${first} still owes: ${object}`,
 }
 
 // ---------- S7 Close, S8 Undo, S10 Receipt ----------
@@ -386,4 +416,10 @@ export const STATUS = {
     tries > 1 ? `Free server was asleep. Try ${tries}, up to 90 s.` : 'Free server was asleep. Up to 90 s.',
   wakingFooter: hints(['2x', 'skip']),
   demoUnavailable: 'Demo not available. Try again.',
+}
+
+/** D49: the one-line Home/Person summary of a receipt answer. */
+export function newsLine(n: ReceiptNews): string {
+  const first = firstName(n.personName)
+  return n.kind === 'confirmed' ? RECEIPT.confirmed(first) : RECEIPT.changed(first, n.fix ?? '')
 }

@@ -12,6 +12,9 @@ import { AppError } from '../lib/errors.ts'
 import { isValidTimeZone } from '../lib/time.ts'
 import { GOOGLE_SCOPES } from '../google/real.ts'
 import { requireUser } from './auth-helpers.ts'
+import { RateLimiter } from '../lib/rate-limit.ts'
+import { confirmAll, FIX_MAX, fixItem, receiptByToken, type PublicReceipt } from '../promises/receipt.ts'
+import { formatMonthDay } from '../lib/time.ts'
 import { setWebSession, webUserId } from './web-session.ts'
 
 const PAGES = fileURLToPath(new URL('../../../web/pages/', import.meta.url))
@@ -44,7 +47,7 @@ function fill(t: string, vars: Record<string, string>, raw: string[] = []): stri
   )
 }
 
-function page(reply: FastifyReply, title: string, body: string, status = 200): FastifyReply {
+function page(reply: FastifyReply, title: string, body: string, status = 200, head = ''): FastifyReply {
   return reply
     .status(status)
     .header('content-type', 'text/html; charset=utf-8')
@@ -52,7 +55,7 @@ function page(reply: FastifyReply, title: string, body: string, status = 200): F
       'content-security-policy',
       "default-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
     )
-    .send(fill(template('layout'), { title, body }, ['body']))
+    .send(fill(template('layout'), { title, body, head }, ['body', 'head']))
 }
 
 export function webRoutes(app: FastifyInstance, ctx: AppContext): void {
@@ -182,6 +185,58 @@ export function webRoutes(app: FastifyInstance, ctx: AppContext): void {
     },
   )
 
+  // ---------------- D49 Handshake Receipt: /r/:token (no account) ----------------
+  const receiptPageLimiter = new RateLimiter(30, 60_000)
+  const receiptPostLimiter = new RateLimiter(10, 60_000)
+  const NOINDEX = '<meta name="robots" content="noindex, nofollow, noarchive">'
+  const receiptPage = (reply: FastifyReply, title: string, body: string, status = 200) =>
+    page(
+      reply
+        .header('x-robots-tag', 'noindex, nofollow, noarchive')
+        .header('referrer-policy', 'no-referrer') // the token is in the URL: never leak it to a linked site
+        .header('cache-control', 'no-store'),
+      title,
+      body,
+      status,
+      NOINDEX,
+    )
+  const gone = (reply: FastifyReply) =>
+    receiptPage(reply, 'Link expired', '<h1>This link has expired or does not exist</h1><p class="muted">Receipt links work for 30 days. Ask the sender for a new one.</p>', 404)
+  const tooMany = (reply: FastifyReply) =>
+    receiptPage(reply, 'Too many tries', '<h1>Too many tries</h1><p class="muted">Wait a minute and try again.</p>', 429)
+
+  app.get<{ Params: { token: string }; Querystring: { done?: string } }>('/r/:token', async (req, reply) => {
+    if (!receiptPageLimiter.take(req.ip)) return tooMany(reply)
+    const r = await receiptByToken(ctx.db, req.params.token, ctx.clock.realNow())
+    if (!r) return gone(reply)
+    return receiptPage(reply, 'What we agreed', renderReceipt(r, req.params.token, req.query.done ?? null, ctx.clock.realNow()))
+  })
+
+  app.post<{ Params: { token: string } }>('/r/:token/confirm', async (req, reply) => {
+    if (!receiptPostLimiter.take(req.ip)) return tooMany(reply)
+    const r = await receiptByToken(ctx.db, req.params.token, ctx.clock.realNow())
+    if (!r) return gone(reply)
+    await confirmAll(ctx.db, r, ctx.clock.nowFor(r.receipt.userId))
+    return reply.redirect(`/r/${req.params.token}?done=confirmed`, 303)
+  })
+
+  app.post<{ Params: { token: string }; Body: { item?: string; text?: string } }>('/r/:token/fix', async (req, reply) => {
+    if (!receiptPostLimiter.take(req.ip)) return tooMany(reply)
+    const r = await receiptByToken(ctx.db, req.params.token, ctx.clock.realNow())
+    if (!r) return gone(reply)
+    const [u] = await ctx.db.select({ tz: users.tz }).from(users).where(eq(users.id, r.receipt.userId)).limit(1)
+    try {
+      await fixItem(ctx.db, r, String(req.body?.item ?? ''), String(req.body?.text ?? ''), ctx.clock.nowFor(r.receipt.userId), u?.tz ?? ctx.config.defaultTz)
+    } catch (err) {
+      if (err instanceof AppError) {
+        const done = err.code === 'already_answered' ? 'answered' : err.code === 'bad_fix' ? 'badfix' : 'missing'
+        return reply.redirect(`/r/${req.params.token}?done=${done}`, 303)
+      }
+      throw err
+    }
+    return reply.redirect(`/r/${req.params.token}?done=fixed`, 303)
+  })
+
   app.get('/privacy', async (_req, reply) => {
     const host = new URL(ctx.config.publicBaseUrl).host
     const contact = ctx.config.privacyContact ?? 'Contact the Handshake team through the project repository.'
@@ -222,4 +277,37 @@ export function webRoutes(app: FastifyInstance, ctx: AppContext): void {
     ctx.demo.drop(user.id)
     return { ok: true as const }
   })
+}
+
+const NOTICES: Record<string, string> = {
+  confirmed: 'Thanks. You confirmed everything still open on this list.',
+  fixed: 'Thanks. Your fix was sent.',
+  answered: 'That item was already answered. Each item can be confirmed or fixed once.',
+  badfix: `A fix must be 1 to ${FIX_MAX} characters.`,
+  missing: 'That item is not on this list.',
+}
+
+/** The receipt page: the agreed items with first names only, "Confirm all", and a short fix per open item. */
+function renderReceipt(r: PublicReceipt, token: string, done: string | null, now: Date): string {
+  const t = encodeURIComponent(token)
+  const notice = done && NOTICES[done] ? `<p class="card">${escapeHtml(NOTICES[done])}</p>` : ''
+  const open = r.items.filter(i => i.status === 'pending')
+  const rows = r.items
+    .map(i => {
+      const state =
+        i.status === 'confirmed'
+          ? '<p class="muted">Confirmed</p>'
+          : i.status === 'fixed'
+            ? `<p class="muted">You said: ${escapeHtml(i.fixText ?? '')}</p>`
+            : `<details><summary>Something's wrong</summary><form method="post" action="/r/${t}/fix"><input type="hidden" name="item" value="${escapeHtml(i.id)}"><label>What should it say? (max ${FIX_MAX} characters)<br><input name="text" maxlength="${FIX_MAX}" required autocomplete="off" placeholder="e.g. intro next week" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--input);color:var(--fg);font-size:16px;margin:8px 0"></label><button class="btn ghost" type="submit">Send fix</button></form></details>`
+      return `<div class="card"><p><b>${escapeHtml(i.label)}</b></p>${state}</div>`
+    })
+    .join('')
+  const confirm = open.length > 0 ? `<form method="post" action="/r/${t}/confirm"><button class="btn" type="submit">Confirm all</button></form>` : ''
+  const from = escapeHtml(r.fromFirst)
+  const days = Math.max(0, Math.ceil((r.receipt.expiresAt.getTime() - now.getTime()) / 86_400_000))
+  return `<h1>What you and ${from} agreed</h1>
+<p class="muted">${from} sent this with Handshake, from notes taken during your conversation. Confirm it, or fix anything that is wrong. No account needed.</p>
+${notice}${rows}${confirm}
+<p class="muted" style="margin-top:32px">This page shows only these items and first names. It stops working in ${days} days (${escapeHtml(formatMonthDay(r.receipt.expiresAt, 'UTC'))}). <a href="/privacy">Privacy</a></p>`
 }

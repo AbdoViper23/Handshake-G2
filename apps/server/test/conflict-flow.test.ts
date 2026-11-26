@@ -125,12 +125,15 @@ describe('conflict check end to end on the server (P4 headline, flows A and B)',
           ? `meeting ${i.startLabel} keep=${i.keep} invite=${i.sendInvite}`
           : i.kind === 'promise'
             ? `${i.direction} ${i.object} by ${i.dueLabel} keep=${i.keep}`
-            : i.kind,
+            : i.kind === 'receipt'
+              ? `receipt to ${i.toEmail} keep=${i.keep}`
+              : i.kind,
       ),
     ).toEqual([
       'meeting Tue 4:00 PM keep=true invite=true',
       'user_owes deck by Thu keep=true',
       'counterpart_owes intro to Sara by null keep=true',
+      'receipt to omar@acme.example keep=true', // D49: on by default when the email is known
     ])
     ws.close()
   })

@@ -174,6 +174,22 @@ ftr:  Tap: toggle | Hold: save all | 2x: back
 
 Kept items show their evidence (D47): `Kept: intro to Sara | Omar's email, Nov 27` on Home (context line) and on S6 (latest kept, above the keep rate). The first time the app opens after the verifier closed a promise, a 2.5 s toast says it once: header `KEPT`, `Omar kept: intro to Sara`, `Found in Omar's email, Nov 27. Closed for you.`, tap to dismiss.
 
+Receipt answers (D49) on S1: the context line shows `Omar confirmed the agreement` or `Omar changed: intro next week`. A fix to one of your promises (or the meeting) becomes the first list row, `> Omar changed: deck by Friday please`, footer `Tap review | ...`; tap opens S13.
+
+
+Receipt row (D49): when the counterpart's email is known, the last row is `■ Send receipt to Omar` (checked by default; tap unchecks). It is not counted in `Save k of n?`. With the cursor on it, the hint says `Saving emails Omar a receipt to confirm`. The email goes out only with the hold-to-save. With five items plus the receipt row the hint line is dropped so the list fits.
+
+### S13 CHANGE (D49, a counterpart's fix to your side)
+```
+hdr:  CHANGE
+body: Omar changed your agreement
+      Was: send the deck by Thu, Nov 26
+      [Now: deck by Friday please]          (framed)
+      Your ledger changes only if you accept.
+ftr:  Tap accept | 2x keep yours
+```
+Tap: `Updating...`, then a 2.5 s toast `UPDATED` / `Due date now Fri.` (or `Note added.`; a meeting fix says `Noted. Calendar unchanged.`). 2x: `NO CHANGE` / `Kept yours. Nothing changed.` Both return Home.
+
 ### S6 PERSON
 
 ```
@@ -184,6 +200,9 @@ body: YOU OWE
         intro to Sara - pending
 ftr:  Tap: act | Hold: ask | 2x: back
 ```
+
+
+Receipt and Nudge on S6 (D49): the line above the keep rate shows the latest receipt answer (`Omar confirmed the agreement`) before the latest kept item. A late promise they owe ends in ` - nudge?` and the footer says `Tap nudge`: tap opens S7 in nudge mode (header `READY TO SEND | nudge Omar: intro to Sara`, To, `Subject: Re: ...`, the reminder's first line on two rows, no file), the same hold plus S8 2-second undo, then S10 `Nudge sent to Omar` / `Omar still owes: intro to Sara`.
 
 ### S7 CLOSE (draft preview, shows the real email)
 

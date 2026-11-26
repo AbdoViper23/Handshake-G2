@@ -2,8 +2,8 @@ import type { PersonRes, PromiseView } from '@handshake/shared'
 import type { App } from '../app.ts'
 import type { Input } from '../input.ts'
 import { ApiFailure } from '../net/api.ts'
-import { firstName, keptParts, MODE, PERSON, personAlts, promiseParts } from '../ui/copy.ts'
-import { firstFit, fitKeepTail } from '../ui/fit.ts'
+import { firstName, keptParts, MODE, newsLine, PERSON, personAlts, promiseParts } from '../ui/copy.ts'
+import { firstFit, fitKeepTail, fitWords } from '../ui/fit.ts'
 import { COLOR, CURSOR, FRAME_W, INDENT, TEXT_W, type View } from '../ui/layout.ts'
 import { Cursor, Screen } from './base.ts'
 
@@ -45,7 +45,7 @@ export class PersonScreen extends Screen {
       const { head, tail } = promiseParts(p, d.person.id)
       return fitKeepTail(
         `${i === this.cursor.index ? CURSOR : INDENT}${head}`,
-        tail || (p.direction === 'counterpart_owes' ? PERSON.waiting : ''),
+        tail || (p.direction === 'counterpart_owes' ? (p.canNudge ? PERSON.nudgeTail : PERSON.waiting) : ''),
         FRAME_W,
       )
     })
@@ -58,7 +58,7 @@ export class PersonScreen extends Screen {
         { lines: [...this.keptLine(d), PERSON.keptRate(d.kept, d.total, first)], color: COLOR.secondary, rows: 2 },
       ],
       footer: PERSON.footer(
-        sel ? (sel.direction === 'user_owes' ? 'follow up' : 'details') : null,
+        sel ? (sel.direction === 'user_owes' ? 'follow up' : sel.canNudge ? 'nudge' : 'details') : null,
         items.length,
       ),
     }
@@ -66,6 +66,9 @@ export class PersonScreen extends Screen {
 
   /** The latest kept promise with its evidence (D47): "Kept: Acme pricing | your email, Nov 18". */
   private keptLine(d: PersonRes): string[] {
+    // D49: a receipt answer from them comes first ("Omar confirmed the agreement").
+    const news = d.receiptNews?.[0]
+    if (news) return [fitWords(newsLine(news), TEXT_W)]
     const k = d.keptItems?.[0]
     if (!k) return []
     const { head, tail } = keptParts(k)
@@ -92,6 +95,10 @@ export class PersonScreen extends Screen {
       if (p?.direction === 'user_owes') {
         const { CloseScreen } = await import('./close.ts')
         this.app.push(new CloseScreen(this.app, p))
+      } else if (p?.canNudge) {
+        // D49: a late promise they owe: a polite reminder in the same thread, hold + 2 s undo like Close.
+        const { CloseScreen } = await import('./close.ts')
+        this.app.push(new CloseScreen(this.app, p, 'nudge'))
       } else if (p) {
         const msg = PERSON.pending(firstName(p.personName), p.object)
         this.app.showStatus(`${msg.title}\n${msg.detail}`, MODE.waiting)
