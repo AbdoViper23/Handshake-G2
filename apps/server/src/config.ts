@@ -23,9 +23,16 @@ const EnvSchema = z.object({
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
   GOOGLE_REDIRECT_URI: optionalString,
+  LLM_PROVIDER: z
+    .string()
+    .optional()
+    .transform(v => (v && v.trim() ? v.trim().toLowerCase() : 'anthropic'))
+    .pipe(z.enum(['anthropic', 'openrouter'])),
   ANTHROPIC_API_KEY: optionalString,
   CLAUDE_FAST_MODEL: z.string().optional().default('claude-haiku-5-5'),
   CLAUDE_SMART_MODEL: z.string().optional().default('claude-sonnet-5-5'),
+  OPENROUTER_API_KEY: optionalString,
+  OPENROUTER_MODEL: optionalString,
   DEEPGRAM_API_KEY: optionalString,
   DEEPGRAM_MODEL: z.string().optional().default('nova-3'),
   NOTION_TOKEN: optionalString,
@@ -47,7 +54,11 @@ export interface Config {
   demoEnabled: boolean
   defaultTz: string
   google: { clientId: string; clientSecret: string; redirectUri: string } | undefined
+  /** LLM_PROVIDER (D42). Default anthropic. */
+  llmProvider: 'anthropic' | 'openrouter'
   anthropic: { apiKey: string; fastModel: string; smartModel: string } | undefined
+  /** OpenRouter key and optional pinned model; model unset means "pick a :free model from the live list". */
+  openrouter: { apiKey: string; model: string | undefined } | undefined
   claudeModels: { fast: string; smart: string }
   deepgram: { apiKey: string; model: string } | undefined
   deepgramModel: string
@@ -85,6 +96,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   requireInProd('SESSION_SECRET', e.SESSION_SECRET)
   requireInProd('TOKEN_ENC_KEY', e.TOKEN_ENC_KEY)
   requireInProd('PUBLIC_BASE_URL', e.PUBLIC_BASE_URL)
+  if (e.LLM_PROVIDER === 'openrouter') requireInProd('OPENROUTER_API_KEY', e.OPENROUTER_API_KEY)
 
   const keyHex = e.TOKEN_ENC_KEY ?? DEV_TOKEN_KEY_HEX
   if (!/^[0-9a-fA-F]{64}$/.test(keyHex)) {
@@ -125,6 +137,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
             redirectUri: e.GOOGLE_REDIRECT_URI ?? `${base}/v1/oauth/google/callback`,
           }
         : undefined,
+    llmProvider: e.LLM_PROVIDER,
+    openrouter: e.OPENROUTER_API_KEY ? { apiKey: e.OPENROUTER_API_KEY, model: e.OPENROUTER_MODEL } : undefined,
     anthropic: e.ANTHROPIC_API_KEY
       ? { apiKey: e.ANTHROPIC_API_KEY, fastModel: e.CLAUDE_FAST_MODEL, smartModel: e.CLAUDE_SMART_MODEL }
       : undefined,
@@ -140,7 +154,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
 export function disabledIntegrations(c: Config): string[] {
   const out: string[] = []
   if (!c.google) out.push('google (GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET)')
-  if (!c.anthropic) out.push('claude (ANTHROPIC_API_KEY): FakeClaude in demo')
+  if (c.llmProvider === 'anthropic' && !c.anthropic) out.push('claude (ANTHROPIC_API_KEY): FakeClaude in demo')
+  if (c.llmProvider === 'openrouter' && !c.openrouter) out.push('openrouter (OPENROUTER_API_KEY): FakeClaude in demo')
   if (!c.deepgram) out.push('deepgram (DEEPGRAM_API_KEY): FakeStt in demo')
   if (!c.notion) out.push('notion (NOTION_TOKEN/NOTION_DATABASE_ID)')
   return out

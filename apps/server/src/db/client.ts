@@ -23,15 +23,27 @@ const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url)
  * - databaseUrl set: Postgres (production).
  * - otherwise PGlite: `pglitePath` directory, or in-memory when omitted (tests).
  */
-export async function openDb(opts: { databaseUrl?: string; pglitePath?: string }): Promise<DbHandle> {
+export async function openDb(opts: { databaseUrl?: string; pglitePath?: string; production?: boolean }): Promise<DbHandle> {
   if (opts.databaseUrl) {
-    const sql = postgres(opts.databaseUrl, { max: 5, onnotice: () => {} })
+    // Neon's pooled endpoint (host contains "-pooler") runs PgBouncer in transaction mode: no prepared statements.
+    const pooled = /-pooler\./.test(safeHost(opts.databaseUrl))
+    const sql = postgres(opts.databaseUrl, { max: 5, onnotice: () => {}, ...(pooled ? { prepare: false } : {}) })
     const db = drizzlePostgres(sql, { schema })
     await migratePostgres(db, { migrationsFolder })
     return { db: db as unknown as Db, kind: 'postgres', close: () => sql.end() }
   }
+  // Render's disk is ephemeral: production never falls back to a local PGlite directory (D43).
+  if (opts.production) throw new Error('DATABASE_URL is required in production (no local PGlite on Render)')
   const client = opts.pglitePath ? new PGlite(opts.pglitePath) : new PGlite()
   const db = drizzlePglite(client, { schema })
   await migratePglite(db, { migrationsFolder })
   return { db: db as unknown as Db, kind: 'pglite', close: () => client.close() }
+}
+
+function safeHost(url: string): string {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return ''
+  }
 }

@@ -1,0 +1,63 @@
+# Render Blueprint (D43): one free Node web service. Database: Neon free Postgres (DATABASE_URL).
+# Env vars are listed without values (sync: false): set them in the Render dashboard, never in git.
+# Steps: docs/HUMAN_TODO.md "Deploy on Render + Neon".
+services:
+  - type: web
+    name: handshake
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    # Dev dependencies (vite, typescript) are needed for the build even though NODE_ENV=production at runtime.
+    buildCommand: >-
+      NODE_ENV=development npx --yes pnpm@12.16.1 install --frozen-lockfile &&
+      npx --yes pnpm@12.16.1 --filter @handshake/glasses build
+    # Migrations run on start (openDb, drizzle migrator) before the server listens.
+    startCommand: cd apps/server && ./node_modules/.bin/tsx src/index.ts
+    healthCheckPath: /healthz
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      # Required in production (the server fails fast naming the missing one).
+      - key: DATABASE_URL
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: TOKEN_ENC_KEY
+        sync: false
+      # Optional.
+      - key: DEMO_ENABLED
+        sync: false
+      - key: DEFAULT_TZ
+        sync: false
+      - key: PRIVACY_CONTACT
+        sync: false
+      - key: LLM_PROVIDER
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_MODEL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: CLAUDE_FAST_MODEL
+        sync: false
+      - key: CLAUDE_SMART_MODEL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: DEEPGRAM_API_KEY
+        sync: false
+      - key: NOTION_TOKEN
+        sync: false
+      - key: NOTION_DATABASE_ID
+        sync: false

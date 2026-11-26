@@ -34,6 +34,47 @@ export class StatusScreen extends Screen {
   }
 }
 
+/**
+ * Cold start (D44): the free server sleeps when idle and takes up to a minute to wake. Shown when /healthz has not
+ * answered within 3 s; App.wake() retries with backoff for up to 90 s. Double tap skips to the offline view.
+ */
+export class WakeScreen extends Screen {
+  readonly name = 'status' as const
+  tries = 1
+  skipped = false
+  private wakeSleep: (() => void) | null = null
+
+  view(): View {
+    return {
+      header: [MODE.waking],
+      blocks: messageBlocks(STATUS.waking, STATUS.wakingDetail(this.tries)),
+      footer: STATUS.wakingFooter,
+    }
+  }
+
+  /** Waits `ms` on the app clock; ends early when the user skips. */
+  sleep(ms: number): Promise<void> {
+    return new Promise(resolve => {
+      const h = this.app.env.setTimeout(() => {
+        this.wakeSleep = null
+        resolve()
+      }, ms)
+      this.wakeSleep = () => {
+        this.app.env.clearTimeout(h)
+        this.wakeSleep = null
+        resolve()
+      }
+    })
+  }
+
+  override onInput(i: Input): void {
+    if (i.type !== 'double') return
+    this.skipped = true
+    this.wakeSleep?.()
+    this.app.back()
+  }
+}
+
 /** Short confirmation (S3b, Review saved, Linked). Leaves after `ms` by calling `then`; a tap leaves at once. */
 export class ToastScreen extends Screen {
   readonly name = 'toast' as const

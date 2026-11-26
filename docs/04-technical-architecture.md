@@ -20,7 +20,7 @@
                                                               |      |      |
                               Deepgram live WSS (nova-3) <----+      |      +----> Anthropic API (Claude)
                               Google APIs (Calendar, Gmail, Drive) <-+      +----> Notion API (Should)
-                              Postgres (Neon/Railway) <---------------------------
+                              Postgres (Neon)         <---------------------------
 ```
 
 Principles:
@@ -135,7 +135,7 @@ All JSON. Auth: `Authorization: Bearer <deviceToken>` unless noted. CORS: allow 
 
 ## Data model (Drizzle, Postgres)
 
-Postgres dialect only. Production: Postgres (Neon or Railway). Local dev and tests: PGlite (`drizzle-orm/pglite`) when `DATABASE_URL` is empty (D25).
+Postgres dialect only. Production: Neon Postgres. Local dev and tests: PGlite (`drizzle-orm/pglite`) when `DATABASE_URL` is empty (D25).
 
 ```
 users            id uuid pk, email text unique, name text, tz text (from the primary Google calendar; fallback DEFAULT_TZ=Asia/Dubai),
@@ -196,10 +196,11 @@ Resume: never rebuild or re-arm the mic on FOREGROUND_ENTER (4) or FOREGROUND_EX
 
 ## Deployment
 
-- Server: Railway (Dockerfile + `railway.json`, Node 22), or Render/Fly. One instance, `PORT` from env, HTTPS by platform.
-- DB: Neon Postgres (free tier) or Railway Postgres.
+- Server: Render free web service (`render.yaml`, native Node 22 runtime, health check `/healthz`, migrations on start; D43). One instance, `PORT` from env, HTTPS by platform. Free instances spin down after 15 min idle; the lens covers the cold start (D44). The `Dockerfile` builds the same server for any Docker host.
+- DB: Neon Postgres (free tier). Production never uses PGlite or the local disk (Render's disk is ephemeral).
+- Demo-video alternative: the local server behind a Cloudflare quick tunnel (D45, docs/HUMAN_TODO.md).
 - Companion web: HTML templates rendered by the server (`/link`, `/privacy`), so the OAuth redirect URI is on the same origin.
-- Domain: we own no domain. Use the platform's HTTPS subdomain (for example Railway) as `PUBLIC_BASE_URL`. Set `VITE_API_BASE_URL` and `VITE_WS_URL` to the same origin and rebuild, so `scripts/write-app-json.ts` updates the whitelist. Add `${PUBLIC_BASE_URL}/v1/oauth/google/callback` to the Google OAuth redirect URIs and set `GOOGLE_REDIRECT_URI` to it.
+- Domain: we own no domain. Use the platform's HTTPS subdomain (for example `<service>.onrender.com`) as `PUBLIC_BASE_URL`. Set `VITE_API_BASE_URL` and `VITE_WS_URL` to the same origin and rebuild, so `scripts/write-app-json.ts` updates the whitelist. Add `${PUBLIC_BASE_URL}/v1/oauth/google/callback` to the Google OAuth redirect URIs and set `GOOGLE_REDIRECT_URI` to it.
 - For local device testing, glasses dev server runs on the laptop LAN IP (`evenhub qr --url http://<lan-ip>:5173`) and the server can be on localhost via the LAN IP (add `http://<lan-ip>:8787` to the dev whitelist only).
 
 ## Configuration (env)

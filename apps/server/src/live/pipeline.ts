@@ -11,7 +11,7 @@ import { conflictsFor, freeSlots, primaryOtherAttendee } from '../calendar/rules
 import type { PersonRow, User } from '../db/schema.ts'
 import type { CalEvent, GoogleWorkspace } from '../google/types.ts'
 import { addDays, formatDayTime, formatWeekday, parseIsoInTz, startOfDay } from '../lib/time.ts'
-import { LlmUnavailable, TIMEOUTS, type LlmClient } from '../ai/llm.ts'
+import { AI_LIMIT, LlmRateLimited, LlmUnavailable, TIMEOUTS, type LlmClient } from '../ai/llm.ts'
 import {
   COMMITMENTS_SYSTEM,
   SCHEDULING_SYSTEM,
@@ -81,9 +81,20 @@ export class Pipeline implements SessionPipeline {
   private readonly shown: { slot: Date; at: number }[] = []
   private readonly dayCache = new Map<string, { at: number; events: Promise<CalEvent[]> }>()
   private finalsSinceCommit = 0
+  /** Until when the lens already knows the AI is rate limited (one S12 line per cool-down, D42). */
+  private limitShownUntil = 0
   private commitTimer: NodeJS.Timeout | null = null
 
   constructor(private readonly d: PipelineDeps) {}
+
+  /** A 429 from the LLM provider: say so once on the lens (S12) instead of failing silently on every utterance. */
+  private noteLimit(s: LiveSession, err: unknown): void {
+    if (!(err instanceof LlmRateLimited)) return
+    const now = Date.now()
+    if (now < this.limitShownUntil) return
+    this.limitShownUntil = now + err.retryAfterMs
+    s.send({ type: 'status', level: 'warn', text: AI_LIMIT.live })
+  }
 
   private get tz(): string {
     return this.d.user.tz
@@ -161,6 +172,7 @@ export class Pipeline implements SessionPipeline {
         timeoutMs: TIMEOUTS.fast,
       })
     } catch (err) {
+      this.noteLimit(s, err)
       if (err instanceof LlmUnavailable) return // no card is better than a wrong one (precision first)
       throw err
     }
@@ -361,6 +373,7 @@ export class Pipeline implements SessionPipeline {
         timeoutMs: TIMEOUTS.fast,
       })
     } catch (err) {
+      this.noteLimit(s, err)
       if (err instanceof LlmUnavailable) return
       throw err
     }

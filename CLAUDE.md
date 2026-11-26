@@ -84,10 +84,10 @@ handshake/
 
 - Package manager: pnpm workspaces. Language: TypeScript everywhere, `strict: true`.
 - Glasses app: Vite + TypeScript, no UI framework on the glasses side (the glasses render SDK containers, not DOM). The phone-side WebView DOM can show a minimal status page.
-- Server: Node 20+, Fastify, `@fastify/websocket`, `@fastify/cors`, zod, Drizzle ORM, Postgres dialect only: Postgres (Neon or Railway) in production, PGlite (`drizzle-orm/pglite`) for local dev and tests when `DATABASE_URL` is empty. No SQLite.
+- Server: Node 20+, Fastify, `@fastify/websocket`, `@fastify/cors`, zod, Drizzle ORM, Postgres dialect only: Postgres (Neon, D43) in production, PGlite (`drizzle-orm/pglite`) for local dev and tests when `DATABASE_URL` is empty. No SQLite.
 - Google: `googleapis` npm package, OAuth 2.0 web flow on the companion page.
 - STT: Deepgram live streaming, model `nova-3`. The canonical URL parameters are in `docs/06-integrations.md` (Deepgram section). Do not list them anywhere else.
-- LLM: Anthropic Claude via `@anthropic-ai/sdk`. Model IDs come from env (`CLAUDE_FAST_MODEL`, `CLAUDE_SMART_MODEL`). Defaults: `claude-haiku-5-5` (fast classification/extraction) and `claude-sonnet-5-5` (drafting). Use tool-use / JSON output validated with zod.
+- LLM: Anthropic Claude via `@anthropic-ai/sdk`. Model IDs come from env (`CLAUDE_FAST_MODEL`, `CLAUDE_SMART_MODEL`). Defaults: `claude-haiku-5-5` (fast classification/extraction) and `claude-sonnet-5-5` (drafting). Use tool-use / JSON output validated with zod. Optional free-tier provider: OpenRouter behind the same `LlmClient` (`LLM_PROVIDER=openrouter`, D42); the default stays Claude.
 - Date parsing: `chrono-node` as a fast deterministic pre-filter before any LLM call.
 - Tests: vitest. Lint: eslint + prettier.
 

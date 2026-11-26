@@ -30,6 +30,7 @@ export const MODE = {
   saving: 'SAVING',
   notDone: 'NOT DONE',
   waiting: 'WAITING',
+  waking: 'WAKING UP',
 } as const
 
 export const rec = (clock: string) => `REC ${clock}`
@@ -351,5 +352,10 @@ export const STATUS = {
   noteFailed: 'Note failed. Nothing saved.',
   sendFailed: 'Could not send. Not sent.',
   generic: 'Something went wrong. Nothing changed.',
+  /** Cold start of the free server (D44). */
+  waking: 'Waking up the server...',
+  wakingDetail: (tries: number) =>
+    tries > 1 ? `Free server was asleep. Try ${tries}, up to 90 s.` : 'Free server was asleep. Up to 90 s.',
+  wakingFooter: hints(['2x', 'skip']),
   demoUnavailable: 'Demo not available. Try again.',
 }

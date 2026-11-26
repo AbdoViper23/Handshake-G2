@@ -56,7 +56,7 @@ describe('every lens state fits (font-measurement)', () => {
       if (!LONG.test(st.name)) {
         const cut = page.boxes.flatMap(b => b.content.split('\n')).filter(l => l.endsWith('...'))
         const allowed = cut.filter(l =>
-          /Checking|Starting|Writing|Loading|Getting|Wrapping|Booking|Saving|Thinking|Reconnecting|Waiting|Retrying|not booking/.test(
+          /Checking|Starting|Writing|Loading|Getting|Wrapping|Booking|Saving|Thinking|Reconnecting|Waiting|Retrying|Waking|not booking/.test(
             l,
           ),
         )

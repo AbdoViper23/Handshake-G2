@@ -72,7 +72,11 @@ npx evenhub-simulator http://localhost:5173     # tap = demo mode
 
 **d) With your own Google account:** copy `.env.example` to `.env`, fill in the Google OAuth client, `ANTHROPIC_API_KEY` and `DEEPGRAM_API_KEY` (`pnpm check:env` shows which are set, never the values), restart, open `http://localhost:8787/link`, sign in, and enter the code shown on the lens. The Google OAuth app is in Testing mode, so your account must be added as a test user.
 
-Demo mode is labeled `DEMO` on every header. It uses a seeded calendar, Drive and ledger ([docs/13-demo-seed.md](docs/13-demo-seed.md)), a scripted conversation instead of the microphone, and real Claude when `ANTHROPIC_API_KEY` is set (otherwise a deterministic stand-in).
+**e) Free tier, no paid keys:** set `LLM_PROVIDER=openrouter` and `OPENROUTER_API_KEY` to run every AI call on an OpenRouter `:free` model instead of Claude. Pin one with `OPENROUTER_MODEL` (pick it from the live list, see [docs/HUMAN_TODO.md](docs/HUMAN_TODO.md)), or leave it empty and the server picks one at first use. The default is `LLM_PROVIDER=anthropic`. Free models have request caps: on a 429 the server pauses AI calls until the reset time instead of retrying, and the lens says `AI limit reached`.
+
+**f) Hosted:** `render.yaml` deploys the server to a free Render web service, with a free Neon Postgres database (steps in [docs/HUMAN_TODO.md](docs/HUMAN_TODO.md)). A free instance sleeps after 15 minutes idle. When the glasses app starts against a sleeping server, the lens shows `Waking up the server...` and retries for up to 90 seconds. To record or demo without cold starts, run the server locally and expose it with `cloudflared tunnel --url http://localhost:8787` (same doc).
+
+Demo mode is labeled `DEMO` on every header. It uses a seeded calendar, Drive and ledger ([docs/13-demo-seed.md](docs/13-demo-seed.md)), a scripted conversation instead of the microphone, and the configured LLM when its key is set: Claude with `ANTHROPIC_API_KEY`, or the OpenRouter model with `LLM_PROVIDER=openrouter`. Without a key it uses a deterministic stand-in.
 
 ## Architecture
 

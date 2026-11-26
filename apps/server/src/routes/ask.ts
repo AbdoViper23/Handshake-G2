@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { AskAnswer, AskReq, type AskRes } from '@handshake/shared'
 import type { AppContext } from '../context.ts'
 import { people, promises, type User } from '../db/schema.ts'
-import { LlmUnavailable, TIMEOUTS } from '../ai/llm.ts'
+import { LlmRateLimited, LlmUnavailable, TIMEOUTS } from '../ai/llm.ts'
 import { ASK_SYSTEM, askUser, type AskContext } from '../ai/prompts.ts'
 import { isUuid } from '../lib/crypto.ts'
 import { AppError, Errors } from '../lib/errors.ts'
@@ -43,6 +43,7 @@ async function answer(ctx: AppContext, user: User, question: string, personId: s
   try {
     a = await ctx.llm.generate({ task: 'ask', tier: 'smart', system: ASK_SYSTEM, user: askUser(c), schema: AskAnswer, context: c, maxTokens: 600, timeoutMs: TIMEOUTS.smart })
   } catch (err) {
+    if (err instanceof LlmRateLimited) throw Errors.aiLimited() // S12, D42
     if (err instanceof LlmUnavailable) throw Errors.aiDown()
     throw err
   }

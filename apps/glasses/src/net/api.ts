@@ -6,6 +6,7 @@ import {
   CloseSendRes,
   DemoAdvanceRes,
   DemoSessionRes,
+  HealthRes,
   HomeRes,
   OkRes,
   PairStartRes,
@@ -91,6 +92,8 @@ export class Api {
     return parsed.data
   }
 
+  /** GET /healthz with its own timeout: the cold-start probe (D44). */
+  health = (timeoutMs: number) => this.req('GET', '/healthz', HealthRes, undefined, timeoutMs)
   pairStart = () => this.req('POST', '/v1/pair/start', PairStartRes)
   pairStatus = (pairId: string) =>
     this.req('GET', `/v1/pair/status?pairId=${encodeURIComponent(pairId)}`, PairStatusRes)

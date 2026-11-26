@@ -109,7 +109,11 @@ export async function makeApp(opts: { token?: string | null; routes?: Record<str
     bridge.storage.set('hs.deviceToken', opts.token)
     bridge.storage.set('hs.demo', '1')
   }
-  const fetch = fakeFetch({ 'GET /v1/home': () => ({ json: sampleHome() }), ...opts.routes })
+  const fetch = fakeFetch({
+    'GET /healthz': () => ({ json: { ok: true, demo: true, version: 'test' } }),
+    'GET /v1/home': () => ({ json: sampleHome() }),
+    ...opts.routes,
+  })
   const app = new App({
     bridge,
     env,

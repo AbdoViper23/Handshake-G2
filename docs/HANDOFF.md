@@ -69,7 +69,7 @@ The full list with exact steps is in `docs/HUMAN_TODO.md`. In short:
 
 1. Create `.env` from `.env.example`. Google Cloud setup per docs/06.
 2. Live checks: Claude (`pnpm eval`, then put the table in the README), Deepgram (`scripts/stream-wav.ts`), Google (link the demo account, run flows A-E), Postgres (`TEST_DATABASE_URL`).
-3. Deploy to Railway (Dockerfile and `railway.json` are ready; the Docker build was never run here), then set the OAuth redirect URI.
+3. Deploy to Render + Neon (`render.yaml`, D43; steps and the cron-job.org keep-alive in docs/HUMAN_TODO.md; the Render build was never run here), then set the OAuth redirect URI. For the video, the local server behind a Cloudflare quick tunnel also works (D45).
 4. Hardware: ring-only use, events 4/5 and long press versus the menu on device (D15, D16), fit and brightness, phone locked.
 5. Submission: README Team section, public GitHub repo, video, `.ehpk` release, DoraHacks form, relink the demo account within 7 days of judging.
 
@@ -82,7 +82,7 @@ The full list with exact steps is in `docs/HUMAN_TODO.md`. In short:
 5. **Single-instance assumptions.** Live sessions, demo worlds, rate limits and the verifier schedule are all in memory. A restart re-seeds demo worlds relative to the restart time.
 6. **The preview font is an approximation.** The preview canvas uses a system font. The real fit is checked with `@evenrealities/pretext` (LVGL metrics) in `apps/glasses/test/textfit.test.ts`.
 7. **Local dev database after a hard kill.** If the server is killed with SIGKILL, the local PGlite folder (`apps/server/.pglite`, dev data only) can fail to initialize ("PGlite failed to initialize properly"). Delete that folder and restart. Stop the server with Ctrl+C or SIGTERM.
-8. **Lens URL length.** The S0 line `1. Open <host>/link` needs a short Railway host (docs/12 Q9). The pair screen splits the line when it is too wide.
+8. **Lens URL length.** The S0 line `1. Open <host>/link` needs a short Render service name (docs/12 Q9). The pair screen splits the line when it is too wide.
 
 ## Decisions made during the build
 

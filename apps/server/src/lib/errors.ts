@@ -1,3 +1,5 @@
+import { AI_LIMIT } from '../ai/llm.ts'
+
 /** Typed error with an HTTP status and a short lens-safe fallback line (CLAUDE.md conventions). */
 export class AppError extends Error {
   constructor(
@@ -22,6 +24,7 @@ export const Errors = {
   gmailDown: () => new AppError('gmail_unavailable', 502, 'Gmail request failed', 'Could not reach Gmail. Not sent.'),
   driveDown: () => new AppError('drive_unavailable', 502, 'Drive request failed', 'Could not reach Drive.'),
   aiDown: () => new AppError('ai_unavailable', 502, 'Claude request failed', 'AI is busy. Nothing was saved.'),
+  aiLimited: () => new AppError('ai_rate_limited', 429, 'LLM provider rate limit', AI_LIMIT.ask),
   sttDown: () => new AppError('stt_unavailable', 502, 'Transcription failed', 'Transcription failed. Not saved.'),
   notConfigured: (what: string) => new AppError('not_configured', 503, `${what} is not configured`, `${what} not set up on server.`),
 }

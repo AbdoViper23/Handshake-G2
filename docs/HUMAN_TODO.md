@@ -13,12 +13,47 @@ Things the coding agent could not do or verify (no keys, no hardware, no account
 - [ ] Google live check: link the demo Google account at `<PUBLIC_BASE_URL>/link`, start a session during "Coffee with Omar", confirm the event is created without invites and invites go out only after Review save. The real adapter was tested only against recorded-shape fixtures.
 - [ ] Live eval: with `ANTHROPIC_API_KEY` set, run `pnpm eval`, then copy the table into the README "Evaluation" section and commit `eval/results.json`. The committed results are from FakeClaude (harness check only, `liveClaude: false`) and must not be quoted as Claude numbers. Iterate `apps/server/src/ai/prompts.ts` against the failures list until the docs/09 targets are met, or document the gap.
 
-## Deploy (Railway, docs/04)
-- [ ] Create a Railway project from this repo (Dockerfile + `railway.json` are ready; health check `/healthz`; migrations run on start). Add a Postgres plugin.
-- [ ] Set env: `NODE_ENV=production`, `DATABASE_URL` (from the plugin), `PUBLIC_BASE_URL=https://<service>.up.railway.app` (keep the host short so `1. Open <host>/link` fits the lens, docs/12 Q9), `SESSION_SECRET` and `TOKEN_ENC_KEY` (`openssl rand -hex 32` each), Google, Anthropic, Deepgram keys, optional `PRIVACY_CONTACT`, Notion.
-- [ ] Build arg for the glasses bundle: `VITE_API_BASE_URL=https://<service>.up.railway.app`, `VITE_WS_URL=wss://<service>.up.railway.app/v1/live`. Locally: set both in `.env`, run `pnpm run pack`, check `apps/glasses/app.json` whitelists that origin.
-- [ ] Add `https://<service>.up.railway.app/v1/oauth/google/callback` to the Google OAuth client redirect URIs.
-- [ ] Docker build was not run in the build environment (no Docker); first deploy is the check.
+## Free-tier LLM: OpenRouter (optional, D42)
+- [ ] Create a key at <https://openrouter.ai/keys>. Set `LLM_PROVIDER=openrouter` and `OPENROUTER_API_KEY` (in `.env` locally, in the Render dashboard in production). Default stays `anthropic`.
+- [ ] Pick the model from the live list, not from memory (free models come and go):
+  ```bash
+  curl -s https://openrouter.ai/api/v1/models \
+    | jq -r '.data[] | select(.id | endswith(":free")) | select(.supported_parameters | index("response_format")) | .id'
+  ```
+  Prefer one that also lists `structured_outputs`, and skip `google/*` models (Track 04: no Gemini). Set it as `OPENROUTER_MODEL` to pin it for the demo. If `OPENROUTER_MODEL` is empty, the server picks a free model with JSON output from that same list at first use and logs which one.
+- [ ] Free models have per-minute and daily request caps (see OpenRouter's limits page), and failed requests count toward them. On a 429 the server pauses AI calls until the reset time and the lens shows `AI limit reached. ... Try later.` (S12). Live cards and Review then fall back to what was already caught; nothing is sent.
+- [ ] Track note: OpenRouter is a Track 04 app, but its free models are not Claude. Say which model was used in the video or README if the demo runs on OpenRouter. `pnpm eval` still uses Claude (or FakeClaude) only.
+
+## Deploy on Render + Neon (free, D43)
+Render's free web service spins down after 15 minutes idle; the first request then takes about a minute (cold start). The lens shows `Waking up the server...` and retries for up to 90 s (D44). Render's disk is not persistent, so production always uses Neon Postgres (the server refuses to start with `NODE_ENV=production` and no `DATABASE_URL`).
+
+Neon:
+- [ ] Create a free project at <https://neon.tech> in a region close to the Render region (`render.yaml` uses Frankfurt, so pick AWS eu-central-1).
+- [ ] Copy the connection string (Dashboard > Connect). Either the direct or the pooled (`-pooler`) host works (the server turns off prepared statements on the pooled one). Keep `?sslmode=require`. This is `DATABASE_URL`.
+- [ ] Neon free compute suspends when idle and resumes in about a second; nothing to do.
+
+Render:
+- [ ] Push the repo to GitHub (see Submission), then in Render: New > Blueprint, pick the repo. It reads `render.yaml` (one free Node web service, health check `/healthz`, migrations run on start).
+- [ ] Fill the env vars Render asks for (`render.yaml` lists names only): `DATABASE_URL` (Neon), `PUBLIC_BASE_URL=https://<service>.onrender.com` (keep the service name short so `1. Open <host>/link` fits the lens, docs/12 Q9), `SESSION_SECRET` and `TOKEN_ENC_KEY` (`openssl rand -hex 32` each), the LLM keys (`LLM_PROVIDER` plus `ANTHROPIC_API_KEY` or `OPENROUTER_API_KEY`/`OPENROUTER_MODEL`), Google, Deepgram, optional `PRIVACY_CONTACT` and Notion. Leave unused ones empty.
+- [ ] Add `https://<service>.onrender.com/v1/oauth/google/callback` to the Google OAuth client redirect URIs.
+- [ ] Build the glasses package against it locally: set `VITE_API_BASE_URL=https://<service>.onrender.com` and `VITE_WS_URL=wss://<service>.onrender.com/v1/live` in `.env`, run `pnpm run pack`, and check that `apps/glasses/app.json` whitelists that origin.
+- [ ] Check: `curl https://<service>.onrender.com/healthz` returns `{"ok":true,...}`, and `/`, `/link`, `/privacy` and `/preview/` load. The Render build was not run from the build environment (no account); the first deploy is the check.
+
+Keep-alive during judging:
+- [ ] At <https://cron-job.org> (free), create a job: URL `https://<service>.onrender.com/healthz`, every 10 minutes, method GET. Turn it on for the judging window (from submission, Nov 29, until results), off afterwards. One always-on free service uses about 720 of Render's 750 free instance hours a month.
+
+The `Dockerfile` still builds the same server in one container for any Docker host; Render uses the native Node runtime from `render.yaml`.
+
+## Demo video alternative: local server + Cloudflare Tunnel (free, D45)
+Use this to record the video without any cloud deploy (no cold starts). The quick-tunnel URL changes every time `cloudflared` starts, so do the steps in order in one sitting.
+- [ ] Install `cloudflared` (<https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/>). No Cloudflare account is needed for a quick tunnel.
+- [ ] Start the server: `pnpm --filter @handshake/glasses build && pnpm --filter @handshake/server start` (local PGlite in `apps/server/.pglite` is fine here).
+- [ ] In a second terminal: `cloudflared tunnel --url http://localhost:8787`. It prints `https://<random>.trycloudflare.com`.
+- [ ] In `.env` set `PUBLIC_BASE_URL=https://<random>.trycloudflare.com`, `VITE_API_BASE_URL=https://<random>.trycloudflare.com`, `VITE_WS_URL=wss://<random>.trycloudflare.com/v1/live` and `TRUST_PROXY_HOPS=1` (cloudflared forwards the client IP, so per-IP rate limits keep working).
+- [ ] Regenerate `app.json` with the tunnel URL: `pnpm write:app-json` (the glasses build and `pnpm run pack` also run it). Check that `apps/glasses/app.json` whitelists `https://<random>.trycloudflare.com`.
+- [ ] Restart the server so it reads the new `PUBLIC_BASE_URL` (the lens Pair screen and `/link` show the tunnel host).
+- [ ] For a real Google account: add `https://<random>.trycloudflare.com/v1/oauth/google/callback` to the OAuth client redirect URIs (a new URL each run).
+- [ ] Load the glasses app: `pnpm run pack` and sideload `handshake.ehpk`, or `npx evenhub qr --url http://<lan-ip>:5173` with `pnpm dev` running (the dev bundle reads the same `.env`).
 
 ## Hardware and simulator checks
 - [ ] On G2: ring-only use of every flow, R1 event mapping, long press vs the contextual menu (D16), what events 4/5 do on the device (D15), line fit and brightness on the real display, phone locked for 2 minutes during a session.

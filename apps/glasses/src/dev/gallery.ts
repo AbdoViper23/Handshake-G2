@@ -16,7 +16,7 @@ import { ReviewScreen } from '../screens/review.ts'
 import { AskScreen } from '../screens/ask.ts'
 import { OnboardingScreen } from '../screens/onboarding.ts'
 import { CARD, LIVE, MODE, PAIR, REVIEW, STATUS } from '../ui/copy.ts'
-import { StatusScreen, ToastScreen } from '../screens/status.ts'
+import { StatusScreen, ToastScreen, WakeScreen } from '../screens/status.ts'
 import { buildPage } from '../ui/layout.ts'
 import { menuFor } from '../ui/menu.ts'
 import * as F from './fixtures.ts'
@@ -417,6 +417,15 @@ export const GALLERY: GalleryState[] = [
   { name: 'status-start-failed', make: app => new StatusScreen(app, STATUS.startFailed) },
   { name: 'status-note-short', make: app => new StatusScreen(app, STATUS.tooShort, MODE.notSaved) },
   { name: 'status-send-failed', make: app => new StatusScreen(app, STATUS.sendFailed, MODE.notSent) },
+  { name: 'status-waking', make: app => new WakeScreen(app) },
+  {
+    name: 'status-waking-retry',
+    make: app => {
+      const w = new WakeScreen(app)
+      w.tries = 4
+      return w
+    },
+  },
 ]
 
 /** A detached App for rendering fixtures: no network (every call fails), fixed clock, never started. */

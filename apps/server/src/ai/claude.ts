@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import type { z } from 'zod'
-import { LlmUnavailable, type LlmCall, type LlmClient } from './llm.ts'
+import { LlmRateLimited, LlmUnavailable, type LlmCall, type LlmClient } from './llm.ts'
 
 export interface ClaudeLog {
   info(obj: object, msg: string): void
@@ -40,6 +40,10 @@ export class ClaudeClient implements LlmClient {
       } catch (err) {
         if (err instanceof Anthropic.APIError || err instanceof LlmUnavailable) {
           this.log.warn({ task: call.task, status: (err as { status?: number }).status ?? null, ms: Date.now() - started }, 'claude call failed')
+          if (err instanceof Anthropic.RateLimitError) {
+            const secs = Number(err.headers?.get?.('retry-after'))
+            throw new LlmRateLimited(`claude ${call.task}: rate limited`, Number.isFinite(secs) && secs > 0 ? secs * 1000 : 60_000)
+          }
           throw new LlmUnavailable(`claude ${call.task}: ${err.message}`)
         }
         if (!isValidationError(err)) throw err // a bug in our code must not look like "no result"

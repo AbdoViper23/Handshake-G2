@@ -10,12 +10,24 @@ import { NoteScreen } from './screens/note.ts'
 import { PairScreen } from './screens/pair.ts'
 import { ReviewScreen } from './screens/review.ts'
 import { OnboardingScreen } from './screens/onboarding.ts'
-import { StatusScreen, ToastScreen } from './screens/status.ts'
+import { StatusScreen, ToastScreen, WakeScreen } from './screens/status.ts'
 import { Store } from './state/store.ts'
 import type { PageSpec } from './bridge/types.ts'
 import { buildPage, layoutKey } from './ui/layout.ts'
 import { MODE, PAIR, STATUS } from './ui/copy.ts'
 import { MENU, menuFor } from './ui/menu.ts'
+
+/** Cold start (D44): Render free spins down after 15 min idle and takes about a minute to come back. */
+export const WAKE = {
+  /** /healthz slower than this shows "Waking up the server...". */
+  slowMs: 3000,
+  /** Give up and show the offline view after this long. */
+  maxMs: 90_000,
+  /** One probe may wait this long: a waking server holds the request open. */
+  attemptMs: 15_000,
+  /** Pause between probes (the last value repeats). */
+  backoffMs: [2000, 4000, 8000, 15_000],
+} as const
 
 export interface AppDeps {
   bridge: Bridge
@@ -76,9 +88,59 @@ export class App {
     const root: Screen = this.token ? new HomeScreen(this) : new PairScreen(this)
     this.stack = [root]
     await this.render() // createStartUpPage: must exist before audioControl (docs/05)
-    await root.onEnter()
+    if (!(await this.wake())) await root.onEnter()
     if (this.token && p.liveSession) await this.resumeLive(p.liveSession)
     else if (this.token && p.pendingReview) await this.openPendingReview(p.pendingReview)
+  }
+
+  /**
+   * Cold start (D44): probe /healthz. Answered within 3 s: nothing shows. Otherwise "Waking up the server..." and
+   * retries with backoff (never a tight loop) for up to 90 s; then the root shows its normal offline state.
+   * Returns true when the wake screen was shown (leaving it already re-entered the root screen).
+   */
+  private async wake(): Promise<boolean> {
+    const t0 = this.env.now()
+    const w: { screen: WakeScreen | null } = { screen: null }
+    const show = () => {
+      if (w.screen) return
+      w.screen = new WakeScreen(this)
+      this.push(w.screen)
+    }
+    const slow = this.env.setTimeout(show, WAKE.slowMs)
+    const left = () => WAKE.maxMs - (this.env.now() - t0)
+    try {
+      for (let attempt = 0; ; attempt++) {
+        if (await this.ping(Math.max(500, Math.min(WAKE.attemptMs, left())))) break
+        show() // a fast failure also means "not up yet"
+        const screen = w.screen as WakeScreen | null
+        if (!screen || screen.skipped) break
+        const wait = Math.min(WAKE.backoffMs[Math.min(attempt, WAKE.backoffMs.length - 1)] ?? 15_000, left())
+        if (wait <= 0) break
+        await screen.sleep(wait)
+        if (screen.skipped || left() <= 0) break
+        screen.tries = attempt + 2
+        await this.render()
+      }
+    } finally {
+      this.env.clearTimeout(slow)
+    }
+    if (!w.screen) return false
+    if (this.top() === w.screen) this.back()
+    return true
+  }
+
+  /** One /healthz probe, bounded on the app clock. */
+  private ping(ms: number): Promise<boolean> {
+    return new Promise(resolve => {
+      const h = this.env.setTimeout(() => resolve(false), ms)
+      void this.api.health(ms).then(
+        () => true,
+        () => false,
+      ).then(ok => {
+        this.env.clearTimeout(h)
+        resolve(ok)
+      })
+    })
   }
 
   /** Resume after WebView suspension (D15): visibilitychange, socket drop or cold boot. Never on events 4/5. */

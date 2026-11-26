@@ -30,7 +30,12 @@ process.on('unhandledRejection', reason => {
   console.error(`[unhandledRejection] ${reason instanceof Error ? reason.message : String(reason)}`)
 })
 
-const dbHandle = await openDb({ databaseUrl: config.databaseUrl, pglitePath: config.databaseUrl ? undefined : '.pglite' })
+const production = config.nodeEnv === 'production'
+const dbHandle = await openDb({
+  databaseUrl: config.databaseUrl,
+  pglitePath: config.databaseUrl || production ? undefined : '.pglite',
+  production,
+})
 const clock = new Clock()
 
 const { app, ctx: ctxRef } = await buildApp(log => makeContext(config, dbHandle.db, clock, log), {

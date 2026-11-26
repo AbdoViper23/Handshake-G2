@@ -22,7 +22,7 @@ export interface AppContext {
   google: GoogleProvider
   log: FastifyBaseLogger
   live: LiveRegistry
-  /** ClaudeClient when ANTHROPIC_API_KEY is set, else FakeClaude (D29). */
+  /** LLM_PROVIDER (D42): ClaudeClient or OpenRouterClient when its key is set, else FakeClaude (D29). */
   llm: LlmClient
   /** FakeStt for demo users (D29), Deepgram for linked users, null when not configured. */
   sttFor(user: User): SttFactory | null

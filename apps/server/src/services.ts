@@ -13,6 +13,7 @@ import type { Clock } from './lib/clock.ts'
 import { Pipeline } from './live/pipeline.ts'
 import { ClaudeClient } from './ai/claude.ts'
 import { FakeClaude } from './ai/fake.ts'
+import { OpenRouterClient } from './ai/openrouter.ts'
 import type { LlmClient } from './ai/llm.ts'
 import { LiveRegistry } from './live/registry.ts'
 import { VerifyScheduler } from './promises/verify-job.ts'
@@ -37,7 +38,7 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
   const demo = new DemoRegistry(clock)
   const demoStt = o.demoStt ?? fakeSttFactory()
   const liveStt = o.liveStt !== undefined ? o.liveStt : config.deepgram ? deepgramFactory(config.deepgram.apiKey, config.deepgram.model) : null
-  const llm = o.llm ?? (config.anthropic ? new ClaudeClient(config.anthropic.apiKey, config.claudeModels, log) : new FakeClaude())
+  const llm = o.llm ?? makeLlm(config, log)
   const real = o.realGoogle ?? (config.google ? realWorkspaceFactory(config.google, config.tokenEncKey) : undefined)
   const google = new GoogleProvider(demo, real)
   const notion = o.notion !== undefined ? o.notion : config.notion ? new NotionMirror(config.notion.token, config.notion.databaseId) : null
@@ -78,4 +79,14 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
       : undefined,
   }
   return ctx
+}
+
+/** One LlmClient for every AI call (D42): LLM_PROVIDER picks Claude or OpenRouter; no key means FakeClaude (D29). */
+export function makeLlm(config: Config, log: FastifyBaseLogger): LlmClient {
+  if (config.llmProvider === 'openrouter') {
+    return config.openrouter
+      ? new OpenRouterClient({ apiKey: config.openrouter.apiKey, model: config.openrouter.model, referer: config.publicBaseUrl, log })
+      : new FakeClaude()
+  }
+  return config.anthropic ? new ClaudeClient(config.anthropic.apiKey, config.claudeModels, log) : new FakeClaude()
 }
