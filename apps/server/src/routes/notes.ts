@@ -55,7 +55,7 @@ export function noteRoutes(app: FastifyInstance, ctx: AppContext): void {
       }
     })
     const items = await extractReview(
-      { user, llm: ctx.llm, now: () => now, log: ctx.log },
+      { user, llm: ctx.llmFor(user), now: () => now, log: ctx.log },
       {
         now,
         tz: user.tz,

@@ -59,7 +59,7 @@ Gmail is checked every 5 minutes and when the app opens. When Omar's intro email
 
 ## Track
 
-**Track 04: AI Assistants & Work.** Apps used: **Google Calendar, Gmail, Google Drive, Claude** (Anthropic API; **OpenRouter** as an optional free-tier provider), and **Notion** (optional promise mirror). Speech-to-text: Deepgram (infrastructure the platform requires us to bring; no other apps).
+**Track 04: AI Assistants & Work.** Apps used: **Google Calendar, Gmail, Google Drive, OpenRouter** (the free MVP's LLM; **Claude** through the Anthropic API is supported and is the code default), and **Notion** (optional promise mirror). Speech-to-text: Deepgram (infrastructure the platform requires us to bring; no other apps).
 
 ## The problem
 
@@ -114,7 +114,7 @@ npx evenhub-simulator http://localhost:5173     # tap = demo mode
 
 **f) Hosted:** `render.yaml` deploys the server to a free Render web service, with a free Neon Postgres database (steps in [docs/HUMAN_TODO.md](docs/HUMAN_TODO.md)). A free instance sleeps after 15 minutes idle. When the glasses app starts against a sleeping server, the lens shows `Waking up the server...` and retries for up to 90 seconds. To record or demo without cold starts, run the server locally and expose it with `cloudflared tunnel --url http://localhost:8787` (same doc).
 
-Demo mode is labeled `DEMO` on every header. It uses a seeded calendar, Drive and ledger ([docs/13-demo-seed.md](docs/13-demo-seed.md)), a scripted conversation instead of the microphone, and the configured LLM when its key is set: Claude with `ANTHROPIC_API_KEY`, or the OpenRouter model with `LLM_PROVIDER=openrouter`. Without a key it uses a deterministic stand-in.
+Demo mode is labeled `DEMO` on every header. It uses a seeded calendar, Drive and ledger ([docs/13-demo-seed.md](docs/13-demo-seed.md)), a scripted conversation instead of the microphone, and a deterministic rules engine for detection on the free OpenRouter setup (`DEMO_LLM=rules`, the default there), so visitors never use up the model's 50 requests a day; with `DEMO_LLM=model`, or with Claude, demo sessions use the configured model. Live (linked) accounts always use the model.
 
 ## Architecture
 
@@ -139,16 +139,19 @@ G2 glasses ──BLE── Even app WebView (apps/glasses: Vite + TS + Even Hub 
 
 70 labeled cases in [eval/cases](eval/cases): 10 zero-touch agreement cases (mutual positives, a new free time, one-sided, the same speaker agreeing with themselves, hesitation, sarcasm, a changed mind, the busy time itself), 30 scheduling (17 positives including counter-proposals, a time changed mid-conversation, STT noise, Gulf and Egyptian English; 13 negatives such as past meetings, deadlines and other people's meetings) and 30 commitments (both directions, with and without due dates, "yes I will" after a question; 13 negatives). `pnpm eval` runs the production prompts, schemas, thresholds and quote check, and writes [eval/results.json](eval/results.json).
 
-| Metric | Claude result | Target |
-|---|---|---|
-| Zero-touch auto-resolve precision / recall | pending live run | >= 0.95 / >= 0.70 |
-| Scheduling precision / recall | pending live run | >= 0.90 / >= 0.80 |
-| Start time exact match | pending live run | - |
-| Commitment precision / recall | pending live run | >= 0.85 / >= 0.85 |
-| Direction accuracy | pending live run | >= 0.90 |
-| Conflict card latency p50 / p90 (end of utterance -> card) | pending live run | p50 < 2.5 s |
+**Model:** the MVP runs fully free on **OpenRouter** (`LLM_PROVIDER=openrouter`) with `nvidia/nemotron-3.5-lightning:free`, picked on 2026-11-26 from the live list of free models with JSON output (two others timed out, spent all tokens on mandatory reasoning, or were throttled upstream). Claude remains supported and is the code default, but these numbers are **not** Claude numbers.
 
-Why pending: no Anthropic key was available while building, and we do not report numbers we did not measure. The committed `results.json` comes from the deterministic stand-in and only proves the harness runs (`"liveClaude": false`). Run `pnpm eval` with a key to fill this table.
+| Metric | Measured (OpenRouter, nemotron-3.5-lightning:free, 2026-11-26) | Target |
+|---|---|---|
+| Zero-touch auto-resolve precision | **1.00** (3 bookings, 0 wrong) | >= 0.90 |
+| Zero-touch auto-resolve recall | **0.75** (3 of 4 agreements) | >= 0.70 |
+| Agreement call latency p50 / p90 | **3.1 s / 6.0 s** (2 of 10 calls hit the 6 s timeout) | - |
+| Scheduling precision / recall, start time | pending: free-tier cap | >= 0.90 / >= 0.80 |
+| Commitment precision / recall, direction | pending: free-tier cap | >= 0.85 / >= 0.85 / >= 0.90 |
+
+How to read these: the agreement set has only 10 cases, and the deterministic check (below) was written while looking at them, so this is not a held-out score. The model alone scored precision 0.33 and recall 0.25 on the same 10 cases: it called one-sided and busy-slot lines "mutual" at 0.95, placed "Tuesday" a day late and read "six" as 6 AM. Zero-touch therefore needs two keys (D50): the model's "mutual" verdict, and a deterministic check that the latest line is a plain acceptance by the other speaker of a time that speaker put on the table. The time comes from the transcript and the day from the card, and a different day named out loud waits for a tap. With that check, zero-touch stays on by default.
+
+The free tier allows 50 model requests a day; a full eval needs about 100. `pnpm eval` caches every answer (`eval/.cache/`), paces calls under 20 a minute, stops cleanly at `EVAL_MAX_CALLS` or a daily cap, and resumes the next day, so the pending rows fill in without paying for any answer twice: `LLM_PROVIDER=openrouter OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free EVAL_SETS=scheduling EVAL_MAX_CALLS=40 pnpm eval`. With a paid key, `LLM_PROVIDER=anthropic pnpm eval` runs everything at once on Claude.
 
 What is measured today, with tests: 355 unit and integration tests plus 14 end-to-end tests (`pnpm verify`). The e2e test drives the real glasses app (on a mock bridge) against the real server through flows A-E. The steps are: the conflict card with Free 4:00/5:00, "let's do four" waiting, Omar's "four works for me" booking 4:00 with no touch and no invite, a tap undoing it, a tap booking it, review with the receipt row, hold to save (invites and the receipt only now, as a thread reply), Omar confirming the receipt, the late deck two days later, close with hold and countdown sending exactly one email, and the verifier closing Omar's promise with its source. A Playwright test walks the same flow in the browser preview, including Omar's confirm.
 

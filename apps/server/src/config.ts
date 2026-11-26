@@ -38,6 +38,11 @@ const EnvSchema = z.object({
   NOTION_TOKEN: optionalString,
   NOTION_DATABASE_ID: optionalString,
   PRIVACY_CONTACT: optionalString,
+  DEMO_LLM: z
+    .string()
+    .optional()
+    .transform(v => (v && v.trim() ? v.trim().toLowerCase() : undefined))
+    .pipe(z.enum(['rules', 'model']).optional()),
   ZERO_TOUCH: z
     .string()
     .optional()
@@ -70,6 +75,11 @@ export interface Config {
   notion: { token: string; databaseId: string } | undefined
   /** Contact line on /privacy (docs/11: the privacy page must name a contact). */
   privacyContact: string | undefined
+  /**
+   * DEMO_LLM (D50): "rules" runs scripted demo sessions on the deterministic rules (FakeClaude) so /preview visitors
+   * never spend a free-tier model's daily requests; "model" uses the configured LLM. Default: rules on openrouter.
+   */
+  demoLlm: 'rules' | 'model'
   /** ZERO_TOUCH (D48): a mutually agreed free slot on an open card books itself (with a 6 s undo). Default on. */
   zeroTouch: boolean
 }
@@ -155,6 +165,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     notion: e.NOTION_TOKEN && e.NOTION_DATABASE_ID ? { token: e.NOTION_TOKEN, databaseId: e.NOTION_DATABASE_ID } : undefined,
     privacyContact: e.PRIVACY_CONTACT,
     zeroTouch: e.ZERO_TOUCH === 'on',
+    demoLlm: e.DEMO_LLM ?? (e.LLM_PROVIDER === 'openrouter' ? 'rules' : 'model'),
   }
 }
 

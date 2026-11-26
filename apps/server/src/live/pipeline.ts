@@ -11,7 +11,7 @@ import {
 import { conflictsFor, freeSlots, primaryOtherAttendee } from '../calendar/rules.ts'
 import type { PersonRow, User } from '../db/schema.ts'
 import type { CalEvent, GoogleWorkspace } from '../google/types.ts'
-import { addDays, formatDayTime, formatTime, formatWeekday, parseIsoInTz, startOfDay, toIsoWithOffset } from '../lib/time.ts'
+import { addDays, formatDayTime, formatTime, formatWeekday, parseIsoInTz, startOfDay, toIsoWithOffset, zonedParts, zonedTime } from '../lib/time.ts'
 import { AI_LIMIT, LlmRateLimited, LlmUnavailable, TIMEOUTS, type LlmClient } from '../ai/llm.ts'
 import {
   COMMITMENTS_SYSTEM,
@@ -24,6 +24,7 @@ import {
 import type { Utterance } from '../stt/types.ts'
 import { extractReview, type LiveHints } from './extraction.ts'
 import { buildConflictCard, buildSlotOkCard, prefilter, sameSlot } from './scheduling.ts'
+import { agreedTimeOnLines } from './agreement-guard.ts'
 import type { LiveSession, SessionLog, SessionPipeline } from './session.ts'
 
 export const SCHEDULING_THRESHOLD = 0.75 // docs/07 decision rule
@@ -32,6 +33,9 @@ const DAY_CACHE_MS = 60_000
 const CONTEXT_SCHEDULING = 8
 const CONTEXT_COMMITMENTS = 12
 const CARD_GRACE_MS = 30_000 // network slack after the card's own auto-dismiss
+/** D50: a line that may carry a promise. Lines without one never reach the commitment model (free-tier budget). */
+export const PROMISE_CUE =
+  /\b(i'?ll|i will|i'?m going to|we'?ll|we will|(he|she|they)('ll| will)|you'?ll|you will|will you|can you|could you|let me|promis\w*|get back|send|share|intro\w*|follow up|forward|owe)\b/i
 /** D48: only a mutual agreement this sure books itself. */
 export const AGREEMENT_THRESHOLD = 0.8
 /** D48: the zero-touch toast stays 6 s; a tap in that window undoes the booking. */
@@ -105,6 +109,8 @@ export class Pipeline implements SessionPipeline {
   /** Bookings made by zero-touch agreement, by card id, until their undo window ends (D48). */
   private readonly autoBooked = new Map<string, AutoBooking>()
   private finalsSinceCommit = 0
+  /** Utterances already seen by the commitment detector (the cue gate looks only at newer ones). */
+  private commitCheckedUpTo = 0
   /** Until when the lens already knows the AI is rate limited (one S12 line per cool-down, D42). */
   private limitShownUntil = 0
   private commitTimer: NodeJS.Timeout | null = null
@@ -298,7 +304,7 @@ export class Pipeline implements SessionPipeline {
   private async tryAutoResolve(s: LiveSession, st: CardState, r: ReportSchedulingLiveT, t0: number): Promise<boolean> {
     if (!this.zeroTouchOn(s) || st.noAuto) return false
     if (!quoteInTranscript(r.quote, s.utterances)) return false
-    const d = agreedOption(r, st.card.options, st.slot, this.tz, this.d.now())
+    const d = agreedOption(r, st.card.options, st.slot, this.tz, this.d.now(), s.utterances)
     if (!d) return false
     let opt: CardOption
     if (d.kind === 'option') opt = d.opt
@@ -494,6 +500,10 @@ export class Pipeline implements SessionPipeline {
 
   private async detectCommitments(s: LiveSession): Promise<void> {
     if (s.ended) return
+    // D50: only when a line since the last check sounds like a promise; End-of-session extraction reads everything.
+    const unseen = s.utterances.slice(this.commitCheckedUpTo)
+    this.commitCheckedUpTo = s.utterances.length
+    if (!unseen.some(u => PROMISE_CUE.test(u.text))) return
     const ctx = this.conversation(s, CONTEXT_COMMITMENTS)
     const already = [...this.commitments.values()].map(c => `${c.direction}: ${c.dedupe_key}`)
     let r
@@ -556,7 +566,8 @@ function norm(s: string): string {
 
 /** Quote integrity (docs/07 safety, critical test 5): the quote must be an exact substring of the transcript. */
 export function quoteInTranscript(quote: string, utterances: { text: string }[]): boolean {
-  const q = norm(quote)
+  // Models sometimes quote across lines with our "[S0]" speaker tags: those are ours, not invented words.
+  const q = norm(quote.replace(/\[S\d+\]/g, ' '))
   if (q.length === 0) return false
   return norm(utterances.map(u => u.text).join(' ')).includes(q)
 }
@@ -589,6 +600,35 @@ export function mergeCommitment(map: Map<string, CommitmentItem>, item: Commitme
  * Never book_anyway, keep or skip, never the card's own conflicting time.
  */
 export function agreedOption(
+  r: ReportSchedulingLiveT,
+  options: CardOption[],
+  cardSlot: Date,
+  tz: string,
+  now: Date,
+  /** The conversation so far: when given, the deterministic two-speaker check must agree too (D50). */
+  lines?: { speaker: string; text: string }[],
+): { kind: 'option'; opt: CardOption } | { kind: 'new'; slot: Date } | null {
+  if (!lines) return agreedOptionByModel(r, options, cardSlot, tz, now)
+  // With the transcript (pipeline and eval): the model decides only WHETHER both agreed. The time is the one both
+  // speakers named (agreedTimeOnLines), on the card's day; a free model's date and am/pm are not trusted (D50).
+  if (r.agreement_type !== 'mutual' || r.confidence < AGREEMENT_THRESHOLD) return null
+  const minutes = agreedTimeOnLines(lines)
+  if (minutes === null) return null
+  const c = zonedParts(cardSlot, tz)
+  const cardDay = WEEKDAY_NAMES[c.weekday]!
+  const named = lines.slice(-3).flatMap(l => [...l.text.toLowerCase().matchAll(DAY_WORDS)].map(m => m[0]))
+  if (named.some(w => !cardDay.startsWith(w.slice(0, 3)))) return null // another day was named: wait for a tap
+  const slot = zonedTime(c.year, c.month, c.day, Math.floor(minutes / 60), minutes % 60, tz)
+  if (slot <= now || sameSlot(slot, cardSlot)) return null // the busy time itself is "book anyway"
+  const offered = options.find(o => o.startAt && sameSlot(new Date(o.startAt), slot))
+  if (offered) return offered.kind === 'book_free' || offered.kind === 'book' ? { kind: 'option', opt: offered } : null
+  return { kind: 'new', slot }
+}
+
+const WEEKDAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const DAY_WORDS = /\b(?:mon|tue|wed|thu|fri|sat|sun)(?:day|sday|nesday|rsday|urday)?\b|\b(?:today|tomorrow|tonight)\b/gi
+
+function agreedOptionByModel(
   r: ReportSchedulingLiveT,
   options: CardOption[],
   cardSlot: Date,

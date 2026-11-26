@@ -41,7 +41,7 @@ async function answer(ctx: AppContext, user: User, question: string, personId: s
   const c: AskContext = { question, records }
   let a
   try {
-    a = await ctx.llm.generate({ task: 'ask', tier: 'smart', system: ASK_SYSTEM, user: askUser(c), schema: AskAnswer, context: c, maxTokens: 600, timeoutMs: TIMEOUTS.smart })
+    a = await ctx.llmFor(user).generate({ task: 'ask', tier: 'smart', system: ASK_SYSTEM, user: askUser(c), schema: AskAnswer, context: c, maxTokens: 600, timeoutMs: TIMEOUTS.smart })
   } catch (err) {
     if (err instanceof LlmRateLimited) throw Errors.aiLimited() // S12, D42
     if (err instanceof LlmUnavailable) throw Errors.aiDown()

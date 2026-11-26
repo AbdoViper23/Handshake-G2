@@ -1,6 +1,7 @@
 import * as chrono from 'chrono-node'
 import type { AskAnswer, CommitmentItem, DraftEmail, JudgeFulfillment, ReportCommitments, ReportScheduling, ReportSchedulingLive, ReportSession } from '@handshake/shared'
 import { atDayOffset, toIsoWithOffset, tzOffsetMinutes, zonedParts } from '../lib/time.ts'
+import { ACCEPT, HEDGE, RETRACT, SARCASM } from '../live/agreement-guard.ts'
 import type { LlmCall, LlmClient } from './llm.ts'
 import type { AskContext, ConversationContext, DraftContext, JudgeContext, Line } from './prompts.ts'
 
@@ -95,10 +96,6 @@ function first(name: string | undefined | null): string {
 }
 
 // ---- zero-touch agreement (D48): rules standing in for the model, not an evaluation of it ----
-const HEDGE = /\b(maybe|perhaps|let me check|not sure|i think|might|possibly|probably|we'?ll see|i'?ll see|could work|i guess)\b/i
-const SARCASM = /\b(oh sure|yeah right|because i love|as if|love working late|can'?t wait to)\b/i
-const RETRACT = /\b(actually,? (no|wait)|wait,? actually|on second thought|can'?t|cannot|won'?t work|doesn'?t work|scratch that|never ?mind)\b/i
-const ACCEPT = /\b(works|work for me|fine|sounds good|deal|perfect|confirmed|yes|yeah|yep|agreed|see you then)\b/i
 
 /** Scheduling plus agreement on the open card: mutual when the last line accepts a time the OTHER speaker put forward. */
 export function fakeSchedulingLive(c: ConversationContext): ReportSchedulingLive {

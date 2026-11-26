@@ -1,45 +1,62 @@
 {
-  "runAt": "2026-11-26T11:26:47.037Z",
-  "provider": "FakeClaude (deterministic rules, harness check only)",
+  "runAt": "2026-11-26T12:58:48.801Z",
+  "provider": "OpenRouter (nvidia/nemotron-3.5-lightning:free)",
   "liveClaude": false,
+  "live": true,
+  "modelIds": [
+    "nvidia/nemotron-3.5-lightning:free"
+  ],
+  "date": "2026-11-26",
   "cases": {
     "scheduling": 30,
-    "commitments": 30,
+    "commitments": 60,
     "agreement": 10
   },
+  "scored": {
+    "scheduling": 0,
+    "commitments": 0,
+    "agreement": 10
+  },
+  "incomplete": null,
+  "realCalls": 0,
+  "cachedAnswers": 10,
   "scheduling": {
-    "precision": 1,
-    "recall": 0.412,
-    "startExactMatch": 1,
-    "statusAccuracy": 0.633,
-    "tp": 7,
+    "precision": null,
+    "recall": null,
+    "startExactMatch": null,
+    "statusAccuracy": 0,
+    "tp": 0,
     "fp": 0,
-    "fn": 10
+    "fn": 0
   },
   "autoResolve": {
     "precision": 1,
-    "recall": 0.5,
-    "tp": 2,
+    "recall": 0.75,
+    "tp": 3,
     "fp": 0,
-    "fn": 2,
-    "status": "pending (FakeClaude harness check only)"
+    "fn": 1,
+    "status": "measured"
   },
   "commitments": {
-    "precision": 0.769,
-    "recall": 0.5,
-    "directionAccuracy": 0.769,
-    "dueAccuracy": 1,
-    "predicted": 13,
-    "expected": 20
+    "precision": null,
+    "recall": null,
+    "directionAccuracy": null,
+    "dueAccuracy": null,
+    "predicted": 0,
+    "expected": 0
   },
   "latencyMs": {
     "schedulingCall": {
-      "p50": 0,
-      "p90": 1
+      "p50": null,
+      "p90": null
+    },
+    "agreementCall": {
+      "p50": null,
+      "p90": null
     },
     "commitmentsCall": {
-      "p50": 0,
-      "p90": 0
+      "p50": null,
+      "p90": null
     },
     "note": "Claude call latency only. End-of-utterance-to-card latency comes from live session logs (\"scheduling card\" totalMs)."
   },
@@ -54,96 +71,8 @@
   },
   "failures": [
     {
-      "id": "sched-003",
-      "what": "missed: got none conf 0.4 (expected agreed)"
-    },
-    {
-      "id": "sched-006",
-      "what": "missed: got agreed conf 0.4 (expected agreed)"
-    },
-    {
-      "id": "sched-008",
-      "what": "missed: got none conf 0.4 (expected agreed)"
-    },
-    {
-      "id": "sched-010",
-      "what": "missed: got agreed conf 0.4 (expected agreed)"
-    },
-    {
-      "id": "sched-011",
-      "what": "missed: got none conf 0.4 (expected agreed)"
-    },
-    {
-      "id": "sched-012",
-      "what": "missed: got none conf 0.4 (expected agreed)"
-    },
-    {
-      "id": "sched-014",
-      "what": "missed: got none conf 0.4 (expected agreed)"
-    },
-    {
-      "id": "sched-015",
-      "what": "missed: got none conf 0.4 (expected agreed)"
-    },
-    {
-      "id": "sched-016",
-      "what": "missed: got none conf 0.4 (expected agreed)"
-    },
-    {
-      "id": "sched-018",
-      "what": "missed: got none conf 0.4 (expected agreed)"
-    },
-    {
-      "id": "sched-026",
-      "what": "status none != rejected"
-    },
-    {
       "id": "agree-001",
-      "what": "missed agreement: got one_sided conf 0.9"
-    },
-    {
-      "id": "agree-002",
-      "what": "missed agreement: got none conf 0.4"
-    },
-    {
-      "id": "commit-003",
-      "what": "missed 1 commitment(s)"
-    },
-    {
-      "id": "commit-006",
-      "what": "direction user_owes != counterpart_owes (share term sheet)"
-    },
-    {
-      "id": "commit-008",
-      "what": "direction user_owes != counterpart_owes (get back pricing)"
-    },
-    {
-      "id": "commit-009",
-      "what": "missed 1 commitment(s)"
-    },
-    {
-      "id": "commit-011",
-      "what": "missed 1 commitment(s)"
-    },
-    {
-      "id": "commit-012",
-      "what": "direction user_owes != counterpart_owes (share case study)"
-    },
-    {
-      "id": "commit-015",
-      "what": "missed 1 commitment(s)"
-    },
-    {
-      "id": "commit-016",
-      "what": "missed 1 commitment(s)"
-    },
-    {
-      "id": "commit-017",
-      "what": "missed 1 commitment(s)"
-    },
-    {
-      "id": "commit-018",
-      "what": "missed 1 commitment(s)"
+      "what": "missed agreement: got one_sided conf 0.95"
     }
   ]
 }

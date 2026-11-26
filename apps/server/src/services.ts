@@ -3,6 +3,7 @@ import { PairingService } from './auth/pairing.ts'
 import type { Config } from './config.ts'
 import type { AppContext } from './context.ts'
 import type { Db } from './db/client.ts'
+import type { User } from './db/schema.ts'
 import { DemoRegistry } from './demo/registry.ts'
 import { GoogleProvider, type RealWorkspaceFactory } from './google/provider.ts'
 import { oauthClient, realWorkspaceFactory } from './google/real.ts'
@@ -39,6 +40,8 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
   const demoStt = o.demoStt ?? fakeSttFactory()
   const liveStt = o.liveStt !== undefined ? o.liveStt : config.deepgram ? deepgramFactory(config.deepgram.apiKey, config.deepgram.model) : null
   const llm = o.llm ?? makeLlm(config, log)
+  const rules = new FakeClaude()
+  const llmFor = (user: User): LlmClient => (user.demo && config.demoLlm === 'rules' ? rules : llm)
   const real = o.realGoogle ?? (config.google ? realWorkspaceFactory(config.google, config.tokenEncKey) : undefined)
   const google = new GoogleProvider(demo, real)
   const notion = o.notion !== undefined ? o.notion : config.notion ? new NotionMirror(config.notion.token, config.notion.databaseId) : null
@@ -52,11 +55,12 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
     pairing: new PairingService(db, config.tokenEncKey, () => clock.realNow()),
     google,
     llm,
+    llmFor,
     log,
     live: new LiveRegistry(),
     sttFor: user => (user.demo ? demoStt : liveStt),
     makePipeline: user =>
-      new Pipeline({ user, llm, google: google.forUser(user), now: () => clock.nowFor(user.id), log, commitDebounceMs: o.commitDebounceMs, zeroTouch: config.zeroTouch }),
+      new Pipeline({ user, llm: llmFor(user), google: google.forUser(user), now: () => clock.nowFor(user.id), log, commitDebounceMs: o.commitDebounceMs, zeroTouch: config.zeroTouch }),
     noteSttFor: user =>
       user.demo
         ? fakeNoteTranscriber

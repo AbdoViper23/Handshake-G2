@@ -24,6 +24,8 @@ export interface AppContext {
   live: LiveRegistry
   /** LLM_PROVIDER (D42): ClaudeClient or OpenRouterClient when its key is set, else FakeClaude (D29). */
   llm: LlmClient
+  /** The client for this user's calls: scripted demo users may run on rules (DEMO_LLM, D50). Always use this. */
+  llmFor(user: User): LlmClient
   /** FakeStt for demo users (D29), Deepgram for linked users, null when not configured. */
   sttFor(user: User): SttFactory | null
   makePipeline(user: User): SessionPipeline

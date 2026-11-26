@@ -8,6 +8,8 @@ const DEFAULT_COOLDOWN_MS = 60_000
 const MIN_COOLDOWN_MS = 5_000
 /** A daily free-tier limit resets at midnight UTC: honour it, but never pause longer than a day. */
 const MAX_COOLDOWN_MS = 24 * 3_600_000
+/** Extra output tokens for a model that must reason before it answers. */
+const REASONING_TOKENS = 2000
 /** After a failed model-list fetch, wait this long before fetching it again. */
 const MODEL_LIST_RETRY_MS = 60_000
 
@@ -92,6 +94,8 @@ export class OpenRouterClient implements LlmClient {
   private model: string | undefined
   private modelRetryAt = 0
   private coolUntil = 0
+  /** Models that reject `reasoning: {enabled: false}` (learned from their error, once per process). */
+  private readonly reasoningRequired = new Set<string>()
   private readonly fetchImpl: typeof fetch
   private readonly now: () => number
   private readonly base: string
@@ -157,6 +161,7 @@ export class OpenRouterClient implements LlmClient {
   }
 
   private async once<T, C>(call: LlmCall<T, C>, model: string, user: string, timeoutMs: number): Promise<string> {
+    const mustReason = this.reasoningRequired.has(model)
     const schema = z.toJSONSchema(call.schema, { io: 'output', unrepresentable: 'any' }) as Record<string, unknown>
     delete schema.$schema
     const res = await this.http(
@@ -171,7 +176,8 @@ export class OpenRouterClient implements LlmClient {
         },
         body: JSON.stringify({
           model,
-          max_tokens: call.maxTokens,
+          // A model that must reason gets room for it, or it returns no content at all.
+          max_tokens: mustReason ? call.maxTokens + REASONING_TOKENS : call.maxTokens,
           messages: [
             {
               role: 'system',
@@ -180,6 +186,9 @@ export class OpenRouterClient implements LlmClient {
             { role: 'user', content: user },
           ],
           response_format: { type: 'json_schema', json_schema: { name: call.task, strict: false, schema } },
+          // Free reasoning models can spend the whole token budget thinking and return no content (seen with
+          // ERNIE 5.5 Flash): the fast detectors run without reasoning, drafting with a little.
+          reasoning: call.tier === 'fast' && !mustReason ? { enabled: false } : { effort: 'low' },
         }),
       },
       timeoutMs,
@@ -192,6 +201,11 @@ export class OpenRouterClient implements LlmClient {
     // OpenRouter can also report an upstream error (including 429) inside a 200 body.
     if (body?.error) {
       if (Number(body.error.code) === 429) throw this.limited(call.task, res.headers)
+      // Some free models cannot turn reasoning off: remember it and ask again once, with low effort.
+      if (!mustReason && /reasoning is mandatory/i.test(String(body.error.message ?? ''))) {
+        this.reasoningRequired.add(model)
+        return this.once(call, model, user, timeoutMs)
+      }
       throw new LlmUnavailable(`openrouter ${call.task}: ${String(body.error.message ?? body.error.code).slice(0, 120)}`)
     }
     if (!res.ok) throw new LlmUnavailable(`openrouter ${call.task}: HTTP ${res.status}`)

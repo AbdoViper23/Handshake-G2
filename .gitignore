@@ -25,3 +25,4 @@ recordings/
 # Misc
 *.log
 .DS_Store
+eval/.cache/

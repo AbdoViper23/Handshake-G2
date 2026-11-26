@@ -131,10 +131,12 @@ describe('zero-touch agreement (D48)', () => {
 
   it('a new agreed time books only when the calendar is free there', async () => {
     const free = await setup(llmWith(() => ({ agreement_type: 'mutual', confidence: 0.9, resolves_card_option_id: null, start_iso: '2026-12-01T18:00:00+04:00', quote: 'Six works' })))
+    await free.say('How about six instead?', 'S1')
     await free.say('Six works for me.', 'S0')
     expect(free.auto().map(m => (m as { heard: string }).heard)).toEqual(['6:00 PM'])
     expect(free.ours().map(e => e.start.toISOString())).toEqual([new Date('2026-12-01T18:00:00+04:00').toISOString()])
     const busy = await setup(llmWith(() => ({ agreement_type: 'mutual', confidence: 0.9, resolves_card_option_id: null, start_iso: '2026-12-01T14:00:00+04:00', quote: 'Two works' })))
+    await busy.say('How about two instead?', 'S1')
     await busy.say('Two works for me.', 'S0')
     expect(busy.auto()).toHaveLength(0) // 14:00 is "Prep: Acme sync"
     expect(busy.ours()).toEqual([])
@@ -154,6 +156,28 @@ describe('zero-touch agreement (D48)', () => {
     expect(loadConfig({}).zeroTouch).toBe(true)
     expect(loadConfig({ ZERO_TOUCH: 'off' }).zeroTouch).toBe(false)
     expect(() => loadConfig({ ZERO_TOUCH: 'maybe' })).toThrow(/ZERO_TOUCH/)
+  })
+
+  it('two keys (D50): the model says mutual AND both speakers named that time; time and day come from the transcript', async () => {
+    const { agreedTimeOnLines, timesSaid } = await import('../src/live/agreement-guard.ts')
+    expect(timesSaid('Three is taken, how about four?')).toEqual([15 * 60, 16 * 60])
+    expect(timesSaid('Tuesday at 4:30 pm, or 10 am')).toEqual([16 * 60 + 30, 10 * 60])
+    expect(timesSaid('in 5 minutes, on the 3rd')).toEqual([])
+    const L = (...l: [string, string][]) => l.map(([speaker, text]) => ({ speaker, text }))
+    expect(agreedTimeOnLines(L(['S0', 'Three is taken, how about four?'], ['S1', 'Four works for me.']))).toBe(16 * 60)
+    expect(agreedTimeOnLines(L(['S1', 'How about four?'], ['S1', 'Yes, four works.']))).toBeNull() // same speaker
+    expect(agreedTimeOnLines(L(['S0', "Let's do four."]))).toBeNull() // one-sided
+    expect(agreedTimeOnLines(L(['S1', 'Four?'], ['S0', 'Maybe four, let me check.']))).toBeNull() // hedge
+    expect(agreedTimeOnLines(L(['S1', 'Four?'], ['S0', 'Oh sure, four, because I love working late.']))).toBeNull() // sarcasm
+    expect(agreedTimeOnLines(L(['S1', 'Four?'], ['S0', 'Four works.'], ['S0', "Wait, actually I can't do four."]))).toBeNull() // changed mind
+    expect(agreedTimeOnLines(L(['S1', 'How about four?'], ['S0', 'Five works.']))).toBeNull() // different time
+    // A free model's wrong day and am/pm do not matter: the transcript's time on the card's day is booked.
+    const opts = [{ id: 'o1', kind: 'book_free' as const, label: 'Free: 4:00 PM', startAt: '2026-12-01T16:00:00+04:00' }]
+    const wrongDay = { has_meeting_intent: true, status: 'agreed' as const, start_iso: '2026-12-02T04:00:00+04:00', duration_min: 30, title: 't', with_counterpart: true, confidence: 0.95, quote: 'Four works', resolves_card_option_id: null, agreement_type: 'mutual' as const }
+    const lines = L(['S1', 'How about four on Tuesday?'], ['S0', 'Four works.'])
+    expect(agreedOption(wrongDay, opts, new Date('2026-12-01T15:00:00+04:00'), TZ, T0, lines)).toMatchObject({ kind: 'option', opt: { id: 'o1' } })
+    // Another day named: wait for a tap.
+    expect(agreedOption(wrongDay, opts, new Date('2026-12-01T15:00:00+04:00'), TZ, T0, L(['S1', 'How about four on Wednesday?'], ['S0', 'Four works.']))).toBeNull()
   })
 
   it('agreedOption: the shared decision rule', () => {

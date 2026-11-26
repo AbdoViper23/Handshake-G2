@@ -11,7 +11,7 @@ import { requireUser } from './auth-helpers.ts'
 
 /** D49: accept/decline a counterpart's fix on the lens, and Nudge (cancel reuses /close/cancel). */
 export function receiptRoutes(app: FastifyInstance, ctx: AppContext): void {
-  const deps = (user: User): CloseDeps => ({ db: ctx.db, google: ctx.google.forUser(user), llm: ctx.llm, now: ctx.clock.nowFor(user.id), linkLabel: ctx.config.linkLabel })
+  const deps = (user: User): CloseDeps => ({ db: ctx.db, google: ctx.google.forUser(user), llm: ctx.llmFor(user), now: ctx.clock.nowFor(user.id), linkLabel: ctx.config.linkLabel })
 
   for (const verb of ['accept', 'decline'] as const) {
     app.post<{ Params: { id: string } }>(`/v1/receipt-items/:id/${verb}`, async (req): Promise<ReceiptDecisionRes> => {

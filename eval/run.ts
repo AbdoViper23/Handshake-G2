@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { ReportCommitments, ReportScheduling, ReportSchedulingLive, type CardOption, type CommitmentItem } from '@handshake/shared'
 import { ClaudeClient } from '../apps/server/src/ai/claude.ts'
+import { OPENROUTER_BASE, OpenRouterClient, pickFreeModel } from '../apps/server/src/ai/openrouter.ts'
+import { BudgetStop, EvalLlm } from './budget.ts'
 import { FakeClaude } from '../apps/server/src/ai/fake.ts'
 import { TIMEOUTS, type LlmClient } from '../apps/server/src/ai/llm.ts'
 import { COMMITMENTS_SYSTEM, SCHEDULING_LIVE_SYSTEM, SCHEDULING_SYSTEM, commitmentsUser, schedulingUser, type ConversationContext } from '../apps/server/src/ai/prompts.ts'
@@ -52,12 +54,49 @@ function load(dir: string): Case[] {
     .map(f => Case.parse(JSON.parse(readFileSync(join(root, dir, f), 'utf8'))))
 }
 
-if (!process.env.ANTHROPIC_API_KEY && existsSync('.env')) process.loadEnvFile('.env')
-const key = process.env.ANTHROPIC_API_KEY?.trim()
+// Env (process first, then .env; values never printed). LLM_PROVIDER picks Claude or OpenRouter like the server (D42).
+if (existsSync('.env')) process.loadEnvFile('.env')
+const providerName = (process.env.LLM_PROVIDER ?? 'anthropic').trim().toLowerCase()
+const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim()
+const openrouterKey = process.env.OPENROUTER_API_KEY?.trim()
 const models = { fast: process.env.CLAUDE_FAST_MODEL || 'claude-haiku-5-5', smart: process.env.CLAUDE_SMART_MODEL || 'claude-sonnet-5-5' }
 const silent = { info: () => {}, warn: () => {} }
-const llm: LlmClient = key ? new ClaudeClient(key, models, silent) : new FakeClaude()
-const provider = key ? `Claude (${models.fast})` : 'FakeClaude (deterministic rules, harness check only)'
+let llm: LlmClient
+let provider: string
+let modelIds: string[] = []
+let live = false
+if (providerName === 'openrouter' && openrouterKey) {
+  let model = process.env.OPENROUTER_MODEL?.trim()
+  if (!model) {
+    const list = (await (await fetch(`${OPENROUTER_BASE}/models`)).json()) as { data: Parameters<typeof pickFreeModel>[0] }
+    model = pickFreeModel(list.data) ?? undefined
+    if (!model) throw new Error('No free OpenRouter model with JSON output in the live list')
+  }
+  modelIds = [model]
+  provider = `OpenRouter (${model})`
+  live = true
+  llm = new OpenRouterClient({ apiKey: openrouterKey, model, referer: 'https://github.com/handshake-g2', log: silent })
+} else if (providerName === 'anthropic' && anthropicKey) {
+  modelIds = [models.fast, models.smart]
+  provider = `Claude (${models.fast})`
+  live = true
+  llm = new ClaudeClient(anthropicKey, models, silent)
+} else {
+  provider = 'FakeClaude (deterministic rules, harness check only)'
+  llm = new FakeClaude()
+}
+// Free tiers: cache, pace and cap real calls (eval/budget.ts). EVAL_SETS=agreement,scheduling,commitments selects sets.
+const sets = new Set((process.env.EVAL_SETS ?? 'scheduling,commitments,agreement').split(',').map(x => x.trim()))
+if (live) {
+  llm = new EvalLlm(llm, modelIds[0]!, {
+    maxCalls: Number(process.env.EVAL_MAX_CALLS ?? Infinity),
+    minIntervalMs: Number(process.env.EVAL_MIN_INTERVAL_MS ?? (providerName === 'openrouter' ? 3200 : 0)),
+    cacheDir: join(import.meta.dirname, '.cache'),
+    useCache: process.env.EVAL_NO_CACHE !== '1',
+  })
+}
+let stopped: string | null = null
+const scored = { scheduling: 0, commitments: 0, agreement: 0 }
 
 function ctxFor(c: Case): ConversationContext {
   return {
@@ -75,12 +114,20 @@ const dayOf = (d: Date, tz: string) => {
   return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`
 }
 
-async function timed<T>(fn: () => Promise<T>): Promise<{ v: T | null; ms: number; error: string | null }> {
+const realCalls = () => (llm instanceof EvalLlm ? llm.calls : 0)
+/** One model call. `real`: it went to the provider (cache hits are not latency). `stop`: the budget ended the run. */
+async function timed<T>(fn: () => Promise<T>): Promise<{ v: T | null; ms: number; error: string | null; real: boolean; stop: boolean }> {
   const t0 = Date.now()
+  const before = realCalls()
   try {
-    return { v: await fn(), ms: Date.now() - t0, error: null }
+    const v = await fn()
+    return { v, ms: Date.now() - t0, error: null, real: realCalls() > before || !(llm instanceof EvalLlm), stop: false }
   } catch (e) {
-    return { v: null, ms: Date.now() - t0, error: (e as Error).message }
+    if (e instanceof BudgetStop) {
+      stopped = e.message
+      return { v: null, ms: 0, error: e.message, real: false, stop: true }
+    }
+    return { v: null, ms: Date.now() - t0, error: (e as Error).message, real: realCalls() > before, stop: false }
   }
 }
 
@@ -100,12 +147,15 @@ let statusOk = 0
 let startChecked = 0
 let startOk = 0
 const schedLatency: number[] = []
-for (const c of schedCases) {
+for (const c of sets.has('scheduling') ? schedCases : []) {
+  if (stopped) break
   const ctx = ctxFor(c)
   const r = await timed(() =>
     llm.generate({ task: 'scheduling', tier: 'fast', system: SCHEDULING_SYSTEM, user: schedulingUser(ctx), schema: ReportScheduling, context: ctx, maxTokens: 600, timeoutMs: TIMEOUTS.fast }),
   )
-  schedLatency.push(r.ms)
+  if (r.stop) break
+  scored.scheduling++
+  if (r.real) schedLatency.push(r.ms)
   const exp = c.expected.scheduling
   const pred = r.v
   const start = pred ? parseIsoInTz(pred.start_iso, ctx.tz) : null
@@ -133,18 +183,23 @@ for (const c of schedCases) {
   }
 }
 
+const agreeLatency: number[] = []
 // ---- zero-touch agreement (D48): auto-resolve precision matters most (a wrong booking without a gesture) ----
 let atp = 0
 let afp = 0
 let afn = 0
-for (const c of agreementCases) {
+for (const c of sets.has('agreement') ? agreementCases : []) {
+  if (stopped) break
   const base = ctxFor({ ...c, expected: { scheduling: { status: 'none', start_iso: null }, commitments: [] } })
   const options = c.card.options as CardOption[]
   const ctx: ConversationContext = { ...base, card: { slotLabel: c.card.slotLabel, options: options.map(o => ({ id: o.id, kind: o.kind, label: o.label, startIso: o.startAt })) } }
   const r = await timed(() =>
     llm.generate({ task: 'scheduling', tier: 'fast', system: SCHEDULING_LIVE_SYSTEM, user: schedulingUser(ctx), schema: ReportSchedulingLive, context: ctx, maxTokens: 600, timeoutMs: TIMEOUTS.fast }),
   )
-  const pred = r.v && quoteInTranscript(r.v.quote, ctx.lines) ? agreedOption(r.v, options, new Date(c.card.slotStart), ctx.tz, ctx.now) : null
+  if (r.stop) break
+  scored.agreement++
+  if (r.real) agreeLatency.push(r.ms)
+  const pred = r.v && quoteInTranscript(r.v.quote, ctx.lines) ? agreedOption(r.v, options, new Date(c.card.slotStart), ctx.tz, ctx.now, ctx.lines) : null
   const exp = c.expected
   if (pred && exp.auto_resolve) {
     // The right booking: the same offered option, or (new time) the same start.
@@ -174,12 +229,15 @@ let dirOk = 0
 let dueChecked = 0
 let dueOk = 0
 const commitLatency: number[] = []
-for (const c of [...commitCases, ...schedCases]) {
+for (const c of sets.has('commitments') ? [...commitCases, ...schedCases] : []) {
+  if (stopped) break
   const ctx = ctxFor(c)
   const r = await timed(() =>
     llm.generate({ task: 'commitments', tier: 'fast', system: COMMITMENTS_SYSTEM, user: commitmentsUser(ctx, []), schema: ReportCommitments, context: ctx, maxTokens: 1200, timeoutMs: TIMEOUTS.fast }),
   )
-  commitLatency.push(r.ms)
+  if (r.stop) break
+  scored.commitments++
+  if (r.real) commitLatency.push(r.ms)
   const merged = new Map<string, CommitmentItem>()
   for (const it of r.v?.items ?? []) if (quoteInTranscript(it.quote, ctx.lines)) mergeCommitment(merged, it)
   const pred: PredItem[] = [...merged.values()]
@@ -211,8 +269,16 @@ for (const c of [...commitCases, ...schedCases]) {
 const results = {
   runAt: new Date().toISOString(),
   provider,
-  liveClaude: Boolean(key),
-  cases: { scheduling: schedCases.length, commitments: commitCases.length, agreement: agreementCases.length },
+  liveClaude: providerName === 'anthropic' && live,
+  live,
+  modelIds,
+  date: new Date().toISOString().slice(0, 10),
+  cases: { scheduling: schedCases.length, commitments: commitCases.length + schedCases.length, agreement: agreementCases.length },
+  /** Cases actually scored in this run (a free-tier budget can stop a run; continue it later from the cache). */
+  scored,
+  incomplete: stopped,
+  realCalls: realCalls(),
+  cachedAnswers: llm instanceof EvalLlm ? llm.cached : 0,
   scheduling: {
     precision: ratio(tp, tp + fp),
     recall: ratio(tp, tp + fn),
@@ -229,7 +295,7 @@ const results = {
     fp: afp,
     fn: afn,
     /** Real numbers need a live model run; FakeClaude only checks the harness (D48). */
-    status: key ? 'measured' : 'pending (FakeClaude harness check only)',
+    status: live ? (stopped || scored.agreement < agreementCases.length ? 'partial' : 'measured') : 'pending (FakeClaude harness check only)',
   },
   commitments: {
     precision: ratio(matchedFull, predCount),
@@ -241,6 +307,7 @@ const results = {
   },
   latencyMs: {
     schedulingCall: { p50: percentile(schedLatency, 50), p90: percentile(schedLatency, 90) },
+    agreementCall: { p50: percentile(agreeLatency, 50), p90: percentile(agreeLatency, 90) },
     commitmentsCall: { p50: percentile(commitLatency, 50), p90: percentile(commitLatency, 90) },
     note: 'Claude call latency only. End-of-utterance-to-card latency comes from live session logs ("scheduling card" totalMs).',
   },
@@ -250,13 +317,14 @@ const results = {
 writeFileSync(join(import.meta.dirname, 'results.json'), `${JSON.stringify(results, null, 2)}\n`)
 
 const f = (v: number | null) => (v === null ? 'n/a' : v.toFixed(2))
-console.log(`Eval provider: ${provider}\n`)
+console.log(`Eval provider: ${provider}  real calls: ${results.realCalls}, cached: ${results.cachedAnswers}${stopped ? `  STOPPED: ${stopped}` : ''}`)
+console.log(`Scored: scheduling ${scored.scheduling}/${schedCases.length}, commitments ${scored.commitments}/${commitCases.length + schedCases.length}, agreement ${scored.agreement}/${agreementCases.length}\n`)
 console.log('| Metric | Value | Target |')
 console.log('|---|---|---|')
 console.log(`| Scheduling precision (${schedCases.length} cases) | ${f(results.scheduling.precision)} | >= 0.90 |`)
 console.log(`| Scheduling recall | ${f(results.scheduling.recall)} | >= 0.80 |`)
 console.log(`| Start time exact match | ${f(results.scheduling.startExactMatch)} | - |`)
-const pend = key ? '' : ' (pending)'
+const pend = live ? '' : ' (pending)'
 console.log(`| Auto-resolve precision (${agreementCases.length} cases)${pend} | ${f(results.autoResolve.precision)} | >= 0.95 |`)
 console.log(`| Auto-resolve recall${pend} | ${f(results.autoResolve.recall)} | >= 0.70 |`)
 console.log(`| Commitment precision (${commitCases.length + schedCases.length} cases) | ${f(results.commitments.precision)} | >= 0.85 |`)
