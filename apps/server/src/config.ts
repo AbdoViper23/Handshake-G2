@@ -43,6 +43,9 @@ const EnvSchema = z.object({
     .optional()
     .transform(v => (v && v.trim() ? v.trim().toLowerCase() : undefined))
     .pipe(z.enum(['rules', 'model']).optional()),
+  SEED_GOOGLE_ALLOWLIST: optionalString,
+  DEMO_OMAR_EMAIL: optionalString.pipe(z.string().email().optional()),
+  DEMO_SARA_EMAIL: optionalString.pipe(z.string().email().optional()),
   ZERO_TOUCH: z
     .string()
     .optional()
@@ -80,6 +83,8 @@ export interface Config {
    * never spend a free-tier model's daily requests; "model" uses the configured LLM. Default: rules on openrouter.
    */
   demoLlm: 'rules' | 'model'
+  /** pnpm seed:google (D51): linked accounts allowed to receive the docs/13 calendar, and its attendees. */
+  seedGoogle: { allowlist: string[]; omarEmail: string | undefined; saraEmail: string | undefined }
   /** ZERO_TOUCH (D48): a mutually agreed free slot on an open card books itself (with a 6 s undo). Default on. */
   zeroTouch: boolean
 }
@@ -165,6 +170,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     notion: e.NOTION_TOKEN && e.NOTION_DATABASE_ID ? { token: e.NOTION_TOKEN, databaseId: e.NOTION_DATABASE_ID } : undefined,
     privacyContact: e.PRIVACY_CONTACT,
     zeroTouch: e.ZERO_TOUCH === 'on',
+    seedGoogle: {
+      allowlist: (e.SEED_GOOGLE_ALLOWLIST ?? '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean),
+      omarEmail: e.DEMO_OMAR_EMAIL,
+      saraEmail: e.DEMO_SARA_EMAIL,
+    },
     demoLlm: e.DEMO_LLM ?? (e.LLM_PROVIDER === 'openrouter' ? 'rules' : 'model'),
   }
 }

@@ -12,6 +12,7 @@ import { demoRoutes } from './routes/demo.ts'
 import { askRoutes } from './routes/ask.ts'
 import { closeRoutes } from './routes/close.ts'
 import { receiptRoutes } from './routes/receipts.ts'
+import { devSeedRoutes } from './routes/dev-seed.ts'
 import { homeRoutes } from './routes/home.ts'
 import { liveRoutes } from './routes/live.ts'
 import { noteRoutes } from './routes/notes.ts'
@@ -97,6 +98,7 @@ export async function buildApp(
   noteRoutes(app, ctx)
   closeRoutes(app, ctx)
   receiptRoutes(app, ctx)
+  devSeedRoutes(app, ctx)
   verifyRoutes(app, ctx)
   askRoutes(app, ctx)
   webRoutes(app, ctx)

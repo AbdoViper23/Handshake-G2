@@ -115,4 +115,4 @@ Example inject for the verify scene:
 
 ## Real demo Google account
 
-The same data is created by hand in a real Google account for live-mode recording. Use team-controlled inboxes instead of the `.example` addresses so invites and emails can be shown arriving. Keep those real addresses out of git.
+The same calendar is created in a real Google account for live-mode recording by `pnpm seed:google` (D51: allowlisted linked account, `DEMO_OMAR_EMAIL` / `DEMO_SARA_EMAIL` as attendees, idempotent, no invitations); the Drive files and Omar's "Coffee this week" email are created by hand (the script prints the list). Use team-controlled inboxes instead of the `.example` addresses so invites and emails can be shown arriving. Keep those real addresses out of git.
