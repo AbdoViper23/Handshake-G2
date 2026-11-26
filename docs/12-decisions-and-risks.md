@@ -98,6 +98,8 @@ D46 (2026-11-26). Thread replies. Every email we draft (Close now; receipts and 
 
 D47 (2026-11-26). Verification visible on the lens. `PromiseView.evidenceLabel` names the proof and its date: `Omar's email, Nov 27` (their mail closed it), `your email, Nov 18` (your mail, sent from Close or found by the verifier), `marked kept, <date>` without a link. Home's context line is `Kept: <object> | <evidence>`; Person shows the latest kept item (`PersonRes.keptItems`, newest first) above the keep rate. The first time the app opens or resumes after the verifier closed a promise, a 2.5 s `KEPT` toast says it once per promise per device (ids persisted in `hs.seenKept`). The /preview guided demo shows the toast and then the Home line. All new strings are in the text-fit gallery (`person-kept`, `verified-toast*`, worst-case long values).
 
+D48 (2026-11-26). Zero-touch agreement: "the conversation is the interface". While a conflict or free-slot card is open, a mutual agreement in the following utterances (one speaker proposes, the other accepts; or a joint "let's do X" the other confirms) settles it with no gesture. `report_scheduling_live` adds `resolves_card_option_id` and `agreement_type` (mutual / one_sided / none); only mutual with confidence >= 0.8 resolves (docs/07 1b). It books an offered free slot, or a new agreed time only when the calendar shows it free, through the same code as the tap (`sendUpdates: 'none'`, invites only on Review save). Never "Book anyway" (a double booking), keep/skip, or anything that sends email. A 6 s toast `Heard: 4:00 PM agreed | Booked | Tap to undo`; the undo deletes the event, drops the meeting and shows the same card again, which then never books itself. `ZERO_TOUCH=on|off` (default on) on the server plus a persisted contextual-menu switch on the glasses (sent as a `settings` message after every connect). **Hard rule 3 amended with the owner's approval**: a calendar event may be created without a gesture only in this case (mutually agreed free slot, no invite, 6 s undo, Review still confirms); email and invites still need a hold/confirm. The docs/13 script gains Omar's "Four works for me." (line 4), FakeStt/FakeClaude produce the mutual agreement for it, and the server/e2e/hero tests now book 4:00 with no gesture, undo it, then book it by tap. Risk R12: a false "mutual" books a slot the user did not want; mitigations are the 0.8 threshold, precision-first eval target (>= 0.95), the visible toast with undo, the Review step (dropping the item deletes the event), and the off switch.
+
 ## Risks
 
 | # | Risk | Likelihood | Impact | Mitigation |
@@ -113,6 +115,7 @@ D47 (2026-11-26). Verification visible on the lens. `PromiseView.evidenceLabel` 
 | R9 | Scope creep | High | High | Cut list in docs/08; Must items only until Day 3 end |
 | R10 | Secret leaked to GitHub | Low | High | `.gitignore`, grep test, rotate keys immediately if leaked |
 | R11 | Another team ships a similar idea late | Medium | Medium | Ship the measured eval, polished demo, and live Google integration that late entrants will lack |
+| R12 | Zero-touch books a slot from a false "mutual" agreement (D48) | Low | Medium | Confidence >= 0.8, precision-first eval, free slots only (never book anyway or email), 6 s undo toast, Review drop deletes the event, ZERO_TOUCH off switch |
 
 ## Open questions (track answers here)
 

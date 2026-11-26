@@ -132,6 +132,21 @@ body: Booked Tue 4:00 PM with Omar
 ```
 - Auto-dismiss without action after 20 s returns to S2 and keeps the item in review as "unresolved".
 
+### S3c ZERO-TOUCH BOOKED (D48, pushed instead of a choice)
+
+When the conversation settles an open S3/S4 card by mutual agreement on a free time, the card is replaced by:
+```
+hdr:  BOOKED | REC 02:14
+body: Heard: 4:00 PM agreed
+      Booked Tue 4:00 PM with Omar. Invite goes out when you save.
+ftr:  Tap to undo | 2x keep
+```
+- Stays 6 s, then back to S2 with the booking kept (it is still a Review item; dropping it there deletes the event).
+- Tap: `Undoing...`, the event is deleted with no other change, and the same card comes back (it will not book itself again). A failed undo shows `NOT DONE` / `Could not reach calendar. Still booked.`
+- 2x: keep and go back to S2 at once.
+- Never shown for "Book anyway", keep or skip, and never for anything that sends email.
+- Contextual menu `Zero-touch on/off` (every screen except S8 Undo) switches it; a 2.5 s `SETTINGS` toast says `Zero-touch off` / `Cards wait for your tap.` (or `Zero-touch on` / `Agreed free times book themselves.`).
+
 ### S4 SLOT OK (pushed, no conflict)
 
 ```

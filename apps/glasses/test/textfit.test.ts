@@ -37,6 +37,8 @@ describe('every lens state fits (font-measurement)', () => {
       'ask',
       'status',
       'verified',
+      'auto',
+      'zero',
     ])
       expect(screens, s).toContain(s)
     expect(pages.length).toBeGreaterThanOrEqual(70)
@@ -57,7 +59,7 @@ describe('every lens state fits (font-measurement)', () => {
       if (!LONG.test(st.name)) {
         const cut = page.boxes.flatMap(b => b.content.split('\n')).filter(l => l.endsWith('...'))
         const allowed = cut.filter(l =>
-          /Checking|Starting|Writing|Loading|Getting|Wrapping|Booking|Saving|Thinking|Reconnecting|Waiting|Retrying|Waking|not booking/.test(
+          /Checking|Starting|Writing|Loading|Getting|Wrapping|Booking|Saving|Thinking|Reconnecting|Waiting|Retrying|Waking|Undoing|not booking/.test(
             l,
           ),
         )

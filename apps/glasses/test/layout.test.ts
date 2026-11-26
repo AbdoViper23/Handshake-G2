@@ -118,10 +118,13 @@ describe('layout (docs/03, UX audit)', () => {
   })
 
   it('menu: re-sent per screen, Flip owner only on Review, End session only while live, no exit item', () => {
-    expect(menuFor('home').map(m => m.id)).toEqual([1, 3, 4, 5])
-    expect(menuFor('live').map(m => m.id)).toEqual([2, 4, 5])
-    expect(menuFor('review').map(m => m.id)).toEqual([1, 3, 4, 5, 6])
-    for (const s of ['home', 'live', 'review'] as const)
+    // 7 = Zero-touch on/off (D48), on every screen except Undo.
+    expect(menuFor('home').map(m => m.id)).toEqual([1, 3, 7, 4, 5])
+    expect(menuFor('live').map(m => m.id)).toEqual([2, 7, 4, 5])
+    expect(menuFor('conflict').map(m => m.id)).toEqual([2, 7, 4, 5])
+    expect(menuFor('review').map(m => m.id)).toEqual([1, 3, 7, 4, 5, 6])
+    expect(menuFor('undo').map(m => m.id)).toEqual([4, 5])
+    for (const s of ['home', 'live', 'review', 'conflict'] as const)
       for (const m of menuFor(s)) expect(new TextEncoder().encode(m.name).length).toBeLessThanOrEqual(32)
   })
 })

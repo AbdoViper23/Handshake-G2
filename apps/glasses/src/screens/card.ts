@@ -2,7 +2,7 @@ import type { CardOption, ConflictCard, LiveServerMsg, SlotOkCard } from '@hands
 import type { App } from '../app.ts'
 import type { Input } from '../input.ts'
 import { CARD, firstName, MODE, parseBusy, rec } from '../ui/copy.ts'
-import { firstFit } from '../ui/fit.ts'
+import { firstFit, wrap } from '../ui/fit.ts'
 import { COLOR, FRAME_W, TEXT_W, withCursor, type Block, type View } from '../ui/layout.ts'
 import { clock } from '../ui/format.ts'
 import { Cursor, Screen } from './base.ts'
@@ -135,6 +135,82 @@ export class CardScreen extends Screen {
     if (this.app.top() !== this) return
     this.onExit()
     this.app.live?.dismiss(this.card.cardId)
+    this.app.back()
+  }
+}
+
+/**
+ * D48 zero-touch toast: the conversation agreed on a free time and it was booked with no gesture (no invite yet).
+ * "Heard: 4:00 PM agreed | Booked | Tap to undo". Tap within `undoMs` undoes it (the card comes back); 2x or the
+ * timeout keeps the booking and returns to the live screen.
+ */
+export class AutoBookedScreen extends Screen {
+  readonly name = 'toast' as const
+  private timer: unknown = null
+  private ticker: unknown = null
+  private undoing = false
+
+  constructor(
+    app: App,
+    private readonly msg: Extract<LiveServerMsg, { type: 'auto_resolved' }>,
+  ) {
+    super(app)
+  }
+
+  get cardId(): string {
+    return this.msg.cardId
+  }
+
+  view(): View {
+    const live = this.app.live
+    const header: string[] = [MODE.booked]
+    if (live) header.push(rec(clock(this.app.env.now() - live.startedAt)))
+    const [booked = '', ...rest] = this.msg.text.split('\n').map(CARD.resultLine)
+    return {
+      header,
+      blocks: [
+        { lines: [this.undoing ? CARD.undoing : CARD.autoHeard(this.msg.heard)] },
+        { lines: wrap(`${booked}. ${rest.join(' ')}`.trim(), 3, TEXT_W), color: COLOR.secondary },
+      ],
+      footer: this.undoing ? CARD.workingFooter : CARD.autoFooter,
+    }
+  }
+
+  override onEnter(): void {
+    if (this.timer === null && !this.undoing) this.timer = this.app.env.setTimeout(() => this.leave(), this.msg.undoMs)
+    if (this.ticker === null) this.ticker = this.app.env.setInterval(() => void this.app.render(), 1000) // REC timer
+  }
+
+  override onExit(): void {
+    if (this.timer !== null) this.app.env.clearTimeout(this.timer)
+    if (this.ticker !== null) this.app.env.clearInterval(this.ticker)
+    this.timer = null
+    this.ticker = null
+  }
+
+  override async onInput(i: Input): Promise<void> {
+    if (this.undoing) return
+    if (i.type === 'double') return this.leave()
+    if (i.type !== 'tap' || !this.app.live) return
+    this.undoing = true
+    if (this.timer !== null) this.app.env.clearTimeout(this.timer)
+    this.timer = null
+    this.app.live.undoAuto(this.msg.cardId)
+    await this.app.render()
+  }
+
+  /** The card itself comes back on success (a `card` message replaces this screen); only a failure lands here. */
+  override onLive(m: LiveServerMsg): void {
+    if (m.type !== 'auto_undone' || m.cardId !== this.msg.cardId || m.ok) return
+    const live = this.app.live
+    const header: string[] = [MODE.notDone]
+    if (live) header.push(rec(clock(this.app.env.now() - live.startedAt)))
+    this.app.replace(this, new ToastScreen(this.app, header, [m.text], () => this.app.back(), 2500, CARD.toastFooter))
+  }
+
+  private leave(): void {
+    if (this.app.top() !== this) return
+    this.onExit()
     this.app.back()
   }
 }

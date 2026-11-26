@@ -19,6 +19,23 @@ export const ReportScheduling = z.object({
 })
 export type ReportScheduling = z.infer<typeof ReportScheduling>
 
+/**
+ * Live scheduling while a card may be showing (D48, zero-touch agreement). Same fields plus whether the latest lines
+ * settle the open card: which offered option was agreed, and how. Only "mutual" with confidence >= 0.8 auto-resolves.
+ */
+export const ReportSchedulingLive = ReportScheduling.extend({
+  resolves_card_option_id: z
+    .string()
+    .nullable()
+    .describe('id of the OPEN CARD option both people agreed on; null when none or no card is open'),
+  agreement_type: z
+    .enum(['mutual', 'one_sided', 'none'])
+    .describe(
+      'mutual: one speaker proposes and the OTHER speaker accepts, or a joint "let\'s do X" the other confirms; one_sided: only one speaker; none: no agreement, hesitation or sarcasm',
+    ),
+})
+export type ReportSchedulingLive = z.infer<typeof ReportSchedulingLive>
+
 export const ReportSchedulingList = z.object({ meetings: z.array(ReportScheduling).max(3) })
 export type ReportSchedulingList = z.infer<typeof ReportSchedulingList>
 

@@ -1,23 +1,25 @@
 import { randomUUID } from 'node:crypto'
 import {
   ReportCommitments,
-  ReportScheduling,
+  ReportSchedulingLive,
   type Card,
+  type CardOption,
   type CommitmentItem,
   type ReviewItem,
-  type ReportScheduling as ReportSchedulingT,
+  type ReportSchedulingLive as ReportSchedulingLiveT,
 } from '@handshake/shared'
 import { conflictsFor, freeSlots, primaryOtherAttendee } from '../calendar/rules.ts'
 import type { PersonRow, User } from '../db/schema.ts'
 import type { CalEvent, GoogleWorkspace } from '../google/types.ts'
-import { addDays, formatDayTime, formatWeekday, parseIsoInTz, startOfDay } from '../lib/time.ts'
+import { addDays, formatDayTime, formatTime, formatWeekday, parseIsoInTz, startOfDay, toIsoWithOffset } from '../lib/time.ts'
 import { AI_LIMIT, LlmRateLimited, LlmUnavailable, TIMEOUTS, type LlmClient } from '../ai/llm.ts'
 import {
   COMMITMENTS_SYSTEM,
-  SCHEDULING_SYSTEM,
+  SCHEDULING_LIVE_SYSTEM,
   commitmentsUser,
   schedulingUser,
   type ConversationContext,
+  type OpenCard,
 } from '../ai/prompts.ts'
 import type { Utterance } from '../stt/types.ts'
 import { extractReview, type LiveHints } from './extraction.ts'
@@ -30,6 +32,14 @@ const DAY_CACHE_MS = 60_000
 const CONTEXT_SCHEDULING = 8
 const CONTEXT_COMMITMENTS = 12
 const CARD_GRACE_MS = 30_000 // network slack after the card's own auto-dismiss
+/** D48: only a mutual agreement this sure books itself. */
+export const AGREEMENT_THRESHOLD = 0.8
+/** D48: the zero-touch toast stays 6 s; a tap in that window undoes the booking. */
+export const AUTO_UNDO_MS = 6000
+const AUTO_UNDO_GRACE_MS = 10_000 // network slack for the undo tap
+/** While a card is open, a line with one of these cues may settle it even without a date (cheap gate before the LLM). */
+const AGREEMENT_CUE =
+  /\b(works?|fine|ok(ay)?|sure|yes|yeah|yep|deal|good|great|perfect|agreed|confirmed|let'?s|do it|see you|\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon)\b/i
 
 export interface PipelineDeps {
   user: User
@@ -39,6 +49,8 @@ export interface PipelineDeps {
   log: SessionLog
   /** docs/07: commitment detection debounced 2 s after UtteranceEnd or every 3 finals. */
   commitDebounceMs?: number
+  /** ZERO_TOUCH (D48). Default on. The device can still turn it off per session. */
+  zeroTouch?: boolean
 }
 
 interface CardState {
@@ -50,6 +62,16 @@ interface CardState {
   confidence: number
   conflict: CalEvent | null
   shownAt: number
+  /** Set after an undo: this card never books itself again (D48). */
+  noAuto?: boolean
+}
+
+/** A booking the conversation made (D48), kept for its undo window. */
+interface AutoBooking {
+  st: CardState
+  eventId: string
+  meetingId: string
+  at: number
 }
 
 export interface MeetingState {
@@ -80,6 +102,8 @@ export class Pipeline implements SessionPipeline {
   readonly latencies: { totalMs: number; llmMs: number; calendarMs: number }[] = []
   private readonly shown: { slot: Date; at: number }[] = []
   private readonly dayCache = new Map<string, { at: number; events: Promise<CalEvent[]> }>()
+  /** Bookings made by zero-touch agreement, by card id, until their undo window ends (D48). */
+  private readonly autoBooked = new Map<string, AutoBooking>()
   private finalsSinceCommit = 0
   /** Until when the lens already knows the AI is rate limited (one S12 line per cool-down, D42). */
   private limitShownUntil = 0
@@ -150,7 +174,9 @@ export class Pipeline implements SessionPipeline {
     const t0 = Date.now()
     const now = this.d.now()
     const pre = prefilter(u.text, now, this.tz)
-    if (!pre.trigger) return
+    const open = this.openCard()
+    // D48: while a card is open, "Four works for me" can settle it even though it names no day.
+    if (!pre.trigger && !(open && AGREEMENT_CUE.test(u.text))) return
     if (pre.day) {
       // Perceived latency: the lens shows this at once, before Claude and the calendar answer (UX-AUDIT).
       s.send({ type: 'checking', text: `Checking your calendar for ${formatWeekday(pre.day, this.tz)}...` })
@@ -159,15 +185,16 @@ export class Pipeline implements SessionPipeline {
     // Start the calendar fetch in parallel with Claude as soon as a day is known.
     const early = pre.day ? this.dayEvents(pre.day) : null
     early?.catch(() => {})
-    let r: ReportSchedulingT | null
+    let r: ReportSchedulingLiveT | null
+    const ctx: ConversationContext = { ...this.conversation(s, CONTEXT_SCHEDULING), card: open ? this.cardContext(open) : null }
     try {
       r = await this.d.llm.generate({
         task: 'scheduling',
         tier: 'fast',
-        system: SCHEDULING_SYSTEM,
-        user: schedulingUser(this.conversation(s, CONTEXT_SCHEDULING)),
-        schema: ReportScheduling,
-        context: this.conversation(s, CONTEXT_SCHEDULING),
+        system: SCHEDULING_LIVE_SYSTEM,
+        user: schedulingUser(ctx),
+        schema: ReportSchedulingLive,
+        context: ctx,
         maxTokens: 600,
         timeoutMs: TIMEOUTS.fast,
       })
@@ -177,6 +204,7 @@ export class Pipeline implements SessionPipeline {
       throw err
     }
     const tLlm = Date.now()
+    if (r && open && (await this.tryAutoResolve(s, open, r, t0))) return
     if (
       !r ||
       (r.status !== 'proposed' && r.status !== 'agreed') ||
@@ -187,6 +215,8 @@ export class Pipeline implements SessionPipeline {
     if (!quoteInTranscript(r.quote, s.utterances)) return
     const slot = parseIsoInTz(r.start_iso, this.tz)
     if (!slot || slot <= now) return
+    // The open card already offers this time: no second card on top of it (it waits for agreement or a tap).
+    if (open && (sameSlot(open.slot, slot) || open.card.options.some(o => o.startAt && sameSlot(new Date(o.startAt), slot)))) return
     if (this.isDuplicate(slot)) return
     const durationMin = r.duration_min > 0 && r.duration_min <= 480 ? r.duration_min : 30
     const title = this.eventTitle(s, r.title)
@@ -236,6 +266,97 @@ export class Pipeline implements SessionPipeline {
     this.d.log.info({ sessionId: s.id, ...lat, card: card.type }, 'scheduling card')
   }
 
+  // ---------------- zero-touch agreement (D48) ----------------
+
+  private zeroTouchOn(s: LiveSession): boolean {
+    return (this.d.zeroTouch ?? true) && s.zeroTouch
+  }
+
+  /** The newest card still on the lens (not acted on, dismissed or timed out). */
+  private openCard(): CardState | null {
+    const now = Date.now()
+    let best: CardState | null = null
+    for (const st of this.cards.values()) {
+      if (now > st.shownAt + st.card.timeoutMs) continue
+      if (!best || st.shownAt > best.shownAt) best = st
+    }
+    return best
+  }
+
+  private cardContext(st: CardState): OpenCard {
+    return {
+      slotLabel: formatDayTime(st.slot, this.tz),
+      options: st.card.options.map(o => ({ id: o.id, kind: o.kind, label: o.label, startIso: o.startAt })),
+    }
+  }
+
+  /**
+   * Mutual agreement (confidence >= 0.8) on a free time settles the open card with no gesture: an offered free slot,
+   * or a new time the calendar shows free. Never "Book anyway" (a double booking), never keep/skip, never email.
+   * Returns true when it booked (or tried and must not fall through to a new card).
+   */
+  private async tryAutoResolve(s: LiveSession, st: CardState, r: ReportSchedulingLiveT, t0: number): Promise<boolean> {
+    if (!this.zeroTouchOn(s) || st.noAuto) return false
+    if (!quoteInTranscript(r.quote, s.utterances)) return false
+    const d = agreedOption(r, st.card.options, st.slot, this.tz, this.d.now())
+    if (!d) return false
+    let opt: CardOption
+    if (d.kind === 'option') opt = d.opt
+    else {
+      // A time the card does not offer: book it only if the calendar shows it free.
+      const end = new Date(d.slot.getTime() + st.durationMin * 60_000)
+      let events: CalEvent[]
+      try {
+        events = await this.dayEvents(d.slot)
+      } catch {
+        return false
+      }
+      if (conflictsFor(events, d.slot, end).length > 0) return false
+      const startAt = toIsoWithOffset(d.slot, this.tz)
+      opt = { id: `agreed-${randomUUID()}`, kind: 'book_free', label: `Free: ${formatTime(d.slot, this.tz)}`, startAt }
+    }
+    if (!opt.startAt) return false
+    if (!this.cards.has(st.card.cardId) || s.ended) return false // tapped or dismissed meanwhile
+    this.cards.delete(st.card.cardId) // a tap arriving now finds no card: it can never book twice
+    const start = new Date(opt.startAt)
+    const booked = await this.book(s, st, start)
+    if (!booked.ok) {
+      // Calendar down: nothing booked; put the card back so the tap path still works.
+      this.cards.set(st.card.cardId, st)
+      s.send({ type: 'status', level: 'warn', text: booked.text })
+      return true
+    }
+    this.autoBooked.set(st.card.cardId, { st, eventId: booked.eventId, meetingId: booked.meetingId, at: Date.now() })
+    s.send({ type: 'auto_resolved', cardId: st.card.cardId, heard: formatTime(start, this.tz), text: booked.text, undoMs: AUTO_UNDO_MS })
+    this.d.log.info({ sessionId: s.id, totalMs: Date.now() - t0, confidence: r.confidence }, 'zero-touch booked')
+    return true
+  }
+
+  /** Tap on the zero-touch toast: delete the event, drop the meeting, show the same card again (no auto this time). */
+  async onUndoAuto(s: LiveSession, cardId: string): Promise<{ ok: boolean; text: string }> {
+    const a = this.autoBooked.get(cardId)
+    if (!a) return { ok: false, text: 'Nothing to undo.' }
+    this.autoBooked.delete(cardId) // before any await: a double tap undoes once
+    if (Date.now() > a.at + AUTO_UNDO_MS + AUTO_UNDO_GRACE_MS) return { ok: false, text: 'Too late to undo. Drop it on Review.' }
+    try {
+      await this.d.google.calendar.deleteEvent(a.eventId)
+    } catch {
+      this.autoBooked.set(cardId, a)
+      return { ok: false, text: 'Could not reach calendar. Still booked.' }
+    }
+    this.dayCache.clear()
+    const i = this.meetings.findIndex(m => m.id === a.meetingId)
+    if (i >= 0) this.meetings.splice(i, 1)
+    s.counts.meetings = this.meetings.length
+    s.sendCounts()
+    const st: CardState = { ...a.st, shownAt: Date.now(), noAuto: true }
+    if (!s.ended) {
+      this.cards.set(cardId, st)
+      s.send({ type: 'card', card: st.card })
+    }
+    return { ok: true, text: 'Undone. Nothing booked.' }
+  }
+
   private isDuplicate(slot: Date): boolean {
     const now = Date.now()
     if (this.shown.some(x => sameSlot(x.slot, slot) && now - x.at < DEDUPE_WINDOW_MS)) return true
@@ -283,6 +404,31 @@ export class Pipeline implements SessionPipeline {
       return { ok: true, text: `Kept ${other ? otherFirst : 'existing'}. Nothing booked.` }
     if (opt.kind === 'skip') return { ok: true, text: 'Skipped. Nothing booked.' }
     const start = opt.startAt ? new Date(opt.startAt) : st.slot
+    const booked = await this.book(s, st, start)
+    if (!booked.ok) return booked
+    let text = booked.text
+    if (opt.kind === 'book_anyway' && st.conflict) {
+      this.notes.push({
+        id: randomUUID(),
+        toName: other?.name ?? st.conflict.summary,
+        toEmail: other?.email ?? null,
+        eventTitle: st.conflict.summary,
+        quote: st.quote,
+      })
+      text = `Booked ${formatDayTime(start, this.tz)} with ${firstName(s.counterpart?.displayName) ?? 'them'}\nNote to ${otherFirst} saved for review`
+    }
+    return { ok: true, text }
+  }
+
+  /**
+   * Creates the event exactly like the tap path for both tap and zero-touch: sendUpdates 'none' (hard rule 3, D9),
+   * invites only on Review save. Updates the session's meetings and counts.
+   */
+  private async book(
+    s: LiveSession,
+    st: CardState,
+    start: Date,
+  ): Promise<{ ok: true; text: string; eventId: string; meetingId: string } | { ok: false; text: string }> {
     const end = new Date(start.getTime() + st.durationMin * 60_000)
     const cp = s.counterpart
     let ev: CalEvent
@@ -304,8 +450,9 @@ export class Pipeline implements SessionPipeline {
     this.dayCache.clear()
     const pending = this.meetings.findIndex(m => !m.calendarEventId && sameSlot(m.start, start))
     if (pending >= 0) this.meetings.splice(pending, 1)
+    const meetingId = randomUUID()
     this.meetings.push({
-      id: randomUUID(),
+      id: meetingId,
       calendarEventId: ev.id,
       start,
       durationMin: st.durationMin,
@@ -314,20 +461,9 @@ export class Pipeline implements SessionPipeline {
       confidence: Math.max(st.confidence, 0.9),
     })
     const who = firstName(cp?.displayName) ?? 'them'
-    let text = `Booked ${formatDayTime(start, this.tz)} with ${who}\nInvite goes out on review`
-    if (opt.kind === 'book_anyway' && st.conflict) {
-      this.notes.push({
-        id: randomUUID(),
-        toName: other?.name ?? st.conflict.summary,
-        toEmail: other?.email ?? null,
-        eventTitle: st.conflict.summary,
-        quote: st.quote,
-      })
-      text = `Booked ${formatDayTime(start, this.tz)} with ${who}\nNote to ${otherFirst} saved for review`
-    }
     s.counts.meetings = this.meetings.length
     s.sendCounts(`meeting ${formatDayTime(start, this.tz)}`)
-    return { ok: true, text }
+    return { ok: true, text: `Booked ${formatDayTime(start, this.tz)} with ${who}\nInvite goes out on review`, eventId: ev.id, meetingId }
   }
 
   /** Double tap or timeout: keep existing; the meeting stays in Review as unresolved (docs/03). */
@@ -444,4 +580,31 @@ export function mergeCommitment(map: Map<string, CommitmentItem>, item: Commitme
     due_iso: due.due_iso,
     due_text: due.due_text,
   })
+}
+
+/**
+ * D48 decision rule (shared with eval/run.ts): what a scheduling report settles on the open card, or null.
+ * Needs agreement_type "mutual" and confidence >= 0.8. Settles only to a free slot: an offered book_free/book option
+ * (by id, or by the agreed time), or a new time (`slot`, which the caller books only if the calendar shows it free).
+ * Never book_anyway, keep or skip, never the card's own conflicting time.
+ */
+export function agreedOption(
+  r: ReportSchedulingLiveT,
+  options: CardOption[],
+  cardSlot: Date,
+  tz: string,
+  now: Date,
+): { kind: 'option'; opt: CardOption } | { kind: 'new'; slot: Date } | null {
+  if (r.agreement_type !== 'mutual' || r.confidence < AGREEMENT_THRESHOLD) return null
+  const bookable = (o: CardOption | undefined): o is CardOption => Boolean(o && o.startAt && (o.kind === 'book_free' || o.kind === 'book'))
+  if (r.resolves_card_option_id) {
+    const picked = options.find(o => o.id === r.resolves_card_option_id)
+    return bookable(picked) ? { kind: 'option', opt: picked } : null
+  }
+  const slot = parseIsoInTz(r.start_iso, tz)
+  if (!slot || slot <= now) return null
+  const offered = options.find(o => o.startAt && sameSlot(new Date(o.startAt), slot))
+  if (offered) return bookable(offered) ? { kind: 'option', opt: offered } : null
+  if (sameSlot(slot, cardSlot)) return null // the busy time itself: that is "book anyway"
+  return { kind: 'new', slot }
 }

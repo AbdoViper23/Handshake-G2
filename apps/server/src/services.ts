@@ -56,7 +56,7 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
     live: new LiveRegistry(),
     sttFor: user => (user.demo ? demoStt : liveStt),
     makePipeline: user =>
-      new Pipeline({ user, llm, google: google.forUser(user), now: () => clock.nowFor(user.id), log, commitDebounceMs: o.commitDebounceMs }),
+      new Pipeline({ user, llm, google: google.forUser(user), now: () => clock.nowFor(user.id), log, commitDebounceMs: o.commitDebounceMs, zeroTouch: config.zeroTouch }),
     noteSttFor: user =>
       user.demo
         ? fakeNoteTranscriber

@@ -38,6 +38,11 @@ const EnvSchema = z.object({
   NOTION_TOKEN: optionalString,
   NOTION_DATABASE_ID: optionalString,
   PRIVACY_CONTACT: optionalString,
+  ZERO_TOUCH: z
+    .string()
+    .optional()
+    .transform(v => (v && v.trim() ? v.trim().toLowerCase() : 'on'))
+    .pipe(z.enum(['on', 'off'])),
 })
 
 export interface Config {
@@ -65,6 +70,8 @@ export interface Config {
   notion: { token: string; databaseId: string } | undefined
   /** Contact line on /privacy (docs/11: the privacy page must name a contact). */
   privacyContact: string | undefined
+  /** ZERO_TOUCH (D48): a mutually agreed free slot on an open card books itself (with a 6 s undo). Default on. */
+  zeroTouch: boolean
 }
 
 export class ConfigError extends Error {}
@@ -147,6 +154,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     deepgramModel: e.DEEPGRAM_MODEL,
     notion: e.NOTION_TOKEN && e.NOTION_DATABASE_ID ? { token: e.NOTION_TOKEN, databaseId: e.NOTION_DATABASE_ID } : undefined,
     privacyContact: e.PRIVACY_CONTACT,
+    zeroTouch: e.ZERO_TOUCH === 'on',
   }
 }
 

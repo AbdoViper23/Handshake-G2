@@ -14,7 +14,7 @@ import { StatusScreen, ToastScreen, WakeScreen } from './screens/status.ts'
 import { Store } from './state/store.ts'
 import type { PageSpec } from './bridge/types.ts'
 import { buildPage, layoutKey } from './ui/layout.ts'
-import { KEPT, MODE, PAIR, STATUS } from './ui/copy.ts'
+import { KEPT, MODE, PAIR, STATUS, ZERO } from './ui/copy.ts'
 import { MENU, menuFor } from './ui/menu.ts'
 
 /** Cold start (D44): Render free spins down after 15 min idle and takes about a minute to come back. */
@@ -49,6 +49,8 @@ export class App {
   token: string | null = null
   demo = false
   onboarded = false
+  /** D48 zero-touch agreement, from the contextual menu (persisted). */
+  zeroTouch = true
   /** Promise ids whose Kept toast was already shown (D47). */
   private seenKept = new Set<string>()
   lastHome: HomeRes | null = null
@@ -85,6 +87,7 @@ export class App {
     this.demo = p.demo
     this.onboarded = p.onboarded
     this.seenKept = new Set(p.seenKept)
+    this.zeroTouch = p.zeroTouch
     this.lastHome = p.lastHome
     this.bridge.onEvent(e => void this.onRaw(e))
     this.env.onVisible(() => void this.resume('visible'))
@@ -396,7 +399,19 @@ export class App {
       case MENU.unlink.id:
         await this.unlink()
         return
+      case MENU.zeroTouch.id:
+        await this.toggleZeroTouch()
+        return
     }
+  }
+
+  /** D48: flip zero-touch, persist it, tell a running session, and say what it now does. */
+  async toggleZeroTouch(): Promise<void> {
+    this.zeroTouch = !this.zeroTouch
+    await this.store.setZeroTouch(this.zeroTouch)
+    this.live?.sendSettings()
+    const lines = this.zeroTouch ? [ZERO.on, ZERO.onDetail] : [ZERO.off, ZERO.offDetail]
+    this.push(new ToastScreen(this, [MODE.settings], lines, () => this.back(), 2500, ZERO.footer))
   }
 
   // ---------- actions shared by screens ----------

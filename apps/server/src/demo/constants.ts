@@ -18,6 +18,7 @@ export const DEMO_SCRIPT: { speaker: 'S0' | 'S1'; who: 'Omar' | 'Karim'; text: s
   { speaker: 'S0', who: 'Omar', text: 'Can we follow up next week, Tuesday at three?' },
   { speaker: 'S1', who: 'Karim', text: 'Tuesday at three works for me.' },
   { speaker: 'S1', who: 'Karim', text: "Actually four is better, let's do four." },
+  { speaker: 'S0', who: 'Omar', text: 'Four works for me.' },
   { speaker: 'S1', who: 'Karim', text: "I'll send you the deck by Thursday." },
   { speaker: 'S0', who: 'Omar', text: "Great, and I'll introduce you to Sara from our ops team." },
 ]

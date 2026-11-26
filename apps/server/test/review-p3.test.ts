@@ -85,12 +85,12 @@ describe('P3 review: live socket hardening', () => {
     const sessionId = await startSession(token)
     const c = await open()
     c.ws.send(JSON.stringify({ type: 'hello', token, sessionId }))
-    for (let i = 0; i < 10; i++) c.ws.send(Buffer.alloc(3200)) // 5 lines, sent immediately after hello
+    for (let i = 0; i < 12; i++) c.ws.send(Buffer.alloc(3200)) // 6 lines, sent immediately after hello
     await until(() => c.msgs.filter(m => m.type === 'transcript' && m.final).length >= 1, 5000)
     await wait(1500) // transcript throttle: 2 per second
     const finals = c.msgs.filter((m): m is Extract<LiveServerMsg, { type: 'transcript' }> => m.type === 'transcript')
     expect(finals.at(-1)?.text).toContain('introduce you to Sara')
-    expect(t.ctx.live.get(sessionId)?.utterances.map(u => u.speaker)).toEqual(['S0', 'S1', 'S1', 'S1', 'S0'])
+    expect(t.ctx.live.get(sessionId)?.utterances.map(u => u.speaker)).toEqual(['S0', 'S1', 'S1', 'S0', 'S1', 'S0'])
   })
 
   it('discard stops a live session: a later end does not resurrect a review', async () => {

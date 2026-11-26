@@ -8,6 +8,7 @@ export const MENU = {
   demoToggle: { id: 4, name: 'Demo mode on/off' },
   unlink: { id: 5, name: 'Unlink account' },
   flipOwner: { id: 6, name: 'Flip owner' },
+  zeroTouch: { id: 7, name: 'Zero-touch on/off' },
 } as const
 
 export type ScreenName =
@@ -35,7 +36,7 @@ export function menuFor(screen: ScreenName, liveSession = false): MenuItem[] {
   if (!live) items.push(MENU.startSession)
   if (live) items.push(MENU.endSession)
   if (!live && screen !== 'note') items.push(MENU.quickNote)
-  items.push(MENU.demoToggle, MENU.unlink)
+  items.push(MENU.zeroTouch, MENU.demoToggle, MENU.unlink)
   if (screen === 'review') items.push(MENU.flipOwner)
   return items
 }

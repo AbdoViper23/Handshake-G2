@@ -37,6 +37,8 @@ services:
         sync: false
       - key: PRIVACY_CONTACT
         sync: false
+      - key: ZERO_TOUCH
+        sync: false
       - key: LLM_PROVIDER
         sync: false
       - key: OPENROUTER_API_KEY

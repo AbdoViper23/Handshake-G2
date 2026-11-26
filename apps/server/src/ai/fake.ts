@@ -1,5 +1,5 @@
 import * as chrono from 'chrono-node'
-import type { AskAnswer, CommitmentItem, DraftEmail, JudgeFulfillment, ReportCommitments, ReportScheduling, ReportSession } from '@handshake/shared'
+import type { AskAnswer, CommitmentItem, DraftEmail, JudgeFulfillment, ReportCommitments, ReportScheduling, ReportSchedulingLive, ReportSession } from '@handshake/shared'
 import { atDayOffset, toIsoWithOffset, tzOffsetMinutes, zonedParts } from '../lib/time.ts'
 import type { LlmCall, LlmClient } from './llm.ts'
 import type { AskContext, ConversationContext, DraftContext, JudgeContext, Line } from './prompts.ts'
@@ -22,7 +22,7 @@ export class FakeClaude implements LlmClient {
   private run(task: string, ctx: unknown): unknown {
     switch (task) {
       case 'scheduling':
-        return fakeScheduling(ctx as ConversationContext)
+        return fakeSchedulingLive(ctx as ConversationContext)
       case 'commitments':
         return { items: fakeCommitments(ctx as ConversationContext) } satisfies ReportCommitments
       case 'session':
@@ -92,6 +92,55 @@ function hourMinute(text: string): { h: number; m: number } | null {
 
 function first(name: string | undefined | null): string {
   return (name ?? '').split(' ')[0] ?? ''
+}
+
+// ---- zero-touch agreement (D48): rules standing in for the model, not an evaluation of it ----
+const HEDGE = /\b(maybe|perhaps|let me check|not sure|i think|might|possibly|probably|we'?ll see|i'?ll see|could work|i guess)\b/i
+const SARCASM = /\b(oh sure|yeah right|because i love|as if|love working late|can'?t wait to)\b/i
+const RETRACT = /\b(actually,? (no|wait)|wait,? actually|on second thought|can'?t|cannot|won'?t work|doesn'?t work|scratch that|never ?mind)\b/i
+const ACCEPT = /\b(works|work for me|fine|sounds good|deal|perfect|confirmed|yes|yeah|yep|agreed|see you then)\b/i
+
+/** Scheduling plus agreement on the open card: mutual when the last line accepts a time the OTHER speaker put forward. */
+export function fakeSchedulingLive(c: ConversationContext): ReportSchedulingLive {
+  const base = fakeScheduling(c)
+  const one = { ...base, resolves_card_option_id: null, agreement_type: 'none' as const }
+  const lines = c.lines
+  const last = lines[lines.length - 1]
+  if (!last || HEDGE.test(last.text) || SARCASM.test(last.text) || RETRACT.test(last.text)) return one
+  const said = hourMinute(last.text)
+  const accepts = ACCEPT.test(last.text)
+  let agreed: { h: number; m: number } | null = null
+  if (accepts) {
+    // The proposal it accepts: a recent line by the other speaker naming a time (the same time, if this line names one).
+    for (let i = lines.length - 2; i >= Math.max(0, lines.length - 4) && !agreed; i--) {
+      const p = lines[i]
+      if (!p || p.speaker === last.speaker) continue
+      if (HEDGE.test(p.text) || SARCASM.test(p.text)) continue
+      const hm = hourMinute(p.text)
+      if (hm && (!said || (said.h === hm.h && said.m === hm.m))) agreed = said ?? hm
+    }
+  }
+  // A time on the table from one speaker only: one_sided (it waits for the other person).
+  if (!agreed) return { ...one, agreement_type: said && (accepts || base.status !== 'none') ? 'one_sided' : 'none' }
+  let day: number | null = null
+  for (let i = lines.length - 1; i >= 0 && day === null; i--) day = dayOffset(lines[i]?.text ?? '', c)
+  if (day === null) return { ...one, agreement_type: 'one_sided' }
+  // No open card: report the agreement type only; the base scheduling answer stays exactly as before.
+  if (!c.card) return { ...one, agreement_type: 'mutual' }
+  const start = atDayOffset(c.now, day, agreed.h, agreed.m, c.tz)
+  const iso = toIsoWithOffset(start, c.tz)
+  // Only free-slot options; a time that matches "book anyway" stays null (the prompt forbids picking it).
+  const opt = c.card?.options.find(o => (o.kind === 'book_free' || o.kind === 'book') && o.startIso && Date.parse(o.startIso) === start.getTime())
+  return {
+    ...base,
+    has_meeting_intent: true,
+    status: 'agreed',
+    start_iso: iso,
+    confidence: 0.9,
+    quote: last.text,
+    resolves_card_option_id: opt?.id ?? null,
+    agreement_type: 'mutual',
+  }
 }
 
 export function fakeScheduling(c: ConversationContext, upTo = c.lines.length): ReportScheduling {

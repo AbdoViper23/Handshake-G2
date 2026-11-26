@@ -1,10 +1,11 @@
 {
-  "runAt": "2026-11-25T04:59:55.819Z",
+  "runAt": "2026-11-26T11:26:47.037Z",
   "provider": "FakeClaude (deterministic rules, harness check only)",
   "liveClaude": false,
   "cases": {
     "scheduling": 30,
-    "commitments": 30
+    "commitments": 30,
+    "agreement": 10
   },
   "scheduling": {
     "precision": 1,
@@ -14,6 +15,14 @@
     "tp": 7,
     "fp": 0,
     "fn": 10
+  },
+  "autoResolve": {
+    "precision": 1,
+    "recall": 0.5,
+    "tp": 2,
+    "fp": 0,
+    "fn": 2,
+    "status": "pending (FakeClaude harness check only)"
   },
   "commitments": {
     "precision": 0.769,
@@ -35,6 +44,8 @@
     "note": "Claude call latency only. End-of-utterance-to-card latency comes from live session logs (\"scheduling card\" totalMs)."
   },
   "targets": {
+    "autoResolvePrecision": 0.95,
+    "autoResolveRecall": 0.7,
     "schedulingPrecision": 0.9,
     "schedulingRecall": 0.8,
     "commitmentPrecision": 0.85,
@@ -85,6 +96,14 @@
     {
       "id": "sched-026",
       "what": "status none != rejected"
+    },
+    {
+      "id": "agree-001",
+      "what": "missed agreement: got one_sided conf 0.9"
+    },
+    {
+      "id": "agree-002",
+      "what": "missed agreement: got none conf 0.4"
     },
     {
       "id": "commit-003",

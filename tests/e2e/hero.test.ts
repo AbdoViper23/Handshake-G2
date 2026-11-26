@@ -41,8 +41,32 @@ describe('hero flow (docs/02 flows A-E)', () => {
       `${INDENT}Book 3:00 anyway, note to Sara`,
       `${INDENT}Keep Sara, don't book`,
     ])
-    await speak(s.bridge, 1) // "Tuesday at three works for me." -> deduped, same card stays
+    await speak(s.bridge, 1) // "Tuesday at three works for me." -> 3:00 is busy ("book anyway"): never automatic
     expect(s.bridge.text('hdr')).toContain('CONFLICT')
+  })
+
+  it('Zero-touch (D48): "let\'s do four" alone waits; Omar\'s "Four works for me." books 4:00 with no gesture', async () => {
+    const world = s.ctx.demo.world(userId(s))
+    const ours = () => world.events.filter(e => e.summary === 'Omar / Karim - follow-up')
+    await speak(s.bridge, 1) // Karim: "Actually four is better, let's do four." -> one-sided
+    expect(s.bridge.text('hdr')).toContain('CONFLICT')
+    expect(ours()).toEqual([])
+    await speak(s.bridge, 1) // Omar: "Four works for me." -> mutual
+    await until(() => s.bridge.text('body').includes('Heard: 4:00 PM agreed'), 'zero-touch toast')
+    expect(s.bridge.text('hdr')).toMatch(/^DEMO \| BOOKED \| REC \d\d:\d\d$/)
+    expect(s.bridge.text('body')).toContain('Booked Tue 4:00 PM with Omar. Invite goes out when you save.')
+    expect(s.bridge.text('ftr')).toBe('Tap to undo | 2x keep')
+    expect(ours().map(e => e.start.toISOString())).toEqual([new Date('2026-12-01T16:00:00+04:00').toISOString()])
+    expect(world.invitesSent).toEqual([]) // sendUpdates none, like the tap path
+  })
+
+  it('a tap on the toast undoes it: the event is gone and the card is back', async () => {
+    const world = s.ctx.demo.world(userId(s))
+    s.bridge.tap()
+    await until(() => s.bridge.text('hdr').includes('CONFLICT'), 'card back after undo')
+    expect(world.events.filter(e => e.summary === 'Omar / Karim - follow-up')).toEqual([])
+    expect(world.invitesSent).toEqual([])
+    expect(s.bridge.text('body')).toContain(`${CURSOR}Book Omar at 4:00 PM`)
   })
 
   it('tap books 4:00 PM without invites, toast, then back to the live screen', async () => {
@@ -63,7 +87,7 @@ describe('hero flow (docs/02 flows A-E)', () => {
   })
 
   it('Flow B: promises both ways, End -> Review with 3 items', async () => {
-    await speak(s.bridge, 3) // "let's do four" (already booked), deck by Thursday, intro to Sara
+    await speak(s.bridge, 2) // deck by Thursday, intro to Sara
     await new Promise(r => setTimeout(r, 2500)) // commitment detector debounce (2 s)
     s.bridge.tap() // Tap stop and review
     await until(() => s.bridge.text('hdr').includes('REVIEW'), 'review screen', 15_000)

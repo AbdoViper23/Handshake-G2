@@ -21,7 +21,7 @@ function scripted(sched: Partial<RS> | null, session?: ReportSession): LlmClient
     kind: 'fake',
     generate: async <T, C>(call: LlmCall<T, C>) => {
       if (call.task === 'scheduling' && sched) {
-        const out = { has_meeting_intent: true, status: 'agreed', start_iso: null, duration_min: 30, title: 'x', with_counterpart: true, confidence: 0.9, quote: 'Tuesday at three', ...sched }
+        const out = { has_meeting_intent: true, status: 'agreed', start_iso: null, duration_min: 30, title: 'x', with_counterpart: true, confidence: 0.9, quote: 'Tuesday at three', resolves_card_option_id: null, agreement_type: 'none', ...sched }
         const p = call.schema.safeParse(out)
         return p.success ? p.data : null
       }

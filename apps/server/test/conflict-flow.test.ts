@@ -19,7 +19,7 @@ afterEach(async () => t.close())
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 describe('conflict check end to end on the server (P4 headline, flows A and B)', () => {
-  it('scripted demo: one conflict card, book 4:00 without invites, no duplicate card, review of 3 items', async () => {
+  it('scripted demo: one conflict card, 4:00 books itself on mutual agreement, undo, tap books it, review of 3 items', async () => {
     const token = await demoToken(t)
     const user = await userFromToken(t.ctx.db, token, t.time.now)
     const world = t.ctx.demo.world(user.id)
@@ -63,25 +63,50 @@ describe('conflict check end to end on the server (P4 headline, flows A and B)',
     expect(checkingAt).toBeGreaterThanOrEqual(0)
     expect(checkingAt).toBeLessThan(msgs.findIndex(m => m.type === 'card'))
 
-    await line() // Karim: "Tuesday at three works for me." -> same slot, deduped
+    await line() // Karim: "Tuesday at three works for me." -> mutual, but 3:00 is "book anyway": never automatic
     expect(msgs.filter(m => m.type === 'card')).toHaveLength(1)
+    await line() // Karim: "Actually four is better, let's do four." -> one-sided: the card waits
+    expect(msgs.filter(m => m.type === 'card')).toHaveLength(1)
+    expect(msgs.some(m => m.type === 'auto_resolved')).toBe(false)
+    expect(world.events.some(e => e.summary === 'Omar / Karim - follow-up')).toBe(false)
 
+    await line() // Omar: "Four works for me." -> mutual agreement: 4:00 books itself (D48)
+    await until(() => msgs.some(m => m.type === 'auto_resolved'))
+    expect(msgs.find(m => m.type === 'auto_resolved')).toMatchObject({
+      cardId: card.cardId,
+      heard: '4:00 PM',
+      text: 'Booked Tue 4:00 PM with Omar\nInvite goes out on review',
+      undoMs: 6000,
+    })
+    const auto = world.events.find(e => e.summary === 'Omar / Karim - follow-up')
+    expect(auto?.start.toISOString()).toBe(new Date('2026-12-01T16:00:00+04:00').toISOString())
+    expect(world.invitesSent).toEqual([]) // sendUpdates none, exactly like the tap path
+
+    // Tap on the toast: undo with zero side effects, and the same card comes back.
+    ws.send(JSON.stringify({ type: 'undo_auto', cardId: card.cardId }))
+    await until(() => msgs.some(m => m.type === 'auto_undone'))
+    expect(msgs.find(m => m.type === 'auto_undone')).toMatchObject({ ok: true, text: 'Undone. Nothing booked.' })
+    expect(world.events.some(e => e.summary === 'Omar / Karim - follow-up')).toBe(false)
+    expect(world.invitesSent).toEqual([])
+    expect(msgs.filter(m => m.type === 'card')).toHaveLength(2)
+
+    // Now a tap books it the usual way.
     ws.send(JSON.stringify({ type: 'action', cardId: card.cardId, optionId: card.options[0]?.id }))
     await until(() => msgs.some(m => m.type === 'card_result'))
     expect(msgs.find(m => m.type === 'card_result')).toMatchObject({
       ok: true,
       text: 'Booked Tue 4:00 PM with Omar\nInvite goes out on review',
     })
-    const booked = world.events.find(e => e.summary === 'Omar / Karim - follow-up')
-    expect(booked?.start.toISOString()).toBe(new Date('2026-12-01T16:00:00+04:00').toISOString())
-    expect(booked?.attendees.map(a => a.email)).toContain('omar@acme.example')
+    const booked = world.events.filter(e => e.summary === 'Omar / Karim - follow-up')
+    expect(booked).toHaveLength(1)
+    expect(booked[0]?.start.toISOString()).toBe(new Date('2026-12-01T16:00:00+04:00').toISOString())
+    expect(booked[0]?.attendees.map(a => a.email)).toContain('omar@acme.example')
     expect(world.invitesSent).toEqual([]) // no invite before Review save
     await until(() => msgs.some(m => m.type === 'counts' && m.last === 'meeting Tue 4:00 PM'))
 
-    await line() // "Actually four is better, let's do four." -> already booked, no card
     await line() // "I'll send you the deck by Thursday."
     await line() // "Great, and I'll introduce you to Sara from our ops team."
-    expect(msgs.filter(m => m.type === 'card')).toHaveLength(1)
+    expect(msgs.filter(m => m.type === 'card')).toHaveLength(2) // the first card, and the same card again after undo
     // Each new promise is acknowledged once on the lens ("Caught: ...").
     await until(() => msgs.some(m => m.type === 'counts' && m.last === 'deck by Thu'))
     await until(() => msgs.some(m => m.type === 'counts' && m.last === 'Omar owes intro to Sara'))

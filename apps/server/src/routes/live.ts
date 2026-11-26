@@ -82,6 +82,11 @@ export function liveRoutes(app: FastifyInstance, ctx: AppContext): void {
         const r = await live.pipeline.onAction(live, msg.cardId, msg.optionId)
         live.send({ type: 'card_result', cardId: msg.cardId, ok: r.ok, text: r.text })
       } else if (msg.type === 'dismiss') live.pipeline.onDismiss(live, msg.cardId)
+      else if (msg.type === 'undo_auto') {
+        // Not queued either: the undo must land inside its 6 s window.
+        const r = await live.pipeline.onUndoAuto(live, msg.cardId)
+        live.send({ type: 'auto_undone', cardId: msg.cardId, ok: r.ok, text: r.text })
+      } else if (msg.type === 'settings') live.zeroTouch = msg.zeroTouch
       else if (msg.type === 'counterpart') {
         const person = await getPerson(ctx.db, live.user.id, msg.personId)
         if (person) {

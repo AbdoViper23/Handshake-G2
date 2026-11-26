@@ -32,6 +32,7 @@ export const MODE = {
   waiting: 'WAITING',
   waking: 'WAKING UP',
   kept: 'KEPT',
+  settings: 'SETTINGS',
 } as const
 
 export const rec = (clock: string) => `REC ${clock}`
@@ -218,6 +219,19 @@ export const CARD = {
   /** Server result lines, reworded for the lens without changing what they say. */
   resultLine: (line: string) =>
     line === 'Invite goes out on review' ? 'Invite goes out when you save.' : line,
+  /** D48 zero-touch toast: "Heard: 4:00 PM agreed | Booked | Tap to undo". */
+  autoHeard: (time: string) => `Heard: ${time} agreed`,
+  autoFooter: hints(['Tap', 'to undo'], ['2x', 'keep']),
+  undoing: 'Undoing...',
+}
+
+/** D48: the contextual-menu switch for zero-touch agreement. */
+export const ZERO = {
+  on: 'Zero-touch on',
+  onDetail: 'Agreed free times book themselves.',
+  off: 'Zero-touch off',
+  offDetail: 'Cards wait for your tap.',
+  footer: hints(['Tap', 'back']),
 }
 
 // ---------- S5 Review ----------

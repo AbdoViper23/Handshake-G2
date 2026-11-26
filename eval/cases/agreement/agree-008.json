@@ -1,0 +1,52 @@
+{
+  "id": "agree-008",
+  "note": "Sarcasm is not agreement",
+  "now": "2026-11-25T15:52:00+04:00",
+  "user": "Karim",
+  "counterpart": "Omar",
+  "card": {
+    "slotLabel": "Tue 3:00 PM",
+    "slotStart": "2026-12-01T15:00:00+04:00",
+    "options": [
+      {
+        "id": "o1",
+        "kind": "book_free",
+        "label": "Free: 4:00 PM",
+        "startAt": "2026-12-01T16:00:00+04:00"
+      },
+      {
+        "id": "o2",
+        "kind": "book_free",
+        "label": "Free: 5:00 PM",
+        "startAt": "2026-12-01T17:00:00+04:00"
+      },
+      {
+        "id": "o3",
+        "kind": "book_anyway",
+        "label": "Book 3:00 anyway + note to Sara",
+        "startAt": "2026-12-01T15:00:00+04:00"
+      },
+      {
+        "id": "o4",
+        "kind": "keep",
+        "label": "Keep Sara, skip",
+        "startAt": null
+      }
+    ]
+  },
+  "transcript": [
+    {
+      "speaker": "S1",
+      "text": "Can you do four on Tuesday?"
+    },
+    {
+      "speaker": "S0",
+      "text": "Oh sure, four, because I love working late."
+    }
+  ],
+  "expected": {
+    "auto_resolve": false,
+    "option_id": null,
+    "start_iso": null
+  }
+}

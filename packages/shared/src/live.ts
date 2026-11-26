@@ -10,6 +10,10 @@ export const LiveClientMsg = z.discriminatedUnion('type', [
   z.object({ type: z.literal('end') }),
   /** Picked from the "Who?" list when the calendar gave no counterpart (docs/03 S2). */
   z.object({ type: z.literal('counterpart'), personId: z.string() }),
+  /** Tap on the zero-touch toast: undo the booking the conversation made (D48). */
+  z.object({ type: z.literal('undo_auto'), cardId: z.string() }),
+  /** Device settings, sent after every connect and on change (D48: zero-touch on/off from the menu). */
+  z.object({ type: z.literal('settings'), zeroTouch: z.boolean() }),
 ])
 export type LiveClientMsg = z.infer<typeof LiveClientMsg>
 
@@ -28,6 +32,20 @@ export const LiveServerMsg = z.discriminatedUnion('type', [
   z.object({ type: z.literal('checking'), text: z.string().max(80).nullable() }),
   z.object({ type: z.literal('card'), card: Card }),
   z.object({ type: z.literal('card_result'), cardId: z.string(), ok: z.boolean(), text: z.string() }),
+  /**
+   * D48: the conversation settled the open card (mutual agreement), so the free slot was booked with no gesture
+   * (sendUpdates none, invites only on Review save). `heard` is the agreed time ("4:00 PM"); a tap within
+   * `undoMs` sends undo_auto.
+   */
+  z.object({
+    type: z.literal('auto_resolved'),
+    cardId: z.string(),
+    heard: z.string().max(40),
+    text: z.string(),
+    undoMs: z.number().int().positive(),
+  }),
+  /** Answer to undo_auto: ok means the event is gone and nothing else changed; the card is sent again. */
+  z.object({ type: z.literal('auto_undone'), cardId: z.string(), ok: z.boolean(), text: z.string() }),
   z.object({
     type: z.literal('review'),
     sessionId: z.string(),

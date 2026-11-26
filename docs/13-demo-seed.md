@@ -81,15 +81,17 @@ Used by `FakeStt` (demo mode without `DEEPGRAM_API_KEY`) and by the e2e test. `F
 | 1 | Omar | S0 | "Can we follow up next week, Tuesday at three?" |
 | 2 | Karim | S1 | "Tuesday at three works for me." |
 | 3 | Karim | S1 | "Actually four is better, let's do four." |
-| 4 | Karim | S1 | "I'll send you the deck by Thursday." |
-| 5 | Omar | S0 | "Great, and I'll introduce you to Sara from our ops team." |
+| 4 | Omar | S0 | "Four works for me." |
+| 5 | Karim | S1 | "I'll send you the deck by Thursday." |
+| 6 | Omar | S0 | "Great, and I'll introduce you to Sara from our ops team." |
 
 Expected results (the e2e test asserts these):
-1. After utterance 1 or 2: one ConflictCard for next Tuesday 15:00. Busy line: `Busy: Sara - Acme sync 2:30-3:30`. Options in order: `Free: 4:00 PM`, `Free: 5:00 PM`, `Book 3:00 anyway + note to Sara`, `Keep Sara, skip`. Cursor on `Free: 4:00 PM`. Only one card, because of the same-slot dedupe.
-2. The test taps `Free: 4:00 PM`: a 30-minute event with Omar is created at next Tuesday 16:00 with `sendUpdates: 'none'`.
-3. Utterance 3: no new card, because a meeting at 16:00 is already booked in this session.
-4. Utterance 4: commitment `user_owes`, `send` / `deck`, due this coming Thursday.
-5. Utterance 5: commitment `counterpart_owes`, `introduce` / `intro to Sara`, no due date.
+1. After utterance 1 or 2: one ConflictCard for next Tuesday 15:00. Busy line: `Busy: Sara - Acme sync 2:30-3:30`. Options in order: `Free: 4:00 PM`, `Free: 5:00 PM`, `Book 3:00 anyway + note to Sara`, `Keep Sara, skip`. Cursor on `Free: 4:00 PM`. Only one card, because of the same-slot dedupe. Utterance 2 is a mutual agreement on 3:00 itself, which is "Book anyway": never automatic (D48).
+2. Utterance 3: one-sided (Karim only). No new card, nothing booked; the card waits.
+3. Utterance 4: Omar accepts, so the agreement is mutual (FakeClaude: `agreement_type: "mutual"`, `resolves_card_option_id` = the `Free: 4:00 PM` option, confidence 0.9). Zero-touch books a 30-minute event with Omar at next Tuesday 16:00 with `sendUpdates: 'none'`, no gesture, and the lens shows `Heard: 4:00 PM agreed | Booked | Tap to undo` for 6 s (D48).
+4. The e2e test taps the toast: the event is deleted, nothing else changed, and the same card comes back. It then taps `Free: 4:00 PM`, which books 16:00 the usual way. (Without the undo, step 3 alone books it.)
+5. Utterance 5: commitment `user_owes`, `send` / `deck`, due this coming Thursday.
+6. Utterance 6: commitment `counterpart_owes`, `introduce` / `intro to Sara`, no due date.
 6. End session: Review shows 3 items, all checked: `Meet Tue 4:00 PM (send invite)`, `You owe: deck by Thu`, `Omar owes: intro to Sara`.
 
 ## Demo-only endpoints

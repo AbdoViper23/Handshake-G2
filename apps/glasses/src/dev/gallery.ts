@@ -5,7 +5,7 @@ import type { Env } from '../env.ts'
 import { normalize } from '../input.ts'
 import { LiveController } from '../live-controller.ts'
 import { Cursor, type Screen } from '../screens/base.ts'
-import { CardScreen } from '../screens/card.ts'
+import { AutoBookedScreen, CardScreen } from '../screens/card.ts'
 import { CloseScreen, ReceiptScreen, UndoScreen } from '../screens/close.ts'
 import { HomeScreen } from '../screens/home.ts'
 import { LiveScreen } from '../screens/live.ts'
@@ -15,7 +15,7 @@ import { PersonScreen } from '../screens/person.ts'
 import { ReviewScreen } from '../screens/review.ts'
 import { AskScreen } from '../screens/ask.ts'
 import { OnboardingScreen } from '../screens/onboarding.ts'
-import { CARD, KEPT, LIVE, MODE, PAIR, REVIEW, STATUS } from '../ui/copy.ts'
+import { CARD, KEPT, LIVE, MODE, PAIR, REVIEW, STATUS, ZERO } from '../ui/copy.ts'
 import { StatusScreen, ToastScreen, WakeScreen } from '../screens/status.ts'
 import { buildPage } from '../ui/layout.ts'
 import { menuFor } from '../ui/menu.ts'
@@ -82,6 +82,14 @@ const undo = (patch: Record<string, unknown>) => (app: App, env: GalleryEnv) =>
   set(new UndoScreen(app, F.deck, F.draft, new CloseScreen(app, F.deck)), { startedAt: env.t, ...patch })
 const onboarding = (cardIndex: number) => (app: App) => set(new OnboardingScreen(app), { card: cardIndex })
 const tail = "Great, and I'll introduce you to Sara from our ops team."
+
+const AUTO = {
+  type: 'auto_resolved' as const,
+  cardId: 'c1',
+  heard: '4:00 PM',
+  text: 'Booked Tue 4:00 PM with Omar\nInvite goes out on review',
+  undoMs: 6000,
+}
 
 export const GALLERY: GalleryState[] = [
   // S0 PAIR and first run
@@ -230,6 +238,35 @@ export const GALLERY: GalleryState[] = [
       )
     ),
   },
+  // D48 zero-touch: the conversation agreed, it booked itself, 6 s to undo
+  {
+    name: 'auto-booked',
+    make: (app, env) => (live(app, env), new AutoBookedScreen(app, AUTO)),
+  },
+  {
+    name: 'auto-booked-undoing',
+    make: (app, env) => (live(app, env), set(new AutoBookedScreen(app, AUTO), { undoing: true })),
+  },
+  {
+    name: 'auto-booked-long',
+    make: (app, env) => (
+      live(app, env, {}, F.longPerson),
+      new AutoBookedScreen(app, {
+        ...AUTO,
+        heard: '12:30 PM',
+        text: 'Booked Wed 12:30 PM with Maximilian\nInvite goes out on review',
+      })
+    ),
+  },
+  {
+    name: 'auto-undo-failed',
+    make: (app, env) => (
+      live(app, env),
+      new ToastScreen(app, [MODE.notDone, 'REC 02:14'], ['Could not reach calendar. Still booked.'], () => {}, 2500, CARD.toastFooter)
+    ),
+  },
+  { name: 'zero-touch-on', make: app => new ToastScreen(app, [MODE.settings], [ZERO.on, ZERO.onDetail], () => {}, 2500, ZERO.footer) },
+  { name: 'zero-touch-off', make: app => new ToastScreen(app, [MODE.settings], [ZERO.off, ZERO.offDetail], () => {}, 2500, ZERO.footer) },
   {
     name: 'kept-toast',
     make: (app, env) => (

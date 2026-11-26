@@ -52,6 +52,7 @@ M3. **Live Conflict Check** (the headline feature)
 - M3 includes only this minimal queued draft. The fuller reschedule assistant with suggested slots stays C1.
 - Booking creates the Calendar event (with the counterpart as attendee if their email is known). Invitations are sent only after the user confirms on the review screen (see M5). Default: event created without sending invites; invites go out on explicit confirm.
 - Target latency from end of utterance to card: under 3 seconds.
+- **Zero-touch agreement ("the conversation is the interface", D48).** While a conflict or free-slot card is showing, a mutual agreement in the next utterances settles it with no gesture: one speaker proposes and the other accepts ("how about 4?" / "4 works"), or a joint "let's do 4" that the other confirms. It books an offered free slot, or a new agreed time only if the calendar shows it free, exactly like the tap path (`sendUpdates: 'none'`, invites only on Review save). It never auto-resolves "Book anyway", keep/skip or anything that sends email; one-sided statements, hesitation ("maybe 4, let me check") and sarcasm wait for a tap. A 6-second toast `Heard: 4:00 PM agreed | Booked | Tap to undo`; a tap deletes the event with no other effect and shows the card again. `ZERO_TOUCH=on|off` (default on) on the server and a contextual-menu switch on the glasses.
 
 M4. **Promise capture**
 - Commitments are extracted in both directions: `user_owes` and `counterpart_owes`, with action, object, due date (resolved to ISO when possible), confidence and the source quote.
@@ -110,8 +111,8 @@ C3. Attach the Drive file bytes instead of a link (needs `drive.readonly`).
 2. Karim opens Handshake, taps Listen. Header: `REC 00:05 | Omar (Acme)`.
 3. Omar: "Can we follow up next week, Tuesday at three?" Karim: "Tuesday at three works for me." (Scripted dialogue: docs/13.)
 4. Within 3 seconds the lens shows `CONFLICT | Tue 3:00 PM` / `Busy: Sara - Acme sync 2:30-3:30` and the options `Free: 4:00 PM` (highlighted), `Free: 5:00 PM`, `Book 3:00 anyway + note to Sara`, `Keep Sara, skip`.
-5. Karim sees `Free: 4:00 PM` already highlighted, says to Omar "Actually four is better, let's do four.", and taps.
-6. Card: `Booked Tue 4:00 PM with Omar (invite on review)`.
+5. Karim sees `Free: 4:00 PM` already highlighted and says to Omar "Actually four is better, let's do four." Omar: "Four works for me."
+6. Zero-touch (D48): that mutual agreement books 4:00 PM with no gesture. The lens shows `Heard: 4:00 PM agreed | Booked | Tap to undo` for 6 s; no invite goes out until Review. (With zero-touch off, or before Omar agrees, Karim taps the highlighted option instead.)
 
 ### Flow B - Promise capture and review
 1. During the same talk Karim says "I'll send you the deck by Thursday." Omar says "Great, and I'll introduce you to Sara from our ops team."

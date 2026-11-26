@@ -93,6 +93,7 @@ export class LiveController {
         this.retry = 0
         this.status = null
         if (m.counterpart) this.counterpart = m.counterpart
+        this.sendSettings()
         break
       case 'transcript':
         this.tail = m.text
@@ -109,6 +110,12 @@ export class LiveController {
         this.checking = null
         void this.showCard(m.card)
         return
+      case 'auto_resolved':
+        this.checking = null
+        void this.showAutoBooked(m)
+        return
+      case 'auto_undone':
+        break
       case 'review':
         void this.finish(m)
         return
@@ -152,6 +159,24 @@ export class LiveController {
     const screen = new CardScreen(this.app, card)
     if (top && top.name !== 'live') this.app.replace(top, screen)
     else this.app.push(screen)
+  }
+
+  /** D48: the conversation settled the card. Replace the card (or whatever sits on top) with the undo toast. */
+  private async showAutoBooked(m: Extract<LiveServerMsg, { type: 'auto_resolved' }>): Promise<void> {
+    const { AutoBookedScreen } = await import('./screens/card.ts')
+    const top = this.app.top()
+    const screen = new AutoBookedScreen(this.app, m)
+    if (top && top.name !== 'live') this.app.replace(top, screen)
+    else this.app.push(screen)
+  }
+
+  undoAuto(cardId: string): void {
+    this.client?.send({ type: 'undo_auto', cardId })
+  }
+
+  /** Device settings after every (re)connect and on change from the menu. */
+  sendSettings(): void {
+    this.client?.send({ type: 'settings', zeroTouch: this.app.zeroTouch })
   }
 
   sendAction(cardId: string, optionId: string): void {

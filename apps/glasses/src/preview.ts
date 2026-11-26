@@ -105,11 +105,10 @@ export const GUIDE: Step[] = [
     until: 'clashes with Sara',
   },
   {
-    say: 'Tap to book Omar at 4:00 PM',
-    why: 'You are busy with Sara at 3:00. One tap books a free slot. No invite goes out yet.',
-    caption: 'You: "Tuesday at three works for me."',
-    gesture: 'tap',
-    until: 'BOOKED',
+    say: 'Listen: you both settle on four',
+    why: 'Zero-touch: you are busy with Sara at 3:00, and when you both agree on a free time it books itself. No invite goes out yet, and a tap within 6 s undoes it.',
+    caption: 'You: "Actually four is better, let\'s do four."  Omar: "Four works for me."',
+    until: 'Heard: 4:00 PM agreed',
   },
   {
     say: 'Keep talking: promises are caught both ways',

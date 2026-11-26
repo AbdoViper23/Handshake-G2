@@ -16,6 +16,14 @@ export interface ConversationContext {
   lines: Line[]
   /** "dictated": a Quick Note, the user summarizing a conversation that already happened. */
   mode: 'live' | 'dictated'
+  /** The card on the lens right now, if any (D48): its offered options, so the model can say which one was agreed. */
+  card?: OpenCard | null
+}
+
+export interface OpenCard {
+  /** The time first heard, e.g. "Tue 3:00 PM". */
+  slotLabel: string
+  options: { id: string; kind: string; label: string; startIso: string | null }[]
 }
 
 function header(c: ConversationContext): string {
@@ -53,8 +61,20 @@ Rules:
 ${SAFETY}`
 
 export function schedulingUser(c: ConversationContext): string {
-  return `${header(c)}\n\nReport the meeting being set in the latest lines, if any.`
+  const card = c.card
+    ? `\n\nOPEN CARD (shown to the USER for ${c.card.slotLabel}): ${JSON.stringify(c.card.options.map(o => ({ id: o.id, kind: o.kind, label: o.label, start: o.startIso })))}`
+    : '\n\nOPEN CARD: none'
+  return `${header(c)}${card}\n\nReport the meeting being set in the latest lines, if any, and whether it settles the open card.`
 }
+
+/** Live scheduling with zero-touch agreement (D48): the base rules plus how to report agreement on the open card. */
+export const SCHEDULING_LIVE_SYSTEM = `${SCHEDULING_SYSTEM}
+Agreement on the open card:
+- agreement_type "mutual" only when BOTH speakers agree on the same time in the latest lines: one speaker proposes ("how about four?", "let's do four") and the OTHER speaker accepts ("four works", "yes, four is fine"). Speaker labels tell you who is who; the same speaker agreeing with themselves is "one_sided".
+- "one_sided": a proposal or a joint-sounding statement ("let's do four") that the other person has not confirmed yet.
+- "none": no agreement, hesitation or hedging ("maybe four, let me check", "I think four could work, not sure"), sarcasm ("oh sure, four, because I love working late"), a rejection, or a later change of mind that cancels the agreement.
+- resolves_card_option_id: the id of the OPEN CARD option whose time they agreed on, else null. Never pick a "book_anyway", "keep" or "skip" option for a time agreement. When they agree on a time the card does not offer, keep it null and give the time in start_iso.
+- Set confidence for the agreement itself: at least 0.8 only when the acceptance is explicit and unhedged.`
 
 export const COMMITMENTS_SYSTEM = `You extract commitments (promises) made in a conversation, in both directions.
 - A commitment is a first-person promise to do something for the other person, or a clear agreement that one side will deliver something: "I'll send", "I will intro you", "let me get back to you by Friday", "you'll share the numbers?" "yes I will".

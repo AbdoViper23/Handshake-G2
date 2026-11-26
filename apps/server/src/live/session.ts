@@ -12,6 +12,8 @@ export interface SessionPipeline {
   onUtteranceEnd(s: LiveSession): Promise<void>
   onAction(s: LiveSession, cardId: string, optionId: string): Promise<{ ok: boolean; text: string }>
   onDismiss(s: LiveSession, cardId: string): void
+  /** Tap on the zero-touch toast (D48): delete the event the agreement booked and show the card again. */
+  onUndoAuto(s: LiveSession, cardId: string): Promise<{ ok: boolean; text: string }>
   onCounterpart(s: LiveSession, person: PersonRow): Promise<void>
   /** Final pass on End session: returns the Review items (persisted by the caller). */
   onEnd(s: LiveSession): Promise<ReviewItem[]>
@@ -32,6 +34,8 @@ export class LiveSession {
   ended = false
   reviewItems: ReviewItem[] | null = null
   counts = { meetings: 0, promises: 0 }
+  /** Device setting (D48): zero-touch agreement on/off, from the glasses menu. On until the device says otherwise. */
+  zeroTouch = true
   /** Last time speakerRole said "self"/"other" for incoming frames (hint only, D22). */
   roleHint: 'self' | 'other' | undefined
   private stt: SttStream | null = null

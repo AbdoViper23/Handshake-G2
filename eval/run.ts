@@ -4,12 +4,12 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { ReportCommitments, ReportScheduling, type CommitmentItem } from '@handshake/shared'
+import { ReportCommitments, ReportScheduling, ReportSchedulingLive, type CardOption, type CommitmentItem } from '@handshake/shared'
 import { ClaudeClient } from '../apps/server/src/ai/claude.ts'
 import { FakeClaude } from '../apps/server/src/ai/fake.ts'
 import { TIMEOUTS, type LlmClient } from '../apps/server/src/ai/llm.ts'
-import { COMMITMENTS_SYSTEM, SCHEDULING_SYSTEM, commitmentsUser, schedulingUser, type ConversationContext } from '../apps/server/src/ai/prompts.ts'
-import { mergeCommitment, quoteInTranscript, SCHEDULING_THRESHOLD } from '../apps/server/src/live/pipeline.ts'
+import { COMMITMENTS_SYSTEM, SCHEDULING_LIVE_SYSTEM, SCHEDULING_SYSTEM, commitmentsUser, schedulingUser, type ConversationContext } from '../apps/server/src/ai/prompts.ts'
+import { agreedOption, mergeCommitment, quoteInTranscript, SCHEDULING_THRESHOLD } from '../apps/server/src/live/pipeline.ts'
 import { parseIsoInTz, zonedParts } from '../apps/server/src/lib/time.ts'
 import { matchItems, percentile, ratio, tzForOffset, type PredItem } from './metrics.ts'
 
@@ -26,6 +26,23 @@ const Case = z.object({
   }),
 })
 type Case = z.infer<typeof Case>
+
+/** D48 zero-touch: transcript while a card is open; does the latest line settle it with no gesture? */
+const AgreementCase = z.object({
+  id: z.string(),
+  note: z.string(),
+  now: z.string(),
+  user: z.string(),
+  counterpart: z.string(),
+  card: z.object({
+    slotLabel: z.string(),
+    slotStart: z.string(),
+    options: z.array(z.object({ id: z.string(), kind: z.enum(['book_free', 'book_anyway', 'keep', 'book', 'skip']), label: z.string(), startAt: z.string().nullable() })),
+  }),
+  transcript: z.array(z.object({ speaker: z.string(), text: z.string() })).min(1),
+  expected: z.object({ auto_resolve: z.boolean(), option_id: z.string().nullable().optional(), start_iso: z.string().nullable().optional() }),
+})
+type AgreementCase = z.infer<typeof AgreementCase>
 
 const root = join(import.meta.dirname, 'cases')
 function load(dir: string): Case[] {
@@ -68,6 +85,10 @@ async function timed<T>(fn: () => Promise<T>): Promise<{ v: T | null; ms: number
 }
 
 const schedCases = load('scheduling')
+const agreementCases: AgreementCase[] = readdirSync(join(root, 'agreement'))
+  .filter(f => f.endsWith('.json'))
+  .sort()
+  .map(f => AgreementCase.parse(JSON.parse(readFileSync(join(root, 'agreement', f), 'utf8'))))
 const commitCases = load('commitments')
 const failures: { id: string; what: string }[] = []
 
@@ -109,6 +130,38 @@ for (const c of schedCases) {
     failures.push({ id: c.id, what: `missed: got ${pred ? `${pred.status} conf ${pred.confidence}` : r.error ?? 'no result'} (expected ${exp.status})` })
   } else if (predStatus !== exp.status) {
     failures.push({ id: c.id, what: `status ${predStatus} != ${exp.status}` })
+  }
+}
+
+// ---- zero-touch agreement (D48): auto-resolve precision matters most (a wrong booking without a gesture) ----
+let atp = 0
+let afp = 0
+let afn = 0
+for (const c of agreementCases) {
+  const base = ctxFor({ ...c, expected: { scheduling: { status: 'none', start_iso: null }, commitments: [] } })
+  const options = c.card.options as CardOption[]
+  const ctx: ConversationContext = { ...base, card: { slotLabel: c.card.slotLabel, options: options.map(o => ({ id: o.id, kind: o.kind, label: o.label, startIso: o.startAt })) } }
+  const r = await timed(() =>
+    llm.generate({ task: 'scheduling', tier: 'fast', system: SCHEDULING_LIVE_SYSTEM, user: schedulingUser(ctx), schema: ReportSchedulingLive, context: ctx, maxTokens: 600, timeoutMs: TIMEOUTS.fast }),
+  )
+  const pred = r.v && quoteInTranscript(r.v.quote, ctx.lines) ? agreedOption(r.v, options, new Date(c.card.slotStart), ctx.tz, ctx.now) : null
+  const exp = c.expected
+  if (pred && exp.auto_resolve) {
+    // The right booking: the same offered option, or (new time) the same start.
+    const predStart = pred.kind === 'option' ? pred.opt.startAt : pred.slot.toISOString()
+    const same = exp.option_id ? pred.kind === 'option' && pred.opt.id === exp.option_id : Boolean(exp.start_iso && predStart && Date.parse(predStart) === Date.parse(exp.start_iso))
+    if (same) atp++
+    else {
+      afp++
+      afn++
+      failures.push({ id: c.id, what: `auto-resolved to the wrong slot (${pred.kind === 'option' ? pred.opt.id : predStart})` })
+    }
+  } else if (pred) {
+    afp++
+    failures.push({ id: c.id, what: `auto-resolved but should wait for a tap (${r.v?.agreement_type} conf ${r.v?.confidence})` })
+  } else if (exp.auto_resolve) {
+    afn++
+    failures.push({ id: c.id, what: `missed agreement: got ${r.v ? `${r.v.agreement_type} conf ${r.v.confidence}` : r.error ?? 'no result'}` })
   }
 }
 
@@ -159,7 +212,7 @@ const results = {
   runAt: new Date().toISOString(),
   provider,
   liveClaude: Boolean(key),
-  cases: { scheduling: schedCases.length, commitments: commitCases.length },
+  cases: { scheduling: schedCases.length, commitments: commitCases.length, agreement: agreementCases.length },
   scheduling: {
     precision: ratio(tp, tp + fp),
     recall: ratio(tp, tp + fn),
@@ -168,6 +221,15 @@ const results = {
     tp,
     fp,
     fn,
+  },
+  autoResolve: {
+    precision: ratio(atp, atp + afp),
+    recall: ratio(atp, atp + afn),
+    tp: atp,
+    fp: afp,
+    fn: afn,
+    /** Real numbers need a live model run; FakeClaude only checks the harness (D48). */
+    status: key ? 'measured' : 'pending (FakeClaude harness check only)',
   },
   commitments: {
     precision: ratio(matchedFull, predCount),
@@ -182,7 +244,7 @@ const results = {
     commitmentsCall: { p50: percentile(commitLatency, 50), p90: percentile(commitLatency, 90) },
     note: 'Claude call latency only. End-of-utterance-to-card latency comes from live session logs ("scheduling card" totalMs).',
   },
-  targets: { schedulingPrecision: 0.9, schedulingRecall: 0.8, commitmentPrecision: 0.85, commitmentRecall: 0.85, directionAccuracy: 0.9 },
+  targets: { autoResolvePrecision: 0.95, autoResolveRecall: 0.7, schedulingPrecision: 0.9, schedulingRecall: 0.8, commitmentPrecision: 0.85, commitmentRecall: 0.85, directionAccuracy: 0.9 },
   failures,
 }
 writeFileSync(join(import.meta.dirname, 'results.json'), `${JSON.stringify(results, null, 2)}\n`)
@@ -194,6 +256,9 @@ console.log('|---|---|---|')
 console.log(`| Scheduling precision (${schedCases.length} cases) | ${f(results.scheduling.precision)} | >= 0.90 |`)
 console.log(`| Scheduling recall | ${f(results.scheduling.recall)} | >= 0.80 |`)
 console.log(`| Start time exact match | ${f(results.scheduling.startExactMatch)} | - |`)
+const pend = key ? '' : ' (pending)'
+console.log(`| Auto-resolve precision (${agreementCases.length} cases)${pend} | ${f(results.autoResolve.precision)} | >= 0.95 |`)
+console.log(`| Auto-resolve recall${pend} | ${f(results.autoResolve.recall)} | >= 0.70 |`)
 console.log(`| Commitment precision (${commitCases.length + schedCases.length} cases) | ${f(results.commitments.precision)} | >= 0.85 |`)
 console.log(`| Commitment recall | ${f(results.commitments.recall)} | >= 0.85 |`)
 console.log(`| Direction accuracy | ${f(results.commitments.directionAccuracy)} | >= 0.90 |`)

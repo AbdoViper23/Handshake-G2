@@ -52,6 +52,7 @@ export function stubPipeline(): import('../src/live/session.ts').SessionPipeline
     onUtteranceEnd: async () => {},
     onAction: async () => ({ ok: false, text: 'x' }),
     onDismiss: () => {},
+    onUndoAuto: async () => ({ ok: false, text: 'x' }),
     onCounterpart: async () => {},
     onEnd: async () => [],
   }

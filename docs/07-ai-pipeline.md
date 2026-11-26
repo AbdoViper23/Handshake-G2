@@ -49,6 +49,21 @@ Decision rule (server):
 - Conflict card options and default highlight: docs/03 S3 (cursor starts on the first free alternative, D14). Free alternatives: canonical rule in docs/06 (D20).
 - Conflict -> ConflictCard. Free -> SlotOkCard (only for `agreed`; for `proposed` free slots stay silent and go to Review).
 
+### 1b. Zero-touch agreement (D48)
+
+While an S3/S4 card is open, the live call uses `report_scheduling_live` = `report_scheduling` plus two required fields, and the prompt lists the OPEN CARD options (`id`, `kind`, `label`, `start`). A card being open also lets a line with an agreement cue ("works", "fine", "yes", a bare number) reach the model even when chrono-node finds no date ("Four works for me.").
+```json
+{
+  "resolves_card_option_id": { "type": ["string", "null"], "description": "id of the OPEN CARD option both people agreed on; null when none or no card is open" },
+  "agreement_type": { "type": "string", "enum": ["mutual", "one_sided", "none"] }
+}
+```
+Prompt rules (`SCHEDULING_LIVE_SYSTEM`): `mutual` only when one speaker proposes and the OTHER accepts, or a joint "let's do X" the other confirms; the same speaker agreeing with themselves is `one_sided`; hesitation ("maybe four, let me check"), sarcasm, rejection or a later change of mind is `none`. Never pick `book_anyway`, `keep` or `skip` for a time agreement; a time the card does not offer stays null with the time in `start_iso`.
+
+Decision rule (server, `agreedOption()` in `live/pipeline.ts`, also used by `eval/run.ts`): `agreement_type == "mutual"`, `confidence >= 0.8`, the quote is in the transcript, zero-touch on (server `ZERO_TOUCH` and the device setting), and the card has not been undone before. Then: an offered `book_free`/`book` option (by id or by time) is booked; a new time is booked only if the calendar shows it free; the card's own busy time, `book_anyway`, `keep` and `skip` never resolve automatically. Booking is the tap path (`sendUpdates: 'none'`, invites on Review save). The server sends `auto_resolved` (`heard`, `text`, `undoMs: 6000`); `undo_auto` within 6 s (+10 s network grace) deletes the event, drops the meeting and re-sends the card.
+
+Eval: `eval/cases/agreement/` (10 cases: mutual positives, a new free time, one-sided, same-speaker, hesitation, sarcasm, changed mind, the busy time). `pnpm eval` reports auto-resolve precision (target >= 0.95: a wrong booking without a gesture is the costly error) and recall (>= 0.70). Real numbers are pending a live model run; FakeClaude numbers only check the harness.
+
 ## 2. Commitment detector (live, fast model)
 
 Trigger: on `UtteranceEnd` or every 3 final utterances, debounced 2 s. Context: last 12 utterances plus already-captured items (to avoid duplicates).

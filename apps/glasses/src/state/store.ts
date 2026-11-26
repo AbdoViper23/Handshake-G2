@@ -10,6 +10,7 @@ const K = {
   pendingReview: 'hs.pendingReview',
   onboarded: 'hs.onboarded',
   seenKept: 'hs.seenKept',
+  zeroTouch: 'hs.zeroTouch',
 } as const
 
 export interface Persisted {
@@ -22,13 +23,15 @@ export interface Persisted {
   onboarded: boolean
   /** Promise ids whose Kept toast was shown already (D47). */
   seenKept: string[]
+  /** D48 zero-touch agreement; on unless turned off from the menu. */
+  zeroTouch: boolean
 }
 
 export class Store {
   constructor(private readonly bridge: Bridge) {}
 
   async load(): Promise<Persisted> {
-    const [token, demo, lastHome, liveSession, pendingReview, onboarded, seenKept] = await Promise.all([
+    const [token, demo, lastHome, liveSession, pendingReview, onboarded, seenKept, zeroTouch] = await Promise.all([
       this.bridge.getItem(K.token),
       this.bridge.getItem(K.demo),
       this.bridge.getItem(K.lastHome),
@@ -36,6 +39,7 @@ export class Store {
       this.bridge.getItem(K.pendingReview),
       this.bridge.getItem(K.onboarded),
       this.bridge.getItem(K.seenKept),
+      this.bridge.getItem(K.zeroTouch),
     ])
     let seen: string[]
     try {
@@ -58,6 +62,7 @@ export class Store {
       pendingReview: pendingReview || null,
       onboarded: onboarded === '1',
       seenKept: seen,
+      zeroTouch: zeroTouch !== '0',
     }
   }
 
@@ -67,5 +72,6 @@ export class Store {
   setLiveSession = (id: string | null) => this.bridge.setItem(K.liveSession, id ?? '')
   setPendingReview = (id: string | null) => this.bridge.setItem(K.pendingReview, id ?? '')
   setOnboarded = (v: boolean) => this.bridge.setItem(K.onboarded, v ? '1' : '')
+  setZeroTouch = (on: boolean) => this.bridge.setItem(K.zeroTouch, on ? '' : '0')
   setSeenKept = (ids: string[]) => this.bridge.setItem(K.seenKept, JSON.stringify(ids.slice(-50)))
 }
