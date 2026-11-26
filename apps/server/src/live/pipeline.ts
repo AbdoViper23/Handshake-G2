@@ -24,10 +24,12 @@ import {
 import type { Utterance } from '../stt/types.ts'
 import { extractReview, type LiveHints } from './extraction.ts'
 import { buildConflictCard, buildSlotOkCard, prefilter, sameSlot } from './scheduling.ts'
-import { agreedTimeOnLines } from './agreement-guard.ts'
+import { agreedTimeOnLines, anchorStart, timeOnTable, timesSaid } from './agreement-guard.ts'
 import type { LiveSession, SessionLog, SessionPipeline } from './session.ts'
 
 export const SCHEDULING_THRESHOLD = 0.75 // docs/07 decision rule
+/** D54: when the transcript names both a day and a time, the model's proposed/agreed needs only this much. */
+export const SPOKEN_THRESHOLD = 0.6
 const DEDUPE_WINDOW_MS = 5 * 60_000
 const DAY_CACHE_MS = 60_000
 const CONTEXT_SCHEDULING = 8
@@ -211,16 +213,29 @@ export class Pipeline implements SessionPipeline {
     }
     const tLlm = Date.now()
     if (r && open && (await this.tryAutoResolve(s, open, r, t0))) return
-    if (
-      !r ||
-      (r.status !== 'proposed' && r.status !== 'agreed') ||
-      r.confidence < SCHEDULING_THRESHOLD ||
-      !r.start_iso
-    )
-      return
-    if (!quoteInTranscript(r.quote, s.utterances)) return
-    const slot = parseIsoInTz(r.start_iso, this.tz)
-    if (!slot || slot <= now) return
+    // Why no card, without transcript text (CLAUDE.md logging rule): status, confidence and checks only.
+    const skip = (reason: string) =>
+      this.d.log.info({ sessionId: s.id, reason, status: r?.status ?? null, confidence: r?.confidence ?? null, hasStart: Boolean(r?.start_iso), reportedPast: r?.start_iso ? (parseIsoInTz(r.start_iso, this.tz)?.getTime() ?? 0) <= now.getTime() : null }, 'scheduling: no card')
+    if (!r) return skip('no result')
+    if (r.status !== 'proposed' && r.status !== 'agreed') return skip('status')
+    // Two keys (D54): when the conversation itself names a day and a time (deterministic), the model's yes needs less
+    // confidence; a free model often says "proposed" at 0.6-0.7 for "Can we do Tuesday at three?".
+    const spoken = s.utterances.slice(-4)
+    const spokenEvidence = spoken.some(u => prefilter(u.text, now, this.tz).day) && spoken.some(u => timesSaid(u.text).length > 0)
+    if (r.confidence < (spokenEvidence ? SPOKEN_THRESHOLD : SCHEDULING_THRESHOLD)) return skip('confidence')
+    if (!r.start_iso) return skip('no start')
+    if (!quoteInTranscript(r.quote, s.utterances)) return skip('quote not in transcript')
+    // A meeting card needs a time of day on the table now (D54): the latest line names one (or a part of the day),
+    // or accepts one named just before. "I'll send you the deck by Thursday" is a deadline, not a meeting.
+    if (!timeOnTable(s.utterances)) return skip('no time of day said')
+    const reported = parseIsoInTz(r.start_iso, this.tz)
+    // D54: day and time as spoken (a free model's date and am/pm are not trusted).
+    // A free model may put "next Tuesday" in the past. When a day was spoken, the spoken day decides (a meeting that
+    // already happened, "last Tuesday", still resolves to the past and gets no card); with no spoken day, a past
+    // start from the model stays a "no".
+    const spokenDay = s.utterances.slice(-4).some(u => prefilter(u.text, now, this.tz).day)
+    const slot = reported && (reported > now || spokenDay) ? anchorStart(reported, s.utterances, t => prefilter(t, now, this.tz).day, this.tz, (y, mo, d, h, mi) => zonedTime(y, mo, d, h, mi, this.tz)) : null
+    if (!slot || slot <= now) return skip('start not in the future')
     // The open card already offers this time: no second card on top of it (it waits for agreement or a tap).
     if (open && (sameSlot(open.slot, slot) || open.card.options.some(o => o.startAt && sameSlot(new Date(o.startAt), slot)))) return
     if (this.isDuplicate(slot)) return

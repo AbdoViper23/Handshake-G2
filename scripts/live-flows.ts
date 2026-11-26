@@ -7,6 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { App } from '../apps/glasses/src/app.ts'
 import { MockBridge } from '../apps/glasses/src/bridge/mock.ts'
 import type { Env } from '../apps/glasses/src/env.ts'
+import { DEMO_SCRIPT } from '../apps/server/src/demo/constants.ts'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
 const BASE = `http://127.0.0.1:${process.env.PORT ?? 8787}`
@@ -47,13 +48,22 @@ async function until(fn: () => boolean, what: string, ms = 20_000): Promise<numb
   }
   return Date.now() - t0
 }
-/** Sends one scripted line's worth of audio; returns the time the last frame (the end of the utterance) went out. */
+let lineNo = 0
+/**
+ * Sends audio until the server has transcribed the next scripted line (its final text is on the lens), so frames lost
+ * while the socket connects cannot cut a line short. Returns when that happened: the end of the utterance.
+ */
 async function speakLine(): Promise<number> {
-  for (let i = 0; i < FRAMES_PER_LINE; i++) {
+  const words = DEMO_SCRIPT[lineNo++]!.text.split(' ')
+  const tail = words.slice(-3).join(' ')
+  const t0 = Date.now()
+  for (let i = 0; Date.now() - t0 < 30_000; i++) {
     bridge.audio(new Uint8Array(FRAME))
-    await sleep(10)
+    await sleep(20)
+    // The live controller keeps the latest transcript even while a card covers the live screen.
+    if (i >= FRAMES_PER_LINE - 1 && (app.live?.tail ?? '').includes(tail)) return Date.now()
   }
-  return Date.now()
+  throw new Error(`line ${lineNo} was never transcribed: ${tail}`)
 }
 async function inspect(): Promise<{ events: { summary: string; start: string; attendees: string[] }[]; sent: { subject: string; threadId: string | null; to: string[]; snippet: string; date: string }[] }> {
   const r = await fetch(`${BASE}/v1/dev/inspect`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
@@ -68,17 +78,22 @@ await sleep(1500)
 if (body().includes('Enter code') || hdr().includes('LINK')) {
   const code = /\b\d{3}\s?\d{3}\b/.exec(body())?.[0]
   log(`ACTION: open http://localhost:8787/link, sign in with the demo Google account, and enter the code ${code}`)
-  await until(() => hdr().includes('HANDSHAKE') || hdr().includes('LINKED'), 'pairing claimed at /link', 15 * 60_000)
+  // Linked only when the glasses got a device token (the pair screen's header also says HANDSHAKE).
+  await until(() => Boolean(bridge.storage.get('hs.deviceToken')), 'pairing claimed at /link', 15 * 60_000)
   writeFileSync(TOKEN_FILE, JSON.stringify({ token: bridge.storage.get('hs.deviceToken') }))
   await sleep(3000)
   if (hdr().includes('WELCOME')) bridge.double()
 }
+// ---------- hygiene: no session left open by an earlier run (its live bookings are deleted) ----------
+await fetch(`${BASE}/v1/dev/cleanup`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+let seedTz = 'UTC'
 // ---------- seed:google (D51) and the Drive file the close flow needs ----------
 for (let i = 0; ; i++) {
   const r = await fetch(`${BASE}/v1/dev/seed-google`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
-  const seed = (await r.json()) as { events?: { action: string; summary: string }[]; drive?: { name: string; found: boolean; shared: boolean | null }[]; error?: { message: string } }
+  const seed = (await r.json()) as { tz?: string; events?: { action: string; summary: string }[]; drive?: { name: string; found: boolean; shared: boolean | null }[]; error?: { message: string } }
   if (!r.ok) throw new Error(`seed:google: ${seed.error?.message ?? r.status}`)
-  if (i === 0) log(`seeded: ${seed.events!.map(e => `${e.action} ${e.summary}`).join('; ')}`)
+  seedTz = seed.tz ?? seedTz
+  if (i === 0) log(`seeded in ${seed.tz}: ${seed.events!.map(e => `${e.action} ${e.summary}`).join('; ')}`)
   const deck = seed.drive!.find(f => f.name === 'Acme_deck_v3')
   if (deck?.found && deck.shared) break
   if (i === 0) log('ACTION: in the demo account\'s Google Drive, create a Slides file named Acme_deck_v3 and share it: General access > Anyone with the link > Viewer')
@@ -95,6 +110,7 @@ check('home: the seeded meeting with Omar is now', /Now with Omar/.test(body()),
 const lat: Record<string, number> = {}
 bridge.tap() // Start listening
 await until(() => hdr().includes('REC'), 'live screen')
+await sleep(2500) // the live socket connects and says hello before the first words
 let end = await speakLine() // Omar: "Can we follow up next week, Tuesday at three?"
 await until(() => hdr().includes('CONFLICT'), 'conflict card', 30_000)
 lat.conflictCardMs = Date.now() - end
@@ -113,7 +129,8 @@ try {
   await until(() => body().includes('Heard: 4:00 PM agreed'), 'zero-touch toast', 30_000)
   lat.zeroTouchMs = Date.now() - end
   const ev = await ourEvents()
-  check('zero-touch booked Tue 4:00 PM in the real calendar, no gesture', ev.length === 1 && new Date(ev[0]!.start).getUTCHours() === 12, JSON.stringify(ev))
+  const hourThere = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: seedTz }).format(new Date(ev[0]?.start ?? 0)))
+  check('zero-touch booked Tue 4:00 PM in the real calendar, no gesture', ev.length === 1 && hourThere === 16, JSON.stringify(ev))
   check('zero-touch: no invite yet (attendee still needsAction)', ev.every(e => e.attendees.every(a => a.endsWith('needsAction'))), JSON.stringify(ev[0]?.attendees))
   bridge.tap() // undo
   await until(() => hdr().includes('CONFLICT'), 'card back after undo', 20_000)
@@ -134,6 +151,12 @@ await until(() => hdr().includes('REC') && !hdr().includes('BOOKED'), 'back to l
 await speakLine() // "I'll send you the deck by Thursday."
 await speakLine() // "Great, and I'll introduce you to Sara from our ops team."
 await sleep(6000)
+// Stop only from the live screen: a card on top would take the tap (a stray card is a failed check).
+if (!/^DEMO \| REC/.test(hdr()) || /CONFLICT|FREE/.test(hdr())) {
+  check('no unexpected card after the promises', false, hdr())
+  bridge.double()
+  await sleep(1500)
+}
 bridge.tap() // stop and review
 await until(() => hdr().includes('REVIEW'), 'review', 90_000)
 const rows = bridge.box('body').split('\n')

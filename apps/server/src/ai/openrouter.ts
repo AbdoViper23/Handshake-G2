@@ -28,6 +28,8 @@ export interface OpenRouterOptions {
   fetchImpl?: typeof fetch
   now?: () => number
   baseUrl?: string
+  /** OPENROUTER_TIMEOUT_MS (D54): free models answer in 3 s typically but often take 6-10 s; a late card beats none. */
+  minTimeoutMs?: number
 }
 
 interface ModelInfo {
@@ -107,7 +109,8 @@ export class OpenRouterClient implements LlmClient {
     this.base = (o.baseUrl ?? OPENROUTER_BASE).replace(/\/+$/, '')
   }
 
-  async generate<T, C>(call: LlmCall<T, C>): Promise<T | null> {
+  async generate<T, C>(input: LlmCall<T, C>): Promise<T | null> {
+    const call = { ...input, timeoutMs: Math.max(input.timeoutMs, this.o.minTimeoutMs ?? 0) }
     const started = this.now()
     if (started < this.coolUntil) {
       throw new LlmRateLimited(`openrouter ${call.task}: cooling down`, this.coolUntil - started)

@@ -106,7 +106,8 @@ export class Api {
     this.req('POST', '/v1/demo/inject-email', OkRes, m)
   demoReset = () => this.req('POST', '/v1/demo/reset', OkRes)
   demoReceiptLink = () => this.req('GET', '/v1/demo/receipt-link', DemoReceiptLinkRes)
-  home = () => this.req('GET', '/v1/home', HomeRes)
+  /** Home waits longer: its first call after a quiet period may open Google connections (D54). */
+  home = () => this.req('GET', '/v1/home', HomeRes, undefined, 15_000)
   person = (id: string) => this.req('GET', `/v1/people/${encodeURIComponent(id)}`, PersonRes)
   recentPeople = () => this.req('GET', '/v1/people/recent', RecentPeopleRes)
   startSession = (counterpartHint?: string) =>

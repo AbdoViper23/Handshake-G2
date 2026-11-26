@@ -5,7 +5,7 @@ import { SessionCommitReq, SessionStartReq, type ReviewRes, type SessionCommitRe
 import { commitSession } from '../promises/commit.ts'
 import { counterpartFromCalendar } from '../calendar/service.ts'
 import type { AppContext } from '../context.ts'
-import { people, sessionItems, sessions } from '../db/schema.ts'
+import { people, sessionItems, sessions, type User } from '../db/schema.ts'
 import { loadReview, saveReview } from '../live/persist.ts'
 import { LiveSession } from '../live/session.ts'
 import { AppError, Errors } from '../lib/errors.ts'
@@ -83,10 +83,28 @@ export function sessionRoutes(app: FastifyInstance, ctx: AppContext): void {
     const user = await requireUser(ctx, req)
     const s = await findSession(ctx, user.id, req.params.id)
     if (s.status !== 'live' && s.status !== 'review') throw new AppError('not_discardable', 409, 'Session already saved', 'Already saved.')
-    ctx.live.get(s.id)?.discard()
-    ctx.live.remove(s.id)
-    await ctx.db.delete(sessionItems).where(eq(sessionItems.sessionId, s.id))
-    await ctx.db.update(sessions).set({ status: 'discarded' }).where(eq(sessions.id, s.id))
+    await discardSession(ctx, user, s)
     return { ok: true as const }
   })
+}
+
+/**
+ * Drops an unsaved session. Events booked during it (no invite was ever sent) are deleted too, like dropping the
+ * meeting on Review (D38): discarding never leaves a stray event in the calendar (found in the live run, D54).
+ */
+export async function discardSession(ctx: AppContext, user: User, s: { id: string }): Promise<void> {
+  const ids = new Set<string>()
+  const live = ctx.live.get(s.id)
+  for (const m of (live?.pipeline as { meetings?: { calendarEventId: string | null }[] } | undefined)?.meetings ?? [])
+    if (m.calendarEventId) ids.add(m.calendarEventId)
+  for (const row of await ctx.db.select().from(sessionItems).where(and(eq(sessionItems.sessionId, s.id), eq(sessionItems.decision, 'pending')))) {
+    const it = row.payload as { kind?: string; calendarEventId?: string | null }
+    if (it.kind === 'meeting' && it.calendarEventId) ids.add(it.calendarEventId)
+  }
+  live?.discard()
+  ctx.live.remove(s.id)
+  const cal = ctx.google.forUser(user).calendar
+  for (const id of ids) await cal.deleteEvent(id).catch(() => {})
+  await ctx.db.delete(sessionItems).where(eq(sessionItems.sessionId, s.id))
+  await ctx.db.update(sessions).set({ status: 'discarded' }).where(eq(sessions.id, s.id))
 }

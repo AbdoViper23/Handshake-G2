@@ -250,11 +250,18 @@ export function realWorkspace(auth: OAuth2Client, opts: { rootUrl?: string } = {
 
 /** Factory used by GoogleProvider for linked users: decrypts the refresh token and builds an authed client. */
 export function realWorkspaceFactory(c: GoogleOAuthConfig, encKey: Buffer): (user: User) => GoogleWorkspace {
+  // D54: one client per user (and per stored token), so the access token is refreshed about once an hour instead of
+  // on every request; a relink stores a new encrypted token and gets a new client.
+  const cache = new Map<string, { enc: string; ws: GoogleWorkspace }>()
   return user => {
     if (!user.googleRefreshTokenEnc) throw new GoogleError('auth', 'expired', 'user has no Google link')
+    const hit = cache.get(user.id)
+    if (hit && hit.enc === user.googleRefreshTokenEnc) return hit.ws
     const auth = oauthClient(c)
     auth.setCredentials({ refresh_token: decrypt(user.googleRefreshTokenEnc, encKey) })
-    return realWorkspace(auth)
+    const ws = realWorkspace(auth)
+    cache.set(user.id, { enc: user.googleRefreshTokenEnc, ws })
+    return ws
   }
 }
 

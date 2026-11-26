@@ -40,7 +40,7 @@ class FakeWs {
 /** Flush, plus a beat for the lazy screen imports (card.ts) to resolve. */
 async function settle(): Promise<void> {
   await flush()
-  await new Promise(r => setTimeout(r, 30))
+  await new Promise(r => setTimeout(r, 120))
   await flush()
 }
 

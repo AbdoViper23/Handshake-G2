@@ -10,6 +10,7 @@ const port = Number(process.env.PORT ?? 8787)
 
 interface SeedOut {
   account: string
+  tz: string
   events: { key: string; summary: string; action: string; start: string; removedDuplicates: number }[]
   drive: { name: string; kind: string; sharing: string; found: boolean; shared: boolean | null }[]
 }
@@ -44,7 +45,7 @@ async function inProcess(): Promise<SeedOut> {
 }
 
 const out = (await viaServer()) ?? (await inProcess())
-console.log(`Seeded the calendar of ${out.account} (Asia/Dubai, no invitations sent):`)
+console.log(`Seeded the calendar of ${out.account} in its time zone ${out.tz} (no invitations sent):`)
 for (const e of out.events) console.log(`  ${e.action.padEnd(7)} ${e.summary.padEnd(26)} ${e.start}${e.removedDuplicates ? `  (${e.removedDuplicates} duplicate removed)` : ''}`)
 console.log('\nDrive (our scope is read-only, so create these by hand in the same account):')
 for (const f of out.drive) {

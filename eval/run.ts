@@ -11,8 +11,10 @@ import { BudgetStop, EvalLlm } from './budget.ts'
 import { FakeClaude } from '../apps/server/src/ai/fake.ts'
 import { TIMEOUTS, type LlmClient } from '../apps/server/src/ai/llm.ts'
 import { COMMITMENTS_SYSTEM, SCHEDULING_LIVE_SYSTEM, SCHEDULING_SYSTEM, commitmentsUser, schedulingUser, type ConversationContext } from '../apps/server/src/ai/prompts.ts'
-import { agreedOption, mergeCommitment, quoteInTranscript, SCHEDULING_THRESHOLD } from '../apps/server/src/live/pipeline.ts'
-import { parseIsoInTz, zonedParts } from '../apps/server/src/lib/time.ts'
+import { agreedOption, mergeCommitment, quoteInTranscript, SCHEDULING_THRESHOLD, SPOKEN_THRESHOLD } from '../apps/server/src/live/pipeline.ts'
+import { parseIsoInTz, zonedParts, zonedTime } from '../apps/server/src/lib/time.ts'
+import { anchorStart, timeOnTable, timesSaid } from '../apps/server/src/live/agreement-guard.ts'
+import { prefilter } from '../apps/server/src/live/scheduling.ts'
 import { matchItems, percentile, ratio, tzForOffset, type PredItem } from './metrics.ts'
 
 const Case = z.object({
@@ -158,9 +160,12 @@ for (const c of sets.has('scheduling') ? schedCases : []) {
   if (r.real) schedLatency.push(r.ms)
   const exp = c.expected.scheduling
   const pred = r.v
-  const start = pred ? parseIsoInTz(pred.start_iso, ctx.tz) : null
+  // Same correction as the live pipeline (D54): day and time as spoken, for a start the model put in the future.
+  const reported = pred ? parseIsoInTz(pred.start_iso, ctx.tz) : null
+  const spokenDay = ctx.lines.slice(-4).some(l => prefilter(l.text, ctx.now, ctx.tz).day)
+  const start = reported && (reported > ctx.now || spokenDay) ? anchorStart(reported, ctx.lines, t => prefilter(t, ctx.now, ctx.tz).day, ctx.tz, (y, mo, d, h, mi) => zonedTime(y, mo, d, h, mi, ctx.tz)) : reported
   // Decision rule from docs/07: a card needs proposed/agreed, confidence >= 0.75 and a start time.
-  const predPositive = Boolean(pred && (pred.status === 'proposed' || pred.status === 'agreed') && pred.confidence >= SCHEDULING_THRESHOLD && start)
+  const predPositive = Boolean(pred && timeOnTable(ctx.lines) && (pred.status === 'proposed' || pred.status === 'agreed') && pred.confidence >= (ctx.lines.slice(-4).some(l => prefilter(l.text, ctx.now, ctx.tz).day) && ctx.lines.slice(-4).some(l => timesSaid(l.text).length > 0) ? SPOKEN_THRESHOLD : SCHEDULING_THRESHOLD) && start)
   const expPositive = exp.status === 'proposed' || exp.status === 'agreed'
   const predStatus = predPositive ? pred?.status : pred?.status === 'rejected' ? 'rejected' : 'none'
   if (predStatus === exp.status) statusOk++

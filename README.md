@@ -148,10 +148,14 @@ G2 glasses ──BLE── Even app WebView (apps/glasses: Vite + TS + Even Hub 
 | Zero-touch auto-resolve precision | **1.00** (3 bookings, 0 wrong) | >= 0.90 |
 | Zero-touch auto-resolve recall | **0.75** (3 of 4 agreements) | >= 0.70 |
 | Agreement call latency p50 / p90 | **3.1 s / 6.0 s** (2 of 10 calls hit the 6 s timeout) | - |
-| Scheduling precision / recall, start time | pending: free-tier cap | >= 0.90 / >= 0.80 |
+| Scheduling precision / recall (20 of 30 cases so far) | **0.93 / 0.88** (14 right, 1 wrong card, 2 missed) | >= 0.90 / >= 0.80 |
+| Start time exact match (same 20 cases) | **0.86** | - |
+| Scheduling call latency p50 / p90 | **3.2 s / 5.0 s** | - |
 | Commitment precision / recall, direction | pending: free-tier cap | >= 0.85 / >= 0.85 / >= 0.90 |
 
 How to read these: the agreement set has only 10 cases, and the deterministic check (below) was written while looking at them, so this is not a held-out score. The model alone scored precision 0.33 and recall 0.25 on the same 10 cases: it called one-sided and busy-slot lines "mutual" at 0.95, placed "Tuesday" a day late and read "six" as 6 AM. Zero-touch therefore needs two keys (D50): the model's "mutual" verdict, and a deterministic check that the latest line is a plain acceptance by the other speaker of a time that speaker put on the table. The time comes from the transcript and the day from the card, and a different day named out loud waits for a tap. With that check, zero-touch stays on by default.
+
+Scheduling uses the same two-key idea (D54): the model says whether a meeting is being set, and the conversation decides the rest. The day and time come from what was said (the free model put "next Tuesday" in the past or a day late and read "three" as 3 AM), the card needs a time of day spoken now (so "the deck by Thursday" is not a meeting), and the model's confidence bar drops from 0.75 to 0.60 only when a day and a time were both spoken. The eval scores exactly the production rule.
 
 The free tier allows 50 model requests a day; a full eval needs about 100. `pnpm eval` caches every answer (`eval/.cache/`), paces calls under 20 a minute, stops cleanly at `EVAL_MAX_CALLS` or a daily cap, and resumes the next day, so the pending rows fill in without paying for any answer twice: `LLM_PROVIDER=openrouter OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free EVAL_SETS=scheduling EVAL_MAX_CALLS=40 pnpm eval`. With a paid key, `LLM_PROVIDER=anthropic pnpm eval` runs everything at once on Claude.
 

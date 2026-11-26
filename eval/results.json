@@ -1,5 +1,5 @@
 {
-  "runAt": "2026-11-26T12:58:48.801Z",
+  "runAt": "2026-11-26T15:05:06.137Z",
   "provider": "OpenRouter (nvidia/nemotron-3.5-lightning:free)",
   "liveClaude": false,
   "live": true,
@@ -13,29 +13,29 @@
     "agreement": 10
   },
   "scored": {
-    "scheduling": 0,
+    "scheduling": 20,
     "commitments": 0,
-    "agreement": 10
+    "agreement": 0
   },
-  "incomplete": null,
-  "realCalls": 0,
-  "cachedAnswers": 10,
+  "incomplete": "rate limited for 535 min (daily cap?)",
+  "realCalls": 21,
+  "cachedAnswers": 0,
   "scheduling": {
-    "precision": null,
-    "recall": null,
-    "startExactMatch": null,
-    "statusAccuracy": 0,
-    "tp": 0,
-    "fp": 0,
-    "fn": 0
+    "precision": 0.933,
+    "recall": 0.875,
+    "startExactMatch": 0.857,
+    "statusAccuracy": 0.567,
+    "tp": 14,
+    "fp": 1,
+    "fn": 2
   },
   "autoResolve": {
-    "precision": 1,
-    "recall": 0.75,
-    "tp": 3,
+    "precision": null,
+    "recall": null,
+    "tp": 0,
     "fp": 0,
-    "fn": 1,
-    "status": "measured"
+    "fn": 0,
+    "status": "partial"
   },
   "commitments": {
     "precision": null,
@@ -47,8 +47,8 @@
   },
   "latencyMs": {
     "schedulingCall": {
-      "p50": null,
-      "p90": null
+      "p50": 3211,
+      "p90": 5043
     },
     "agreementCall": {
       "p50": null,
@@ -71,8 +71,24 @@
   },
   "failures": [
     {
-      "id": "agree-001",
-      "what": "missed agreement: got one_sided conf 0.95"
+      "id": "sched-001",
+      "what": "missed: got openrouter: timeout (expected agreed)"
+    },
+    {
+      "id": "sched-003",
+      "what": "start 2026-11-26T11:30:00+02:00 != 2026-11-26T11:30:00+02:00"
+    },
+    {
+      "id": "sched-010",
+      "what": "start 2026-11-27T15:00:00+04:00 != 2026-12-01T15:00:00+04:00"
+    },
+    {
+      "id": "sched-017",
+      "what": "false positive: agreed 2026-11-27T12:00:00+04:00 (expected proposed)"
+    },
+    {
+      "id": "sched-018",
+      "what": "missed: got proposed conf 0.95 (expected agreed)"
     }
   ]
 }

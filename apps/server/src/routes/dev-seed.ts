@@ -1,7 +1,8 @@
-import { and, eq, isNotNull } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { AppContext } from '../context.ts'
-import { users, type User } from '../db/schema.ts'
+import { sessions, users, type User } from '../db/schema.ts'
+import { discardSession } from './sessions.ts'
 import { driveChecklist, seedCalendar, seedPlan } from '../demo/google-seed.ts'
 import { oauthClient } from '../google/real.ts'
 import { decrypt } from '../lib/crypto.ts'
@@ -37,9 +38,12 @@ export async function runSeed(config: Config, user: User, now: Date) {
   if (!user.googleRefreshTokenEnc) throw new AppError('not_linked', 400, 'Account has no Google link', 'Not linked.')
   const auth = oauthClient(config.google)
   auth.setCredentials({ refresh_token: decrypt(user.googleRefreshTokenEnc, config.tokenEncKey) })
-  const events = await seedCalendar(auth, seedPlan(now, { email: omarEmail, name: 'Omar Said' }, { email: saraEmail, name: 'Sara Ali' }))
+  // The calendar's own time zone (what Handshake reads "Tuesday at three" in), unless SEED_TZ forces one: a seed in
+  // Asia/Dubai on a Cairo calendar puts Sara at 4:30 Cairo time and the docs/13 conflict never happens.
+  const tz = process.env.SEED_TZ?.trim() || user.tz
+  const events = await seedCalendar(auth, seedPlan(now, { email: omarEmail, name: 'Omar Said' }, { email: saraEmail, name: 'Sara Ali' }, tz), { tz })
   const drive = await driveChecklist(auth)
-  return { account: user.email, events, drive }
+  return { account: user.email, tz, events, drive }
 }
 
 /** POST /v1/dev/seed-google (D51): localhost only, never in production, allowlisted linked accounts only. */
@@ -49,6 +53,15 @@ export function devSeedRoutes(app: FastifyInstance, ctx: AppContext): void {
     if (!isDirectLocal(req)) return reply.status(404).send({ error: { code: 'not_found', message: 'not found', lens: 'Not found.' } })
     const user = await seedTarget(ctx.db, ctx.config, req.body?.email)
     return runSeed(ctx.config, user, ctx.clock.realNow())
+  })
+
+  /** Live-flow hygiene: discard every unsaved session of the seed account (and the events they booked). */
+  app.post<{ Body: { email?: string } }>('/v1/dev/cleanup', async (req, reply) => {
+    if (!isDirectLocal(req)) return reply.status(404).send({ error: { code: 'not_found', message: 'not found', lens: 'Not found.' } })
+    const user = await seedTarget(ctx.db, ctx.config, req.body?.email)
+    const open = await ctx.db.select({ id: sessions.id }).from(sessions).where(and(eq(sessions.userId, user.id), inArray(sessions.status, ['live', 'review'])))
+    for (const s of open) await discardSession(ctx, user, s)
+    return { discarded: open.length }
   })
 
   /** Live-flow checks (scripts/live-flows.ts): real Calendar events and Gmail Sent, summaries only, localhost only. */

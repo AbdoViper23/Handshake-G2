@@ -63,6 +63,9 @@ Use this to record the video without any cloud deploy (no cold starts). The quic
 - [ ] Scripted check of every flow on the real account: start the server with `CONVERSATION_SOURCE=script`, run `npx tsx scripts/live-flows.ts`, follow its ACTION lines (enter the pairing code at /link, confirm the receipt from the Omar inbox, send the intro email from it). Results: `docs/live-flows.json`.
 - [ ] Free-tier budget: OpenRouter `:free` models allow 50 requests a day on this key (about 10 per full conversation, 1 per eval case). The eval resumes from its cache: `LLM_PROVIDER=openrouter EVAL_SETS=scheduling EVAL_MAX_CALLS=40 pnpm eval`, then `EVAL_SETS=commitments` on the next days.
 
+- [ ] **Resume tomorrow (after 00:00 UTC, when the free cap resets):** start the server with `CONVERSATION_SOURCE=script pnpm --filter @handshake/server start`, wait 10 s, then `npx tsx scripts/live-flows.ts` (the device token is saved in `.live-device.json`, so no new code). It cleans up, reseeds, and runs every flow; confirm the receipt from the Omar inbox and send the intro email when it prints ACTION. About 12 model requests.
+- [ ] **Finish the eval from its cache:** `EVAL_SETS=scheduling,agreement EVAL_MAX_CALLS=15 pnpm eval` (10 scheduling cases left; agreement is cached), then `EVAL_SETS=commitments EVAL_MAX_CALLS=45 pnpm eval` on the next day(s). Copy the table into the README only from `eval/results.json`.
+
 ## Video mode: the simulator microphone (D52)
 - [ ] `npx evenhub-simulator --list-audio-input-devices` lists the inputs (on Linux expect `alsa:pipewire`, `alsa:pulse`, `alsa:default` and the sound card; JACK and OSS warnings before the list are harmless).
 - [ ] Run `pnpm --filter @handshake/glasses dev` and the server with `CONVERSATION_SOURCE=mic` (the default), then `npx evenhub-simulator http://localhost:5173 --aid <ID>` with the microphone's ID. `--no-aid` goes back to the default device.

@@ -61,7 +61,8 @@ describe('Handshake Receipt on the lens (D49)', () => {
     expect(h.bridge.text('ftr')).toMatch(/^Tap review/)
     h.bridge.tap()
     await flush()
-    await new Promise(r => setTimeout(r, 30)) // lazy screen import
+    // The screen module loads lazily: wait for it (up to 2 s) instead of a fixed delay that loses under load.
+    for (let i = 0; i < 100 && h.bridge.text('hdr') !== 'DEMO | CHANGE'; i++) await new Promise(r => setTimeout(r, 20))
     await flush()
     expect(h.bridge.text('hdr')).toBe('DEMO | CHANGE')
     expect(h.bridge.text('body')).toContain('Was: send the deck by Thu, Nov 26')

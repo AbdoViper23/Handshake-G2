@@ -48,6 +48,27 @@ Tests that changed: copy assertions in `apps/glasses/test/{app,close,review}.tes
 
 Observed once: the hero e2e timed out on its first run right after a build under load, then passed 3 runs in a row. If it recurs, look at machine load before the code.
 
+## Live run on a real account (2026-11-26, D50-D54)
+
+Setup: local server, `LLM_PROVIDER=openrouter` with `nvidia/nemotron-3.5-lightning:free`, `CONVERSATION_SOURCE=script` (docs/13 dialogue, DEMO on the lens), the owner's real Google account linked at /link, `pnpm seed:google` in the calendar's zone (Africa/Cairo), `Acme_deck_v3` shared by link. Driver: `npx tsx scripts/live-flows.ts`.
+
+| Step | Result on real Google |
+|---|---|
+| Pairing at /link, Google sign-in (Testing mode, test users) | works after adding the account as a test user |
+| `seed:google` (6 events, idempotent, no invitations) | created, then updated on every rerun; no duplicates |
+| Home: "Now with Omar", DEMO in script mode | pass |
+| Flow A: conflict card "Tue 3:00 PM clashes with Sara", cursor on 4:00 | pass (card 1.5 s after the utterance once connections were warm) |
+| "Tuesday at three works for me" (the busy time) | not booked automatically: pass |
+| One-sided "let's do four" | waits: pass |
+| Zero-touch: Omar's "Four works for me." | booked Tue 4:00 PM in the real calendar with no gesture, no invite (Omar `needsAction`), 1.6 s: pass |
+| Undo tap | real event deleted: pass |
+| Tap 4:00 | exactly one real event: pass |
+| Promises, End, Review, hold (invites, receipt), Omar confirms, close, verifier | **not reached today**: the free tier's daily cap (50 requests) ran out; resumes after 00:00 UTC |
+
+Differences from the demo adapter found and fixed (D54): connection reuse (5.4 s TLS handshakes on this network made Home time out), a longer timeout for free-model calls, spoken day and time over the free model's dates, a time of day required for a meeting card ("deck by Thursday" had become a card), the seed in the calendar's own zone, discarding a session deletes its live bookings (a stray test event stayed in the calendar; cleaned up), skip reasons logged.
+
+Not measured yet: Deepgram accuracy and end-to-end latency with speech (needs `CONVERSATION_SOURCE=mic` and someone speaking into the simulator microphone; no WAV recordings exist and none are synthesized).
+
 ## What is mocked, and why
 
 No API keys, hardware, Docker or Postgres were available while building. Everything external was built against the real API shape and tested with fixtures or fakes.

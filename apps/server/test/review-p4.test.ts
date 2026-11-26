@@ -59,11 +59,17 @@ describe('P4 review: odd model values', () => {
     expect(ReportScheduling.safeParse({ ...base, duration_min: 1440 }).success).toBe(false)
   })
   it('past or non-ISO start times never make a card', async () => {
-    const a = setup(scripted({ start_iso: '2026-11-20T15:00:00+04:00' }))
-    await a.say('Tuesday at three works for me.')
+    // No day spoken: the model's past start stays a "no" (D54).
+    const a = setup(scripted({ start_iso: '2026-11-20T15:00:00+04:00', quote: 'three works for me' }))
+    await a.say('Three works for me.')
     const b = setup(scripted({ start_iso: 'Tuesday 3pm' }))
     await b.say('Tuesday at three works for me.')
     expect(a.cards().length + b.cards().length).toBe(0)
+  })
+  it('D54: a past or wrong date from the model with a spoken day uses the spoken day and time', async () => {
+    const c = setup(scripted({ start_iso: '2026-11-20T03:00:00+04:00' }))
+    await c.say('Tuesday at three works for me.')
+    expect((c.cards()[0]?.card as ConflictCard | undefined)?.slotLabel).toBe('Tue 3:00 PM')
   })
 })
 

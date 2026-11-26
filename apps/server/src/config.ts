@@ -33,6 +33,7 @@ const EnvSchema = z.object({
   CLAUDE_SMART_MODEL: z.string().optional().default('claude-sonnet-5-5'),
   OPENROUTER_API_KEY: optionalString,
   OPENROUTER_MODEL: optionalString,
+  OPENROUTER_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).optional().default(15_000),
   DEEPGRAM_API_KEY: optionalString,
   DEEPGRAM_MODEL: z.string().optional().default('nova-3'),
   NOTION_TOKEN: optionalString,
@@ -76,7 +77,7 @@ export interface Config {
   llmProvider: 'anthropic' | 'openrouter'
   anthropic: { apiKey: string; fastModel: string; smartModel: string } | undefined
   /** OpenRouter key and optional pinned model; model unset means "pick a :free model from the live list". */
-  openrouter: { apiKey: string; model: string | undefined } | undefined
+  openrouter: { apiKey: string; model: string | undefined; timeoutMs: number } | undefined
   claudeModels: { fast: string; smart: string }
   deepgram: { apiKey: string; model: string } | undefined
   deepgramModel: string
@@ -171,7 +172,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
           }
         : undefined,
     llmProvider: e.LLM_PROVIDER,
-    openrouter: e.OPENROUTER_API_KEY ? { apiKey: e.OPENROUTER_API_KEY, model: e.OPENROUTER_MODEL } : undefined,
+    openrouter: e.OPENROUTER_API_KEY ? { apiKey: e.OPENROUTER_API_KEY, model: e.OPENROUTER_MODEL, timeoutMs: e.OPENROUTER_TIMEOUT_MS } : undefined,
     anthropic: e.ANTHROPIC_API_KEY
       ? { apiKey: e.ANTHROPIC_API_KEY, fastModel: e.CLAUDE_FAST_MODEL, smartModel: e.CLAUDE_SMART_MODEL }
       : undefined,

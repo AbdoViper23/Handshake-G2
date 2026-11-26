@@ -5,6 +5,7 @@ import { openDb } from './db/client.ts'
 import { Clock } from './lib/clock.ts'
 import { makeContext } from './services.ts'
 import { runRetention } from './promises/retention.ts'
+import { keepConnectionsAlive, keepWarm } from './lib/net.ts'
 
 // .env is loaded by Node itself; values are never printed.
 for (const candidate of ['.env', '../../.env']) {
@@ -31,6 +32,8 @@ process.on('unhandledRejection', reason => {
 })
 
 const production = config.nodeEnv === 'production'
+keepConnectionsAlive() // D54
+keepWarm()
 const dbHandle = await openDb({
   databaseUrl: config.databaseUrl,
   pglitePath: config.databaseUrl || production ? undefined : '.pglite',

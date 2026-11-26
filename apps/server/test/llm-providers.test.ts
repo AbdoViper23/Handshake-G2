@@ -159,7 +159,7 @@ describe('LLM_PROVIDER', () => {
     expect(makeLlm(loadConfig({ ANTHROPIC_API_KEY: 'a' }), log as never).kind).toBe('claude')
     expect(makeLlm(loadConfig({ LLM_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'o' }), log as never).kind).toBe('openrouter')
     expect(makeLlm(loadConfig({ LLM_PROVIDER: 'openrouter', ANTHROPIC_API_KEY: 'a' }), log as never).kind).toBe('fake')
-    expect(loadConfig({ LLM_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'o', OPENROUTER_MODEL: 'x/y:free' }).openrouter).toEqual({ apiKey: 'o', model: 'x/y:free' })
+    expect(loadConfig({ LLM_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'o', OPENROUTER_MODEL: 'x/y:free' }).openrouter).toEqual({ apiKey: 'o', model: 'x/y:free', timeoutMs: 15000 })
   })
   it('rejects an unknown provider and requires the OpenRouter key in production', () => {
     expect(() => loadConfig({ LLM_PROVIDER: 'gemini' })).toThrow(/LLM_PROVIDER/)

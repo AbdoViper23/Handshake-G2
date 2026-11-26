@@ -91,7 +91,7 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
 export function makeLlm(config: Config, log: FastifyBaseLogger): LlmClient {
   if (config.llmProvider === 'openrouter') {
     return config.openrouter
-      ? new OpenRouterClient({ apiKey: config.openrouter.apiKey, model: config.openrouter.model, referer: config.publicBaseUrl, log })
+      ? new OpenRouterClient({ apiKey: config.openrouter.apiKey, model: config.openrouter.model, referer: config.publicBaseUrl, log, minTimeoutMs: config.openrouter.timeoutMs })
       : new FakeClaude()
   }
   return config.anthropic ? new ClaudeClient(config.anthropic.apiKey, config.claudeModels, log) : new FakeClaude()

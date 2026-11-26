@@ -56,3 +56,45 @@ export function mutualOnLines(lines: { speaker: string; text: string }[], start:
   const p = zonedParts(start, tz)
   return agreedTimeOnLines(lines) === p.hour * 60 + p.minute
 }
+
+/**
+ * D54: the start a free model reported, corrected by what was actually said. Measured: it placed "Tuesday" a day late
+ * and read "three" as 3 AM. The day comes from the latest line that names one (chrono-node, via `dayOf`); the time is
+ * kept only if someone said it in the recent lines, otherwise the time named in the latest line that names one.
+ */
+export function anchorStart(
+  start: Date,
+  lines: { text: string }[],
+  dayOf: (text: string) => Date | null,
+  tz: string,
+  build: (year: number, month: number, day: number, hour: number, minute: number) => Date,
+): Date {
+  const recent = lines.slice(-4)
+  let day: Date | null = null
+  for (let i = recent.length - 1; i >= 0 && !day; i--) day = dayOf(recent[i]!.text)
+  const p = zonedParts(start, tz)
+  let minutes = p.hour * 60 + p.minute
+  const said = recent.flatMap(l => timesSaid(l.text))
+  if (!said.includes(minutes)) {
+    for (let i = recent.length - 1; i >= 0; i--) {
+      const t = timesSaid(recent[i]!.text)
+      if (t.length > 0) {
+        minutes = t[t.length - 1]!
+        break
+      }
+    }
+  }
+  const d = day ? zonedParts(day, tz) : p
+  return build(d.year, d.month, d.day, Math.floor(minutes / 60), minutes % 60)
+}
+
+const PART_OF_DAY = /\b(morning|afternoon|evening|noon|lunch(time)?)\b/i
+
+/** D54: a time of day is on the table: the latest line names one, or plainly accepts one named in the line before. */
+export function timeOnTable(lines: { text: string }[]): boolean {
+  const last = lines[lines.length - 1]
+  if (!last) return false
+  if (timesSaid(last.text).length > 0 || PART_OF_DAY.test(last.text)) return true
+  const prev = lines.slice(-3, -1)
+  return ACCEPT.test(last.text) && !HEDGE.test(last.text) && prev.some(l => timesSaid(l.text).length > 0 || PART_OF_DAY.test(l.text))
+}
