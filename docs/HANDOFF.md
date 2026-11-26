@@ -38,7 +38,7 @@ Tools for the next UX pass:
 | What | Command |
 |---|---|
 | Every lens state from fixtures (dev only, never in the build) | `pnpm --filter @handshake/glasses dev`, then `npx evenhub-simulator "http://localhost:5173/?gallery"` (tap = next) |
-| Screenshots of all 77 states, simulator and preview | `npx tsx scripts/lens-shots.ts docs/screenshots/after [sim\|preview\|both]` |
+| Screenshots of all 104 states, simulator and preview | `npx tsx scripts/lens-shots.ts docs/screenshots/after [sim\|preview\|both]` |
 | Contact sheets | `npx tsx scripts/contact-sheet.ts docs/screenshots/after/sim docs/screenshots/after/sheets/sim` |
 | Glyph and border lab | `?gallery=lab` |
 

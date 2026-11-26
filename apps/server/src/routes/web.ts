@@ -72,7 +72,7 @@ export function webRoutes(app: FastifyInstance, ctx: AppContext): void {
     void app.register(fastifyStatic, { root: MEDIA, prefix: '/media/', decorateReply: false })
 
   // Landing page: the pitch, the lens GIF, "Try the demo" (/preview/) and the privacy link.
-  app.get('/', async (_req, reply) => page(reply, 'Keep every promise', template('landing')))
+  app.get('/', async (_req, reply) => page(reply, 'An agreement between two people', template('landing')))
 
   const signinPage = async (reply: FastifyReply, error?: string) => {
     const signin = ctx.googleOAuth

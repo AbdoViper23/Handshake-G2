@@ -202,7 +202,7 @@ Findings the judge added (beyond the list above), all accepted unless noted:
 
 ## After: what changed
 
-See docs/HANDOFF.md "UX changes" for the full list. In short: a block layout with brightness hierarchy and framed decision blocks, all copy in `ui/copy.ts`, one footer grammar, word-safe truncation with wrapped recipients, onboarding, perceived-latency states (Checking calendar, Caught, Booking, Release to send/save, Thinking), a named conflict card, a draining undo bar, named error headers. After screenshots: `docs/screenshots/after/{sim,preview,sheets}` (77 states).
+See docs/HANDOFF.md "UX changes" for the full list. In short: a block layout with brightness hierarchy and framed decision blocks, all copy in `ui/copy.ts`, one footer grammar, word-safe truncation with wrapped recipients, onboarding, perceived-latency states (Checking calendar, Caught, Booking, Release to send/save, Thinking), a named conflict card, a draining undo bar, named error headers. After screenshots: `docs/screenshots/after/{sim,preview,sheets}` (77 states at the time of this audit; 104 since the zero-touch, receipt and verification screens, D47-D49, all re-captured).
 
 ## After scores
 

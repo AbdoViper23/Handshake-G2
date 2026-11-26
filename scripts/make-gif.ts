@@ -8,24 +8,20 @@ import { PNG } from 'pngjs'
 const { applyPalette, GIFEncoder, quantize } = gifenc
 const DIR = 'docs/screenshots/after/sim'
 const SCALE = Number(process.argv[2] ?? 2)
-// The hero flow (docs/02 flows A-E) with how long each frame stays (ms).
+// The hero flow (README order): the clash shows up mid-conversation, the time both agree on books itself with no touch,
+// the other person confirms the receipt, and Gmail verifies a promise. How long each frame stays (ms).
 const FLOW: [string, number][] = [
-  ['home-now-omar', 1600],
-  ['live-start', 1200],
-  ['live-checking', 1300],
+  ['home-now-omar', 1400],
+  ['live-start', 1000],
+  ['live-checking', 1200],
   ['conflict', 2600],
-  ['conflict-working', 700],
-  ['booked-toast', 2000],
-  ['live-caught-ack', 1800],
-  ['review', 2400],
-  ['saved-toast', 1600],
-  ['home-loops', 2200],
-  ['close', 2400],
-  ['close-holding', 900],
-  ['undo-2', 1000],
-  ['undo-1', 1000],
-  ['receipt', 2000],
-  ['home-kept', 2400],
+  ['auto-booked', 2800],
+  ['live-caught-ack', 1600],
+  ['review-receipt', 2400],
+  ['saved-toast', 1800],
+  ['home-receipt-confirmed', 2400],
+  ['verified-toast', 2400],
+  ['home-kept', 2200],
 ]
 const W = 576 * SCALE
 const H = 288 * SCALE

@@ -1,16 +1,65 @@
 # Handshake
 
-**Calendars catch conflicts in email. Handshake catches them in the conversation, and keeps your word after it.**
+**Others are assistants for you. Handshake is an agreement between two people: what you say out loud gets booked, tracked, confirmed by both sides, and verified.**
 
-An Even Realities G2 app that sits quietly in your real conversations. When a meeting time is agreed, it checks Google Calendar and catches the clash on the lens before you commit. It remembers what each side promised, shows what you owe right before you meet that person again, sends the follow-up Gmail with the right Drive file (hold to send, 2-second undo) and checks Gmail to mark promises kept.
+An Even Realities G2 app for face-to-face conversations, built on Google Calendar, Gmail and Drive. It acts while you talk, not after.
 
-![The hero flow on the lens](docs/media/hero.gif)
+![The clash on the lens mid-conversation, then the time both people agree on booked with no touch](docs/media/hero.gif)
 
-*The lens in the Even Hub simulator (real firmware font): Omar asks for Tuesday at three while you already have Sara, one tap books 4:00 PM, promises are caught both ways, a hold saves them, and two days later one hold sends the deck with a 2-second undo. Frames come from `scripts/make-gif.ts`.*
+*The lens in the Even Hub simulator (real firmware font). Omar asks for Tuesday at three while Karim already has Sara: the clash shows up while they are still talking. Karim says "let's do four", Omar says "four works for me", and 4:00 PM is booked with no touch (no invite yet, 6 seconds to undo). Then the review with the receipt, Omar confirming it, and Gmail verifying his promise. Frames come from `scripts/make-gif.ts`.*
+
+## Try it
+
+- **Guided demo, no sign-in:** open **`/preview/`** on the hosted server (link on the DoraHacks BUIDL page), or run it locally (below) and open <http://localhost:8787/preview/>. It walks one conversation step by step with sample data, highlights the gesture to press, and every lens header says `DEMO`.
+- **Your own Google account:** open **`/link`** on the same server, sign in with Google, and enter the code shown on the lens. The OAuth app is in Google's Testing mode, so only accounts added as test users can sign in, and Google first shows a "Google hasn't verified this app" screen; choose Continue.
+
+```bash
+pnpm install
+pnpm --filter @handshake/glasses build     # also used by the browser preview
+pnpm --filter @handshake/server start      # http://localhost:8787 (demo mode, local PGlite database)
+```
+
+More ways to run it (simulator, G2, free-tier LLM, hosting): [Run it yourself](#run-it-yourself).
+
+## 1. During the conversation: the clash, then a booking you both agreed on
+
+When a time is proposed, Handshake checks Google Calendar while you are still talking (`Checking your calendar for Tue...`) and shows the clash with the nearest free slots first; the cursor never starts on a double booking. If you then both agree on a free time out loud, one proposing and the other accepting, it books it with no touch: `Heard: 4:00 PM agreed | Booked | Tap to undo`. The event is created without notifying anyone, a tap within 6 seconds removes it, and invites go out only when you save the review. It never books a double booking or sends anything on its own, and a one-sided "let's do four", a "maybe four, let me check" or sarcasm waits for a tap. `ZERO_TOUCH=off` (or the menu switch) turns it off.
+
+| | |
+|---|---|
+| ![Checking the calendar](docs/screenshots/after/sim/25-live-checking.png) | ![Conflict card](docs/screenshots/after/sim/32-conflict.png) |
+| ![Booked on a spoken agreement](docs/screenshots/after/sim/39-auto-booked.png) | ![Promises caught live](docs/screenshots/after/sim/26-live-caught-ack.png) |
+
+## 2. Both sides confirm: the Handshake Receipt
+
+Review lists what was caught, plus `Send receipt to Omar` (on when his email is known). The same hold that saves also emails Omar one plain-text receipt, as a reply in your latest thread: the meeting, who will do what by when, and a link. He opens it on his phone with no app and no account, sees only the agreed items and first names, and taps **Confirm all**, or fixes one item in a few words. The lens shows `Omar confirmed the agreement`; a fix to your side waits for your tap before your ledger changes.
+
+| | |
+|---|---|
+| ![Review with the receipt](docs/screenshots/after/sim/49-review-receipt.png) | ![Saved, receipt sent](docs/screenshots/after/sim/59-saved-toast.png) |
+| ![Omar confirmed](docs/screenshots/after/sim/15-home-receipt-confirmed.png) | ![A fix waits for your tap](docs/screenshots/after/sim/65-fix-accept.png) |
+
+## 3. Verified from Gmail
+
+Gmail is checked every 5 minutes and when the app opens. When Omar's intro email arrives, his promise closes by itself with the source, and the next time you open the app the lens says so once: `Omar kept: intro to Sara`, `Found in Omar's email, Nov 27`. Home and Person keep `Kept: intro to Sara | Omar's email, Nov 27`.
+
+| | |
+|---|---|
+| ![Kept, with the source](docs/screenshots/after/sim/70-verified-toast.png) | ![Home shows the evidence](docs/screenshots/after/sim/14-home-kept.png) |
+
+## Everything else
+
+- **Right moment:** before you meet that person again, Home shows only the open loops between you two (`You owe: deck - 1d late`).
+- **One hold to close:** the lens shows the real To, Subject, first line and Drive file; hold to send, 2-second undo; it goes as a reply in your thread.
+- **Nudge:** a late promise they owe gets a short, polite reminder in the same thread, sent the same way.
+
+| | | |
+|---|---|---|
+| ![Two days later](docs/screenshots/after/sim/12-home-loops.png) | ![Close](docs/screenshots/after/sim/77-close.png) | ![Undo](docs/screenshots/after/sim/87-undo-1.png) |
 
 ## Track
 
-**Track 04: AI Assistants & Work.** Apps used: **Google Calendar, Gmail, Google Drive, Claude** (Anthropic API), and **Notion** (optional promise mirror). Speech-to-text: Deepgram (infrastructure the platform requires us to bring; no other apps).
+**Track 04: AI Assistants & Work.** Apps used: **Google Calendar, Gmail, Google Drive, Claude** (Anthropic API; **OpenRouter** as an optional free-tier provider), and **Notion** (optional promise mirror). Speech-to-text: Deepgram (infrastructure the platform requires us to bring; no other apps).
 
 ## The problem
 
@@ -23,13 +72,13 @@ Nothing works in the in-person moment, hands-free: email and meeting tools repor
 ## How it works
 
 ```
-TALK  ->  CATCH  ->  REMEMBER  ->  SURFACE  ->  CLOSE  ->  VERIFY
-live      conflict    promise       before next    hold to   Gmail
-session   + promises  ledger        meeting        send      evidence
+TALK  ->  CATCH  ->  AGREE  ->  CONFIRM  ->  SURFACE  ->  CLOSE  ->  VERIFY
+live      conflict    spoken     receipt      before next   hold to    Gmail
+session   + promises  booking    both sides   meeting       send       evidence
 ```
 
-1. **Live conflict check.** Tap Listen. The counterpart comes from the calendar event happening now. When a time is proposed or agreed, the server checks Calendar. If you are busy, the conflict card offers the nearest free slots first; one tap books (no invites yet).
-2. **Promise ledger.** Commitments in both directions are extracted ("You owe: deck by Thu", "Omar owes: intro to Sara"). Review them at the end; hold to save. Invites and a reminder go out only then.
+1. **Live conflict check.** Tap Listen. The counterpart comes from the calendar event happening now. When a time is proposed or agreed, the server checks Calendar. If you are busy, the conflict card offers the nearest free slots first; one tap books (no invites yet), or a mutual spoken agreement on a free time books it with no touch (6-second undo).
+2. **Promise ledger and receipt.** Commitments in both directions are extracted ("You owe: deck by Thu", "Omar owes: intro to Sara"). Review them at the end; hold to save. Invites, a reminder and the receipt to the other person go out only then; they confirm or fix it on a page with no account.
 3. **Right moment.** Home shows the next meeting within 60 minutes and only the open loops with that person.
 4. **One-tap close.** The lens shows the real To, Subject, first line and Drive file. Hold to send, 2-second undo, receipt with your keep rate.
 5. **Auto-verify.** Gmail is checked every 5 minutes and on app open; kept promises close with an evidence link.
@@ -40,24 +89,13 @@ session   + promises  ledger        meeting        send      evidence
 | Swipe up / down | Move the highlight or cycle options |
 | Double tap | Back; on Home it opens the system exit dialog |
 | Long press | Home: hold to record a quick note. Review: hold to save. Close: hold to send |
-| Tap then long press | Contextual menu: Start/End session, Quick note, Demo mode, Unlink, Flip owner (Review) |
+| Tap then long press | Contextual menu: Start/End session, Quick note, Zero-touch on/off, Demo mode, Unlink, Flip owner (Review) |
 
-Every screen in every state (77 states: empty, loading, long names, errors, offline, DEMO) is rendered in the simulator in [docs/screenshots/after/sim](docs/screenshots/after/sim), with contact sheets in [docs/screenshots/after/sheets](docs/screenshots/after/sheets). The design review and scores are in [docs/UX-AUDIT.md](docs/UX-AUDIT.md).
+Every screen in every state (104 states: empty, loading, long names, errors, offline, DEMO, zero-touch, receipt and nudge) is rendered in the simulator in [docs/screenshots/after/sim](docs/screenshots/after/sim) and in the browser preview in [docs/screenshots/after/preview](docs/screenshots/after/preview), with contact sheets in [docs/screenshots/after/sheets](docs/screenshots/after/sheets). The design review and scores are in [docs/UX-AUDIT.md](docs/UX-AUDIT.md).
 
-| | | |
-|---|---|---|
-| ![Conflict](docs/screenshots/after/sim/29-conflict.png) | ![Review](docs/screenshots/after/sim/38-review.png) | ![Two days later](docs/screenshots/after/sim/12-home-loops.png) |
-| ![Close](docs/screenshots/after/sim/55-close.png) | ![Undo](docs/screenshots/after/sim/62-undo-1.png) | ![Live](docs/screenshots/after/sim/23-live-caught-ack.png) |
+## Run it yourself
 
-## Try it
-
-Requirements: Node 20+, pnpm 10+. No keys are needed for demo mode.
-
-```bash
-pnpm install
-pnpm --filter @handshake/glasses build     # also used by the browser preview
-pnpm --filter @handshake/server start      # http://localhost:8787 (demo mode, local PGlite database)
-```
+Requirements: Node 20+, pnpm 10+. No keys are needed for demo mode (commands under [Try it](#try-it)).
 
 **a) Browser preview (no glasses):** open <http://localhost:8787/> and press "Try the demo", or go straight to <http://localhost:8787/preview/>. The lens is drawn at 2x with the firmware's glyph widths. **Guided demo** walks the docs/13 conversation step by step: it highlights the gesture to press, shows the line being said, and says why the moment matters. **Free mode** gives the same gesture pad (works on a phone), the contextual menu, and buttons to move the demo clock two days ahead and deliver Omar's intro email. Keys: Enter = tap, Backspace = double tap, arrows = swipe, hold Space = long press, 1-6 = menu. "Reset demo" starts over.
 
@@ -99,10 +137,11 @@ G2 glasses ──BLE── Even app WebView (apps/glasses: Vite + TS + Even Hub 
 
 ## Evaluation
 
-60 labeled cases in [eval/cases](eval/cases): 30 scheduling (17 positives including counter-proposals, a time changed mid-conversation, STT noise, Gulf and Egyptian English; 13 negatives such as past meetings, deadlines and other people's meetings) and 30 commitments (both directions, with and without due dates, "yes I will" after a question; 13 negatives). `pnpm eval` runs the production prompts, schemas, thresholds and quote check, and writes [eval/results.json](eval/results.json).
+70 labeled cases in [eval/cases](eval/cases): 10 zero-touch agreement cases (mutual positives, a new free time, one-sided, the same speaker agreeing with themselves, hesitation, sarcasm, a changed mind, the busy time itself), 30 scheduling (17 positives including counter-proposals, a time changed mid-conversation, STT noise, Gulf and Egyptian English; 13 negatives such as past meetings, deadlines and other people's meetings) and 30 commitments (both directions, with and without due dates, "yes I will" after a question; 13 negatives). `pnpm eval` runs the production prompts, schemas, thresholds and quote check, and writes [eval/results.json](eval/results.json).
 
 | Metric | Claude result | Target |
 |---|---|---|
+| Zero-touch auto-resolve precision / recall | pending live run | >= 0.95 / >= 0.70 |
 | Scheduling precision / recall | pending live run | >= 0.90 / >= 0.80 |
 | Start time exact match | pending live run | - |
 | Commitment precision / recall | pending live run | >= 0.85 / >= 0.85 |
@@ -111,7 +150,7 @@ G2 glasses ──BLE── Even app WebView (apps/glasses: Vite + TS + Even Hub 
 
 Why pending: no Anthropic key was available while building, and we do not report numbers we did not measure. The committed `results.json` comes from the deterministic stand-in and only proves the harness runs (`"liveClaude": false`). Run `pnpm eval` with a key to fill this table.
 
-What is measured today, with tests: 184 unit and integration tests plus 11 end-to-end tests (`pnpm verify`). The e2e test drives the real glasses app (on a mock bridge) against the real server through flows A-E. The steps are: conflict card with Free 4:00/5:00, booking without invites, review, hold to save, invites only after save, the late deck two days later, close with hold and countdown sending exactly one email, and the verifier closing Omar's promise. A Playwright test walks the same flow in the browser preview.
+What is measured today, with tests: 355 unit and integration tests plus 14 end-to-end tests (`pnpm verify`). The e2e test drives the real glasses app (on a mock bridge) against the real server through flows A-E. The steps are: the conflict card with Free 4:00/5:00, "let's do four" waiting, Omar's "four works for me" booking 4:00 with no touch and no invite, a tap undoing it, a tap booking it, review with the receipt row, hold to save (invites and the receipt only now, as a thread reply), Omar confirming the receipt, the late deck two days later, close with hold and countdown sending exactly one email, and the verifier closing Omar's promise with its source. A Playwright test walks the same flow in the browser preview, including Omar's confirm.
 
 Known failure modes we designed for: speaker labels are not identities (who-owes-whom comes from wording and is fixable on Review with "Flip owner"); spoken hours without am/pm are read as business hours; a card is dropped rather than guessed when Claude or Calendar is unavailable.
 
@@ -119,7 +158,8 @@ Known failure modes we designed for: speaker labels are not identities (who-owes
 
 - **Listens only on purpose:** sessions start with a tap and show REC plus a timer; notes record only while held. No background listening.
 - **No audio stored:** PCM is streamed to Deepgram (`mip_opt_out=true`) and dropped. Only quotes (max 200 chars) attached to saved items are kept, and an hourly job clears them after 30 days; unsaved sessions and demo visitors are deleted after 24 hours.
-- **Nothing leaves without you:** emails need a hold of 600 ms or more plus a 2-second undo; invites go out only when you hold to save the review; events booked live notify nobody. The safe option is the default on every card.
+- **Nothing leaves without you:** emails (the follow-up, a nudge, the receipt) need a hold: 600 ms or more plus a 2-second undo, or the hold that saves the review; invites go out only when you hold to save the review; events booked live notify nobody. The one thing that happens without a touch is a booking both people agreed on out loud, on a free time only, with no invite and a 6-second undo (`ZERO_TOUCH=off` disables it). The safe option is the default on every card.
+- **Both sides see what was captured:** the receipt shows the other person exactly what was saved about them; they can fix it, and a fix to your side changes your ledger only if you accept. Their page needs no account, shows first names only, is not indexed and expires after 30 days with their answers.
 - **No biometrics:** no face recognition, voice prints or speaker identification; identity comes from the calendar.
 - **Minimal scopes**, encrypted refresh tokens (AES-256-GCM), device tokens stored as hashes, `DELETE /v1/me` deletes the account with all its data (ledger, sessions, devices, audit rows) and revokes Google; Notion mirror pages, if enabled, stay in the team's Notion. Emails are treated as data, never instructions.
 - Privacy page: `/privacy` ([apps/web/pages/privacy.html](apps/web/pages/privacy.html)).

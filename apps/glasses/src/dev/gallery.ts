@@ -346,7 +346,7 @@ export const GALLERY: GalleryState[] = [
       new ToastScreen(
         app,
         [MODE.saved],
-        ['Saved 3. Reminder set for Thu.', 'Invite sent to Omar'],
+        ['Saved 3. Reminder set for Thu. Receipt sent to Omar.', 'Invite sent to Omar'],
         () => {},
         2500,
         REVIEW.savedFooter,

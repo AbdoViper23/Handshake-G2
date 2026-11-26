@@ -222,7 +222,7 @@ export function mountPreview(bridge: MockBridge, getApp: () => App | null): void
     <div class="wrap">
       <main>
         <h1>Handshake on Even G2 <span class="badge">DEMO DATA</span></h1>
-        <p class="sub">The real app and server with sample data and a scripted conversation. The lens is shown at 2x with the firmware's text widths and line breaks; the font itself is an approximation.</p>
+        <p class="sub"><b>Others are assistants for you. Handshake is an agreement between two people: what you say out loud gets booked, tracked, confirmed by both sides, and verified.</b><br>The real app and server with sample data and a scripted conversation. The lens is shown at 2x with the firmware's text widths and line breaks; the font itself is an approximation.</p>
         <div class="glasses"><canvas id="lens" width="${W * 2}" height="${H * 2}" aria-label="Glasses display"></canvas></div>
         <div class="cap" id="cap" aria-live="polite"><b>Guided demo</b><div class="why">Press the highlighted gesture. Each step says why the moment matters.</div></div>
         <pre id="lens-text" aria-live="polite" style="position:absolute;left:-9999px">lens</pre>
