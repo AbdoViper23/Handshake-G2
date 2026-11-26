@@ -57,7 +57,7 @@ Setup: local server, `LLM_PROVIDER=openrouter` with `nvidia/nemotron-3.5-lightni
 | Pairing at /link, Google sign-in (Testing mode, test users) | works after adding the account as a test user |
 | `seed:google` (6 events, idempotent, no invitations) | created, then updated on every rerun; no duplicates |
 | Home: "Now with Omar", DEMO in script mode | pass |
-| Flow A: conflict card "Tue 3:00 PM clashes with Sara", cursor on 4:00 | pass (card 1.5 s after the utterance once connections were warm) |
+| Flow A: conflict card "Tue 3:00 PM clashes with Sara", cursor on 4:00 | pass (its latency was not captured in this run; the driver records it in `docs/live-flows.json` on a full run) |
 | "Tuesday at three works for me" (the busy time) | not booked automatically: pass |
 | One-sided "let's do four" | waits: pass |
 | Zero-touch: Omar's "Four works for me." | booked Tue 4:00 PM in the real calendar with no gesture, no invite (Omar `needsAction`), 1.6 s: pass |
