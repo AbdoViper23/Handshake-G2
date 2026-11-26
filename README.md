@@ -114,6 +114,8 @@ npx evenhub-simulator http://localhost:5173     # tap = demo mode
 
 **f) Hosted:** `render.yaml` deploys the server to a free Render web service, with a free Neon Postgres database (steps in [docs/HUMAN_TODO.md](docs/HUMAN_TODO.md)). A free instance sleeps after 15 minutes idle. When the glasses app starts against a sleeping server, the lens shows `Waking up the server...` and retries for up to 90 seconds. To record or demo without cold starts, run the server locally and expose it with `cloudflared tunnel --url http://localhost:8787` (same doc).
 
+**g) Video mode (real speech):** link the demo Google account at `/link`, run the server with `CONVERSATION_SOURCE=mic` (the default for linked accounts), and give the simulator a microphone: `npx evenhub-simulator --list-audio-input-devices`, then `npx evenhub-simulator http://localhost:5173 --aid <ID>` (for example `alsa:pipewire`). The lens then shows real data with no `DEMO` header, and speech goes through Deepgram. `/preview` always stays scripted, with `DEMO`. `CONVERSATION_SOURCE=script` plays the docs/13 conversation on the linked account instead, for tests, and the lens shows `DEMO`.
+
 Demo mode is labeled `DEMO` on every header. It uses a seeded calendar, Drive and ledger ([docs/13-demo-seed.md](docs/13-demo-seed.md)), a scripted conversation instead of the microphone, and a deterministic rules engine for detection on the free OpenRouter setup (`DEMO_LLM=rules`, the default there), so visitors never use up the model's 50 requests a day; with `DEMO_LLM=model`, or with Claude, demo sessions use the configured model. Live (linked) accounts always use the model.
 
 ## Architecture

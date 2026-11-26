@@ -55,6 +55,19 @@ Use this to record the video without any cloud deploy (no cold starts). The quic
 - [ ] For a real Google account: add `https://<random>.trycloudflare.com/v1/oauth/google/callback` to the OAuth client redirect URIs (a new URL each run).
 - [ ] Load the glasses app: `pnpm run pack` and sideload `handshake.ehpk`, or `npx evenhub qr --url http://<lan-ip>:5173` with `pnpm dev` running (the dev bundle reads the same `.env`).
 
+## Live run on the real demo account (D51, D52)
+- [ ] `.env` (you set these; the agent never reads the file): `LLM_PROVIDER=openrouter`, `OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free` (or another `:free` model from the live list), `SEED_GOOGLE_ALLOWLIST=<demo account email>`, `DEMO_OMAR_EMAIL=<team inbox playing Omar>`, `DEMO_SARA_EMAIL=<team inbox playing Sara>`. Optional: `DEMO_LLM=rules` (default on openrouter), `ZERO_TOUCH=on` (default).
+- [ ] Google Cloud OAuth client: redirect URI `http://localhost:8787/v1/oauth/google/callback`; the demo account, Omar and Sara added as test users (Testing mode shows "Google hasn't verified this app"; choose Continue).
+- [ ] In the demo account: Google Slides file `Acme_deck_v3` shared "Anyone with the link: Viewer" (Drive is read-only for us; `pnpm seed:google` prints what is missing). From the Omar inbox, email the demo account "Coffee this week" once, so the receipt and the deck go out as replies in that thread.
+- [ ] `pnpm seed:google` refreshes the docs/13 calendar relative to now (run it again before each take: "Coffee with Omar" is now -10 to +50 minutes).
+- [ ] Scripted check of every flow on the real account: start the server with `CONVERSATION_SOURCE=script`, run `npx tsx scripts/live-flows.ts`, follow its ACTION lines (enter the pairing code at /link, confirm the receipt from the Omar inbox, send the intro email from it). Results: `docs/live-flows.json`.
+- [ ] Free-tier budget: OpenRouter `:free` models allow 50 requests a day on this key (about 10 per full conversation, 1 per eval case). The eval resumes from its cache: `LLM_PROVIDER=openrouter EVAL_SETS=scheduling EVAL_MAX_CALLS=40 pnpm eval`, then `EVAL_SETS=commitments` on the next days.
+
+## Video mode: the simulator microphone (D52)
+- [ ] `npx evenhub-simulator --list-audio-input-devices` lists the inputs (on Linux expect `alsa:pipewire`, `alsa:pulse`, `alsa:default` and the sound card; JACK and OSS warnings before the list are harmless).
+- [ ] Run `pnpm --filter @handshake/glasses dev` and the server with `CONVERSATION_SOURCE=mic` (the default), then `npx evenhub-simulator http://localhost:5173 --aid <ID>` with the microphone's ID. `--no-aid` goes back to the default device.
+- [ ] Linked accounts with `mic` show real data and no `DEMO` header; `/preview` stays scripted with `DEMO`. Use a close microphone, say the docs/13 lines (docs/10 script), pause about a second after each, and check the server log for `scheduling card` `totalMs` (end of utterance to card, including Deepgram) for the README.
+
 ## Hardware and simulator checks
 - [ ] On G2: ring-only use of every flow, R1 event mapping, long press vs the contextual menu (D16), what events 4/5 do on the device (D15), line fit and brightness on the real display, phone locked for 2 minutes during a session.
 - [ ] Simulator with a microphone (`npx evenhub-simulator --list-audio-input-devices`, then `--aid`): a live session with a linked account and Deepgram.
