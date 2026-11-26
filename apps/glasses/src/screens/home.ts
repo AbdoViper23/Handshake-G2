@@ -1,7 +1,7 @@
 import type { HomeRes, PromiseView } from '@handshake/shared'
 import type { Input } from '../input.ts'
 import { ApiFailure } from '../net/api.ts'
-import { firstName, HOME, MODE, personAlts, promiseParts } from '../ui/copy.ts'
+import { firstName, HOME, keptParts, MODE, personAlts, promiseParts } from '../ui/copy.ts'
 import { firstFit, fitKeepTail, fitWords } from '../ui/fit.ts'
 import { COLOR, CURSOR, INDENT, TEXT_W, type Block, type View } from '../ui/layout.ts'
 import { Cursor, Screen, type HoldResult } from './base.ts'
@@ -54,7 +54,10 @@ export class HomeScreen extends Screen {
   private context(d: HomeRes): string[] {
     const out: string[] = []
     const kept = d.recentlyKept[0]
-    if (kept) out.push(HOME.kept(firstName(kept.personName), kept.object))
+    if (kept) {
+      const { head, tail } = keptParts(kept)
+      out.push(fitKeepTail(head, tail, TEXT_W))
+    }
     const nm = d.nextMeeting
     if (nm) {
       if (nm.person && d.loops.length > 0)
@@ -95,7 +98,7 @@ export class HomeScreen extends Screen {
   }
 
   override async onEnter(): Promise<void> {
-    await this.refresh()
+    await this.refresh(true)
     if (this.timer === null) this.timer = this.app.env.setInterval(() => void this.refresh(), REFRESH_MS)
   }
 
@@ -104,7 +107,8 @@ export class HomeScreen extends Screen {
     this.timer = null
   }
 
-  async refresh(): Promise<void> {
+  /** `announce`: the app just opened or came back, so a promise the verifier closed gets its Kept toast (D47). */
+  async refresh(announce = false): Promise<void> {
     if (!this.app.token) return
     try {
       const h = await this.app.api.home()
@@ -112,6 +116,7 @@ export class HomeScreen extends Screen {
       this.app.demo = h.demo
       this.offline = false
       await this.app.store.setLastHome(h)
+      if (announce && this.app.top() === this && (await this.app.announceKept(h))) return
     } catch (e) {
       if (e instanceof ApiFailure && e.status === 401) {
         await this.app.unlink()

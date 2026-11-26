@@ -3,12 +3,14 @@ import {
   type Attendee,
   type CalEvent,
   type CalendarPort,
+  type DraftMsg,
   type DriveFile,
   type DrivePort,
   type GmailPort,
   type GoogleWorkspace,
   type MailMeta,
   type NewEvent,
+  type ThreadRef,
   GoogleError,
   evidenceUrl,
 } from '../google/types.ts'
@@ -24,7 +26,13 @@ function attendee(key: DemoPersonKey): Attendee {
 
 interface StoredMail extends MailMeta {
   box: 'inbox' | 'sent'
+  /** RFC 2822 Message-ID, References and In-Reply-To, as Gmail would store them (D46). */
+  rfcId: string
+  references: string
+  inReplyTo: string | null
 }
+
+const rfcId = (id: string) => `<${id}@demo.handshake.local>`
 
 /**
  * In-memory Google Workspace for one demo user (DemoGoogleAdapter). Seeded per docs/13 relative to `anchor`.
@@ -33,7 +41,7 @@ interface StoredMail extends MailMeta {
 export class DemoWorld implements GoogleWorkspace {
   readonly events: CalEvent[] = []
   readonly mail: StoredMail[] = []
-  readonly drafts = new Map<string, { to: string; subject: string; body: string }>()
+  readonly drafts = new Map<string, DraftMsg>()
   readonly files: DriveFile[] = []
   /** Record of invite sends (eventId + emails) so tests can assert "invites only after save". */
   readonly invitesSent: { eventId: string; emails: string[] }[] = []
@@ -64,6 +72,7 @@ export class DemoWorld implements GoogleWorkspace {
         return { draftId }
       },
       sendDraft: async draftId => this.sendDraft(draftId),
+      lastThreadWith: async email => this.lastThreadWith(email),
       deleteDraft: async draftId => {
         this.drafts.delete(draftId)
       },
@@ -165,7 +174,10 @@ export class DemoWorld implements GoogleWorkspace {
     this.mail.push({
       box: 'sent',
       id: 'msg-pricing-omar',
-      threadId: null,
+      threadId: 'thread-acme-pricing',
+      rfcId: rfcId('msg-pricing-omar'),
+      references: '',
+      inReplyTo: null,
       from: DEMO_USER.email,
       to: [DEMO_PEOPLE.omar.email],
       subject: 'Acme pricing',
@@ -174,6 +186,31 @@ export class DemoWorld implements GoogleWorkspace {
       attachmentNames: [],
       url: evidenceUrl('msg-pricing-omar'),
     })
+    // Omar's note before today's coffee: the latest thread with him, so the deck email goes out as its reply (D46).
+    this.mail.push({
+      box: 'inbox',
+      id: 'msg-coffee-omar',
+      threadId: 'thread-omar-coffee',
+      rfcId: rfcId('msg-coffee-omar'),
+      references: '',
+      inReplyTo: null,
+      from: `${DEMO_PEOPLE.omar.displayName} <${DEMO_PEOPLE.omar.email}>`,
+      to: [DEMO_USER.email],
+      subject: 'Coffee this week',
+      snippet: 'Hi Karim, still on for coffee? Happy to meet near your office.',
+      date: new Date(anchor.getTime() - day),
+      attachmentNames: [],
+      url: evidenceUrl('msg-coffee-omar'),
+    })
+  }
+
+  /** Newest message to or from `email` in either box: the thread a reply goes into (D46). */
+  private lastThreadWith(email: string): ThreadRef | null {
+    const e = email.toLowerCase()
+    const m = this.mail
+      .filter(x => x.threadId && (x.from.toLowerCase().includes(e) || x.to.some(a => a.toLowerCase().includes(e))))
+      .sort((a, b) => b.date.getTime() - a.date.getTime())[0]
+    return m?.threadId ? { threadId: m.threadId, messageId: m.rfcId, references: m.references, subject: m.subject } : null
   }
 
   /** Team standup, every weekday 09:30-09:45 (recurring, expanded like singleEvents=true). */
@@ -243,7 +280,10 @@ export class DemoWorld implements GoogleWorkspace {
     this.mail.push({
       box: 'sent',
       id,
-      threadId: null,
+      threadId: d.reply?.threadId ?? `thread-${id}`,
+      rfcId: rfcId(id),
+      references: d.reply?.references ?? '',
+      inReplyTo: d.reply?.inReplyTo ?? null,
       from: DEMO_USER.email,
       to: [d.to],
       subject: d.subject,
@@ -261,7 +301,10 @@ export class DemoWorld implements GoogleWorkspace {
     const mail: StoredMail = {
       box: 'inbox',
       id,
-      threadId: null,
+      threadId: `thread-${id}`,
+      rfcId: rfcId(id),
+      references: '',
+      inReplyTo: null,
       from: m.from,
       to: [DEMO_USER.email],
       subject: m.subject,

@@ -55,7 +55,7 @@ describe.skipIf(!built)('/preview guided demo in a real browser', () => {
     }
     expect(await page.locator('#cap').getAttribute('data-done')).toBe('1')
     expect(await page.locator('#steps li[data-status=passed]').count()).toBe(steps)
-    expect(await lens()).toContain('Omar kept: intro to Sara')
+    expect(await lens()).toContain("Kept: intro to Sara | Omar's email,")
     await page.screenshot({ path: 'docs/screenshots/preview-guided-done.png' })
     expect(errors).toEqual([])
   })

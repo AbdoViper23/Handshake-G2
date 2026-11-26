@@ -4,7 +4,7 @@ import type { Db } from '../db/client.ts'
 import { people, promises, type PersonRow, type PromiseRow, type User } from '../db/schema.ts'
 import { isBlocking } from '../calendar/rules.ts'
 import type { GoogleWorkspace } from '../google/types.ts'
-import { dayDiff, dueLabel, formatTime, startOfDay, toIsoWithOffset } from '../lib/time.ts'
+import { dayDiff, dueLabel, formatMonthDay, formatTime, startOfDay, toIsoWithOffset } from '../lib/time.ts'
 import { toPerson, upsertPerson } from '../people/service.ts'
 
 const HOUR = 3_600_000
@@ -25,7 +25,20 @@ export function promiseView(p: PromiseRow, person: PersonRow, now: Date, tz: str
     status: p.status,
     evidenceUrl: p.evidenceUrl,
     keptAt: p.keptAt ? toIsoWithOffset(p.keptAt, tz) : null,
+    evidenceLabel: evidenceLabel(p, person, tz),
   }
+}
+
+/**
+ * Where a kept promise's proof is, for the lens (D47): "Omar's email, Nov 27" when their mail closed it,
+ * "your email, Nov 27" when yours did (sent from Close or found by the verifier), else "marked kept, Nov 27".
+ */
+export function evidenceLabel(p: PromiseRow, person: PersonRow, tz: string): string | null {
+  if (p.status !== 'kept' || !p.keptAt) return null
+  const day = formatMonthDay(p.keptAt, tz)
+  if (!p.evidenceUrl) return `marked kept, ${day}`
+  const first = person.displayName.trim().split(/\s+/)[0] ?? person.displayName
+  return p.direction === 'counterpart_owes' ? `${first}'s email, ${day}` : `your email, ${day}`
 }
 
 /** Most urgent first: user_owes before counterpart_owes, then earliest due, undated last. */
@@ -135,6 +148,11 @@ export async function buildPerson(db: Db, user: User, person: PersonRow, now: Da
     youOwe: open.filter(r => r.direction === 'user_owes').map(r => promiseView(r, person, now, user.tz)),
     theyOwe: open.filter(r => r.direction === 'counterpart_owes').map(r => promiseView(r, person, now, user.tz)),
     ...keepRate(rows),
+    keptItems: rows
+      .filter(r => r.status === 'kept' && r.keptAt)
+      .sort((a, b) => (b.keptAt?.getTime() ?? 0) - (a.keptAt?.getTime() ?? 0))
+      .slice(0, 2)
+      .map(r => promiseView(r, person, now, user.tz)),
   }
 }
 

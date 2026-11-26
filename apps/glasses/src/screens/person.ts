@@ -2,7 +2,7 @@ import type { PersonRes, PromiseView } from '@handshake/shared'
 import type { App } from '../app.ts'
 import type { Input } from '../input.ts'
 import { ApiFailure } from '../net/api.ts'
-import { firstName, MODE, PERSON, personAlts, promiseParts } from '../ui/copy.ts'
+import { firstName, keptParts, MODE, PERSON, personAlts, promiseParts } from '../ui/copy.ts'
 import { firstFit, fitKeepTail } from '../ui/fit.ts'
 import { COLOR, CURSOR, FRAME_W, INDENT, TEXT_W, type View } from '../ui/layout.ts'
 import { Cursor, Screen } from './base.ts'
@@ -55,13 +55,21 @@ export class PersonScreen extends Screen {
       blocks: [
         { lines: [title] },
         lines.length ? { lines, frame: true } : { lines: [PERSON.nothingWith(first)], capture: true },
-        { lines: [PERSON.keptRate(d.kept, d.total, first)], color: COLOR.secondary },
+        { lines: [...this.keptLine(d), PERSON.keptRate(d.kept, d.total, first)], color: COLOR.secondary, rows: 2 },
       ],
       footer: PERSON.footer(
         sel ? (sel.direction === 'user_owes' ? 'follow up' : 'details') : null,
         items.length,
       ),
     }
+  }
+
+  /** The latest kept promise with its evidence (D47): "Kept: Acme pricing | your email, Nov 18". */
+  private keptLine(d: PersonRes): string[] {
+    const k = d.keptItems?.[0]
+    if (!k) return []
+    const { head, tail } = keptParts(k)
+    return [fitKeepTail(head, tail, TEXT_W)]
   }
 
   override async onEnter(): Promise<void> {

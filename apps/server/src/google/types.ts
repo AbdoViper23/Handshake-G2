@@ -54,8 +54,35 @@ export interface MailMeta {
   url: string
 }
 
+/** The newest message in the latest thread with a person: what a reply needs (D46). */
+export interface ThreadRef {
+  threadId: string
+  /** RFC 2822 Message-ID header of that message, with angle brackets. */
+  messageId: string
+  /** Its References header ('' when none). */
+  references: string
+  subject: string
+}
+
+/** Reply threading for a draft: Gmail threadId plus RFC 2822 In-Reply-To / References. */
+export interface ReplyTo {
+  threadId: string
+  inReplyTo: string
+  references: string
+}
+
+export interface DraftMsg {
+  to: string
+  subject: string
+  body: string
+  /** Set: the draft is a reply in that thread. Unset: a new email. */
+  reply?: ReplyTo
+}
+
 export interface GmailPort {
-  createDraft(msg: { to: string; subject: string; body: string }): Promise<{ draftId: string }>
+  createDraft(msg: DraftMsg): Promise<{ draftId: string }>
+  /** Latest thread with `email` (sent or received, drafts excluded), or null when there is none. */
+  lastThreadWith(email: string): Promise<ThreadRef | null>
   sendDraft(draftId: string): Promise<{ messageId: string }>
   deleteDraft(draftId: string): Promise<void>
   /** Gmail search syntax subset: in:sent, to:, from:, after:<epoch seconds>, quoted names. Newest first. */

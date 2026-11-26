@@ -14,7 +14,7 @@ import { StatusScreen, ToastScreen, WakeScreen } from './screens/status.ts'
 import { Store } from './state/store.ts'
 import type { PageSpec } from './bridge/types.ts'
 import { buildPage, layoutKey } from './ui/layout.ts'
-import { MODE, PAIR, STATUS } from './ui/copy.ts'
+import { KEPT, MODE, PAIR, STATUS } from './ui/copy.ts'
 import { MENU, menuFor } from './ui/menu.ts'
 
 /** Cold start (D44): Render free spins down after 15 min idle and takes about a minute to come back. */
@@ -49,6 +49,8 @@ export class App {
   token: string | null = null
   demo = false
   onboarded = false
+  /** Promise ids whose Kept toast was already shown (D47). */
+  private seenKept = new Set<string>()
   lastHome: HomeRes | null = null
   live: LiveController | null = null
   /** A session is being started (Home shows it at once, before the server answers). */
@@ -82,6 +84,7 @@ export class App {
     this.token = p.token
     this.demo = p.demo
     this.onboarded = p.onboarded
+    this.seenKept = new Set(p.seenKept)
     this.lastHome = p.lastHome
     this.bridge.onEvent(e => void this.onRaw(e))
     this.env.onVisible(() => void this.resume('visible'))
@@ -231,6 +234,20 @@ export class App {
   /** S12: show what did not happen, then return. `mode` is the header word (default NOT DONE). */
   showStatus(text: string, mode?: string): void {
     this.push(new StatusScreen(this, text, mode))
+  }
+
+  /**
+   * D47: the first time the app opens after the verifier closed a promise, a short Kept toast says so with its
+   * evidence. Each promise is announced once per device. Returns true when a toast was pushed.
+   */
+  async announceKept(h: HomeRes): Promise<boolean> {
+    const fresh = h.recentlyKept.filter(p => !this.seenKept.has(p.id))
+    if (fresh.length === 0) return false
+    for (const p of h.recentlyKept) this.seenKept.add(p.id)
+    await this.store.setSeenKept([...this.seenKept])
+    const p = fresh[0]!
+    this.push(new ToastScreen(this, [MODE.kept], [KEPT.title(p), KEPT.detail(p)], () => this.back(), 2500, KEPT.footer))
+    return true
   }
 
   /** First run: the 3 gesture cards on top of Home, once per device (persisted). */

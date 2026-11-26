@@ -43,6 +43,15 @@ All events are opaque (`transparency` not set) and accepted.
 
 **Expected free alternatives for a 30-minute proposal at next Tuesday 15:00**, using the canonical rule in docs/06 (whole-hour candidates, 09:00-19:00, sorted by distance, ties to the later slot, max 2): `16:00` and `17:00`. Without "Prep: Acme sync", 14:00 would tie with 16:00 and appear second.
 
+## Gmail
+
+| Box | From / To | Subject | When | Thread | Notes |
+|---|---|---|---|---|---|
+| sent | Karim to Omar | Acme pricing | 7 days ago | `thread-acme-pricing` | Evidence for the kept pricing promise |
+| inbox | Omar to Karim | Coffee this week | 1 day ago | `thread-omar-coffee` | "Hi Karim, still on for coffee? Happy to meet near your office." The latest thread with Omar, so the deck email goes as `Re: Coffee this week` (D46) |
+
+Every seeded message has an RFC 2822 Message-ID (`<id@demo.handshake.local>`). Sent drafts keep their thread, In-Reply-To and References; Sara and Lina have no thread, so their emails start new ones.
+
 ## Drive files
 
 | Name | Modified | Sharing |

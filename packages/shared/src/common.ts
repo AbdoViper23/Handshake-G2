@@ -32,6 +32,8 @@ export const PromiseView = z.object({
   status: PromiseStatus,
   evidenceUrl: z.string().nullable(),
   keptAt: IsoDate.nullable(),
+  /** Kept only: where the proof is and when, e.g. "Omar's email, Nov 27" or "your email, Nov 27" (D47). */
+  evidenceLabel: z.string().nullable().optional(),
 })
 export type PromiseView = z.infer<typeof PromiseView>
 

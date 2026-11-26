@@ -163,7 +163,13 @@ export const GUIDE: Step[] = [
       await app.api.verifyRun()
       app.goHome()
     },
-    until: 'Omar kept: intro to Sara',
+    caption: 'Omar: "Karim, meet Sara, who runs ops at Acme..."',
+    until: 'DEMO | KEPT',
+  },
+  {
+    say: 'Back on Home: kept, with its proof',
+    why: 'The first time you open the app after a promise is kept, it tells you once, and Home shows where the proof is.',
+    until: 'Kept: intro to Sara |',
   },
 ]
 

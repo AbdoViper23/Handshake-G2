@@ -43,14 +43,14 @@ describe('demo endpoints (docs/13)', () => {
       payload: { from: 'omar@acme.example', subject: 'Intro: Karim <> Sara', snippet: 'meet Sara' },
     })
     expect(inj.statusCode).toBe(200)
-    expect(await t.ctx.demo.world(user.id).gmail.search('from:omar@acme.example', 5)).toHaveLength(1)
+    expect((await t.ctx.demo.world(user.id).gmail.search('from:omar@acme.example', 5)).map(m => m.subject)).toEqual(['Intro: Karim <> Sara', 'Coffee this week'])
     await t.app.inject({ method: 'POST', url: '/v1/demo/advance', headers: auth(token), payload: { days: 3 } })
     await t.ctx.db.delete(promises).where(eq(promises.userId, user.id))
     const reset = await t.app.inject({ method: 'POST', url: '/v1/demo/reset', headers: auth(token) })
     expect(reset.statusCode).toBe(200)
     expect(t.ctx.clock.offsetDays(user.id)).toBe(0)
     expect(await t.ctx.db.select().from(promises).where(eq(promises.userId, user.id))).toHaveLength(3)
-    expect(await t.ctx.demo.world(user.id).gmail.search('from:omar@acme.example in:inbox', 5)).toHaveLength(0)
+    expect((await t.ctx.demo.world(user.id).gmail.search('from:omar@acme.example in:inbox', 5)).map(m => m.subject)).toEqual(['Coffee this week'])
   })
 
   it('demo endpoints reject missing tokens and non-demo users', async () => {

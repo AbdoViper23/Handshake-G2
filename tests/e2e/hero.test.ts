@@ -108,7 +108,7 @@ describe('hero flow (docs/02 flows A-E)', () => {
     await until(() => s.bridge.text('body').includes('File: Acme_deck_v3'), 'close screen')
     expect(s.bridge.text('hdr')).toBe('DEMO | READY TO SEND | deck to Omar')
     expect(s.bridge.text('body')).toContain('To: omar@acme.example')
-    expect(s.bridge.text('body')).toContain('Subject: The deck, as promised')
+    expect(s.bridge.text('body')).toContain('Subject: Re: Coffee this week')
     const sentBefore = world.sentMail().length
     await new Promise(r => setTimeout(r, 700))
     s.bridge.holdStart()
@@ -118,7 +118,7 @@ describe('hero flow (docs/02 flows A-E)', () => {
     expect(world.sentMail().length).toBe(sentBefore) // nothing sent during the undo window
     await until(() => s.bridge.text('body').includes('2 of 2 kept with Omar'), 'receipt', 6000)
     expect(s.bridge.text('body')).toContain('To: omar@acme.example')
-    const sent = world.sentMail().filter(m => m.subject === 'The deck, as promised')
+    const sent = world.sentMail().filter(m => m.subject === 'Re: Coffee this week')
     expect(sent).toHaveLength(1)
     expect(sent[0]?.snippet).toContain('https://docs.google.com/presentation/d/demo-acme-deck-v3/view')
   })
@@ -133,7 +133,12 @@ describe('hero flow (docs/02 flows A-E)', () => {
     })
     expect(await s.app.api.verifyRun()).toMatchObject({ closed: 1 })
     s.app.goHome()
-    await until(() => s.bridge.text('body').includes('Omar kept: intro to Sara'), 'kept line on home')
+    // D47: first the one-time Kept toast with the evidence, then Home with the kept line and its source.
+    await until(() => s.bridge.text('hdr').includes('KEPT'), 'kept toast')
+    expect(s.bridge.text('body')).toContain('Omar kept: intro to Sara')
+    expect(s.bridge.text('body')).toContain("Found in Omar's email,")
+    s.bridge.tap()
+    await until(() => s.bridge.text('body').includes("Kept: intro to Sara | Omar's email,"), 'kept line on home')
     expect(s.bridge.text('body')).not.toContain('Omar owes: intro to Sara')
   })
 })

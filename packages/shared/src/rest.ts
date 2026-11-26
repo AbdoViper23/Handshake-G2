@@ -86,6 +86,8 @@ export const PersonRes = z.object({
   /** Keep rate of the user's promises to this person (docs/02 M7). */
   kept: z.number().int(),
   total: z.number().int(),
+  /** Most recently kept promises between you two, newest first, with their evidence (D47). */
+  keptItems: z.array(PromiseView).optional(),
 })
 export type PersonRes = z.infer<typeof PersonRes>
 

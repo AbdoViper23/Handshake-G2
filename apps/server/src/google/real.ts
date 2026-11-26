@@ -5,6 +5,7 @@ import { decrypt } from '../lib/crypto.ts'
 import {
   type Attendee,
   type CalEvent,
+  type DraftMsg,
   type DriveFile,
   type GoogleWorkspace,
   type MailMeta,
@@ -92,11 +93,13 @@ function encodeHeader(v: string): string {
 }
 
 /** RFC 2822 message, base64url, for gmail drafts.create (docs/06). Header injection via CR/LF is stripped. */
-export function buildMime(m: { to: string; subject: string; body: string }): string {
+export function buildMime(m: DraftMsg): string {
   const clean = (s: string) => s.replace(/[\r\n]+/g, ' ').trim()
   const raw = [
     `To: ${clean(m.to)}`,
     `Subject: ${encodeHeader(clean(m.subject))}`,
+    // Reply threading (D46): RFC 2822 headers; Gmail also needs the threadId and a matching subject.
+    ...(m.reply ? [`In-Reply-To: ${clean(m.reply.inReplyTo)}`, `References: ${clean(m.reply.references)}`] : []),
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset="UTF-8"',
     'Content-Transfer-Encoding: 8bit',
@@ -159,7 +162,8 @@ export function realWorkspace(auth: OAuth2Client, opts: { rootUrl?: string } = {
     gmail: {
       createDraft: m =>
         call('gmail', async () => {
-          const r = await gmail.users.drafts.create({ userId: 'me', requestBody: { message: { raw: buildMime(m) } } }, t)
+          const message = { raw: buildMime(m), ...(m.reply ? { threadId: m.reply.threadId } : {}) }
+          const r = await gmail.users.drafts.create({ userId: 'me', requestBody: { message } }, t)
           if (!r.data.id) throw new GoogleError('gmail', 'unavailable', 'draft without id')
           return { draftId: r.data.id }
         }),
@@ -171,6 +175,23 @@ export function realWorkspace(auth: OAuth2Client, opts: { rootUrl?: string } = {
       deleteDraft: draftId =>
         call('gmail', async () => {
           await gmail.users.drafts.delete({ userId: 'me', id: draftId }, t)
+        }),
+      lastThreadWith: email =>
+        call('gmail', async () => {
+          const addr = email.replace(/[\s"()]/g, '')
+          if (!addr) return null
+          // Newest message to or from them, sent or received; our own unsent drafts do not count.
+          const q = `(from:${addr} OR to:${addr}) -in:drafts -in:chats`
+          const list = await gmail.users.messages.list({ userId: 'me', q, maxResults: 1 }, t)
+          const id = list.data.messages?.[0]?.id
+          if (!id) return null
+          const m = await gmail.users.messages.get(
+            { userId: 'me', id, format: 'metadata', metadataHeaders: ['Subject', 'Message-ID', 'References'], fields: 'id,threadId,payload(headers)' },
+            t,
+          )
+          const h = m.data.payload?.headers ?? undefined
+          if (!m.data.threadId) return null
+          return { threadId: m.data.threadId, messageId: header(h, 'Message-ID'), references: header(h, 'References'), subject: header(h, 'Subject') }
         }),
       search: (q, max) =>
         call('gmail', async () => {

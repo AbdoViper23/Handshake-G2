@@ -36,6 +36,7 @@ describe('every lens state fits (font-measurement)', () => {
       'note',
       'ask',
       'status',
+      'verified',
     ])
       expect(screens, s).toContain(s)
     expect(pages.length).toBeGreaterThanOrEqual(70)

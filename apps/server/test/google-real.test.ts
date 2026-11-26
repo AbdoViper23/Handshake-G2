@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildMime, mapGoogleError, oauthClient, realWorkspace, toCalEvent } from '../src/google/real.ts'
 import { GoogleError } from '../src/google/types.ts'
+import { threaded } from '../src/google/thread.ts'
 
 // Recorded-shape fixtures of the Google REST API (no network). The real adapter is pointed at this server via rootUrl.
 const requests: { method: string; url: string; body: string }[] = []
@@ -34,10 +35,12 @@ beforeAll(async () => {
         return json(200, { id: 'new1', summary: b.summary, start: b.start, end: b.end })
       }
       if (url.startsWith('/gmail/v1/users/me/drafts') && req.method === 'POST' && !url.includes('send')) return json(200, { id: 'd1' })
+      if (url.startsWith('/gmail/v1/users/me/messages?') && decodeURIComponent(url).includes('nobody@')) return json(200, { resultSizeEstimate: 0 })
       if (url.startsWith('/gmail/v1/users/me/messages?')) return json(200, { messages: [{ id: 'm1' }] })
       if (url.startsWith('/gmail/v1/users/me/messages/m1')) {
         return json(200, { id: 'm1', threadId: 't1', snippet: 'Karim, meet Sara', internalDate: '1795569000000',
-          payload: { headers: [{ name: 'From', value: 'Omar Said <omar@acme.example>' }, { name: 'Subject', value: 'Intro: Karim <> Sara' }, { name: 'To', value: 'me@x.test' }] } })
+          payload: { headers: [{ name: 'From', value: 'Omar Said <omar@acme.example>' }, { name: 'Subject', value: 'Intro: Karim <> Sara' }, { name: 'To', value: 'me@x.test' },
+            { name: 'Message-ID', value: '<m1@mail.example>' }, { name: 'References', value: '<m0@mail.example>' }] } })
       }
       if (url.startsWith('/drive/v3/files')) return json(200, { files: [{ id: 'f1', name: 'Acme_deck_v3', modifiedTime: '2026-11-24T10:00:00Z', webViewLink: 'https://docs.google.com/x', ownedByMe: true, shared: true }] })
       if (url.startsWith('/calendar/v3/calendars/primary') && url.includes('expired')) return json(401, { error: 'invalid_grant' })
@@ -88,6 +91,46 @@ describe('real googleapis adapter (fixtures)', () => {
     expect(mapGoogleError('calendar', { response: { status: 400, data: { error: 'invalid_grant' } } })).toMatchObject({ kind: 'expired' })
     expect(mapGoogleError('gmail', { response: { status: 500 } })).toMatchObject({ kind: 'unavailable', service: 'gmail' })
     expect(mapGoogleError('drive', new GoogleError('drive', 'not_found', 'x')).kind).toBe('not_found')
+  })
+})
+
+describe('thread replies, real adapter (D46)', () => {
+  it('finds the latest thread with a person, excluding drafts, with its Message-ID and References', async () => {
+    const before = requests.length
+    expect(await workspace().gmail.lastThreadWith('omar@acme.example')).toEqual({
+      threadId: 't1',
+      messageId: '<m1@mail.example>',
+      references: '<m0@mail.example>',
+      subject: 'Intro: Karim <> Sara',
+    })
+    const list = decodeURIComponent(requests.slice(before).find(r => r.url.startsWith('/gmail/v1/users/me/messages?'))?.url ?? '').replace(/\+/g, ' ')
+    expect(list).toContain('(from:omar@acme.example OR to:omar@acme.example) -in:drafts')
+    expect(list).toContain('maxResults=1')
+    expect(await workspace().gmail.lastThreadWith('nobody@x.test')).toBeNull()
+  })
+  it('creates the reply draft with threadId, In-Reply-To, References and the Re: subject', async () => {
+    const w = workspace()
+    const msg = await threaded(w.gmail, { to: 'omar@acme.example', subject: 'The deck, as promised', body: 'Hi Omar' })
+    const before = requests.length
+    await w.gmail.createDraft(msg)
+    const req = requests.slice(before).find(r => r.url.startsWith('/gmail/v1/users/me/drafts'))!
+    const body = JSON.parse(req.body) as { message: { raw: string; threadId?: string } }
+    expect(body.message.threadId).toBe('t1')
+    const raw = Buffer.from(body.message.raw, 'base64url').toString('utf8')
+    expect(raw).toContain('\r\nSubject: Re: Intro: Karim <> Sara\r\n')
+    expect(raw).toContain('\r\nIn-Reply-To: <m1@mail.example>\r\n')
+    expect(raw).toContain('\r\nReferences: <m0@mail.example> <m1@mail.example>\r\n')
+  })
+  it('a new email (no thread) has no threadId and no reply headers', async () => {
+    const w = workspace()
+    const msg = await threaded(w.gmail, { to: 'nobody@x.test', subject: 'Hello', body: 'Hi' })
+    expect(msg).toEqual({ to: 'nobody@x.test', subject: 'Hello', body: 'Hi' })
+    const before = requests.length
+    await w.gmail.createDraft(msg)
+    const body = JSON.parse(requests.slice(before).find(r => r.url.startsWith('/gmail/v1/users/me/drafts'))!.body) as { message: { raw: string; threadId?: string } }
+    expect(body.message).not.toHaveProperty('threadId')
+    const raw = Buffer.from(body.message.raw, 'base64url').toString('utf8')
+    expect(raw).not.toMatch(/In-Reply-To|References/)
   })
 })
 

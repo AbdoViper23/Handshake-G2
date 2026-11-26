@@ -4,6 +4,7 @@ import type { Db } from '../db/client.ts'
 import { drafts, people, promises, type PersonRow, type PromiseRow, type User } from '../db/schema.ts'
 import type { DriveFile, GoogleWorkspace } from '../google/types.ts'
 import { evidenceUrl, GoogleError } from '../google/types.ts'
+import { threaded } from '../google/thread.ts'
 import { LlmUnavailable, TIMEOUTS, type LlmClient } from '../ai/llm.ts'
 import { DRAFT_SYSTEM, draftUser } from '../ai/prompts.ts'
 import { isUuid } from '../lib/crypto.ts'
@@ -90,7 +91,7 @@ export async function prepareClose(d: CloseDeps, user: User, promiseId: string, 
     if (!(err instanceof LlmUnavailable)) throw err
   }
   draft ??= fallbackDraft(ctx) // the lens shows the real text either way
-  const subject = draft.subject.replace(/[\r\n]+/g, ' ').slice(0, 80)
+  let subject = draft.subject.replace(/[\r\n]+/g, ' ').slice(0, 80)
   const body = fillLink(draft.body.slice(0, 900), file)
   // Only one prepared draft per promise: delete the previous one (file swap or re-open).
   for (const old of await d.db.select().from(drafts).where(and(eq(drafts.promiseId, p.id), eq(drafts.status, 'prepared')))) {
@@ -98,8 +99,11 @@ export async function prepareClose(d: CloseDeps, user: User, promiseId: string, 
     await d.db.update(drafts).set({ status: 'cancelled' }).where(eq(drafts.id, old.id))
   }
   let gmailDraftId: string
+  // A reply in the latest thread with them when there is one (D46); the lens shows the real "Re:" subject.
+  const msg = await threaded(d.google.gmail, { to: person.email, subject, body })
+  subject = msg.subject
   try {
-    gmailDraftId = (await d.google.gmail.createDraft({ to: person.email, subject, body })).draftId
+    gmailDraftId = (await d.google.gmail.createDraft(msg)).draftId
   } catch (err) {
     throw googleToApp(err, d.linkLabel, Errors.gmailDown)
   }

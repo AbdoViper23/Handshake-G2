@@ -15,7 +15,7 @@ import { PersonScreen } from '../screens/person.ts'
 import { ReviewScreen } from '../screens/review.ts'
 import { AskScreen } from '../screens/ask.ts'
 import { OnboardingScreen } from '../screens/onboarding.ts'
-import { CARD, LIVE, MODE, PAIR, REVIEW, STATUS } from '../ui/copy.ts'
+import { CARD, KEPT, LIVE, MODE, PAIR, REVIEW, STATUS } from '../ui/copy.ts'
 import { StatusScreen, ToastScreen, WakeScreen } from '../screens/status.ts'
 import { buildPage } from '../ui/layout.ts'
 import { menuFor } from '../ui/menu.ts'
@@ -315,6 +315,25 @@ export const GALLERY: GalleryState[] = [
       }),
   },
   { name: 'person-empty', make: app => set(new PersonScreen(app, F.sara.id), { data: F.personEmpty }) },
+  { name: 'person-kept', make: app => set(new PersonScreen(app, F.omar.id), { data: F.personKept }) },
+  // D47: first open after the verifier closed a promise
+  {
+    name: 'verified-toast',
+    make: app =>
+      new ToastScreen(app, [MODE.kept], [KEPT.title(F.keptIntro), KEPT.detail(F.keptIntro)], () => {}, 2500, KEPT.footer),
+  },
+  {
+    name: 'verified-toast-mine',
+    make: app =>
+      new ToastScreen(app, [MODE.kept], [KEPT.title(F.keptPricing), KEPT.detail(F.keptPricing)], () => {}, 2500, KEPT.footer),
+  },
+  {
+    name: 'verified-toast-long',
+    make: app => {
+      const p = F.personWorst.keptItems![0]!
+      return new ToastScreen(app, [MODE.kept], [KEPT.title(p), KEPT.detail(p)], () => {}, 2500, KEPT.footer)
+    },
+  },
   {
     name: 'person-long',
     make: app =>

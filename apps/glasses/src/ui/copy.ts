@@ -31,6 +31,7 @@ export const MODE = {
   notDone: 'NOT DONE',
   waiting: 'WAITING',
   waking: 'WAKING UP',
+  kept: 'KEPT',
 } as const
 
 export const rec = (clock: string) => `REC ${clock}`
@@ -61,6 +62,20 @@ export function promiseParts(
         : `You owe ${first}`
       : `${first} owes`
   return { head: `${who}: ${p.object}`, tail: p.dueLabel ? ` - ${p.dueLabel}` : '' }
+}
+
+/** "Kept: intro to Sara" + " | Omar's email, Nov 27": the object first, its evidence as the tail (D47). */
+export function keptParts(p: PromiseView): { head: string; tail: string } {
+  return { head: `Kept: ${p.object}`, tail: p.evidenceLabel ? ` | ${p.evidenceLabel}` : '' }
+}
+
+/** First open after the verifier closed something (D47). */
+export const KEPT = {
+  title: (p: PromiseView) =>
+    p.direction === 'counterpart_owes' ? `${firstName(p.personName)} kept: ${p.object}` : `You kept: ${p.object}`,
+  detail: (p: PromiseView) =>
+    p.evidenceLabel ? `Found in ${p.evidenceLabel}. Closed for you.` : 'Closed for you.',
+  footer: hints(['Tap', 'back']),
 }
 
 // ---------- S0 Pair ----------
@@ -122,7 +137,6 @@ export const HOME = {
   emptyDetail: 'Nothing owed either way.',
   emptyHint: 'Tap Start listening in your next chat.',
   openWith: (n: number, first: string) => `${n} open with ${first}`,
-  kept: (first: string, object: string) => `${first} kept: ${object}`,
   counts: (due: number, owed: number, kept: number, total: number) =>
     `Due today ${due} | Owed to you ${owed} | Kept ${kept} of ${total}`,
   offline: 'Offline. Showing saved data.',

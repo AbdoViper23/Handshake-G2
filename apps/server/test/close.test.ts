@@ -27,7 +27,7 @@ describe('close (M8)', () => {
     const token = await demoToken(t)
     const { promiseId, world } = await deckPromise(token)
     const r = (await t.app.inject({ method: 'POST', url: `/v1/promises/${promiseId}/close/prepare`, headers: auth(token), payload: {} })).json() as ClosePrepareRes
-    expect(r).toMatchObject({ to: 'omar@acme.example', subject: 'The deck, as promised', firstLine: expect.stringContaining('Hi Omar') as string, file: { name: 'Acme_deck_v3' }, fileShared: true })
+    expect(r).toMatchObject({ to: 'omar@acme.example', subject: 'Re: Coffee this week', firstLine: expect.stringContaining('Hi Omar') as string, file: { name: 'Acme_deck_v3' }, fileShared: true })
     expect(r.files.map(f => f.name)).toEqual(['Acme_deck_v3', 'Acme_pricing_2026'])
     const gmailDraft = [...world.drafts.values()][0]
     expect(gmailDraft?.body).toContain('https://docs.google.com/presentation/d/demo-acme-deck-v3/view')
@@ -45,13 +45,13 @@ describe('close (M8)', () => {
     expect(world.sentMail().filter(m => m.to.includes('omar@acme.example') && m.subject.includes('deck'))).toEqual([])
     const send = await t.app.inject({ method: 'POST', url: `/v1/promises/${promiseId}/close/send`, headers: auth(token), payload: { draftId: r.draftId } })
     expect(send.json()).toEqual({ to: 'omar@acme.example', object: 'deck', personName: 'Omar Said', kept: 2, total: 2 })
-    expect(world.sentMail().filter(m => m.subject === 'The deck, as promised')).toHaveLength(1)
+    expect(world.sentMail().filter(m => m.subject === 'Re: Coffee this week')).toHaveLength(1)
     const [row] = await t.ctx.db.select().from(promises).where(eq(promises.id, promiseId))
     expect(row).toMatchObject({ status: 'kept', closedBy: 'user' })
     expect(row?.evidenceUrl).toMatch(/^https:\/\/mail\.google\.com\/mail\/u\/0\/#all\/msg-/)
     const again = await t.app.inject({ method: 'POST', url: `/v1/promises/${promiseId}/close/send`, headers: auth(token), payload: { draftId: r.draftId } })
     expect(again.statusCode).toBe(409)
-    expect(world.sentMail().filter(m => m.subject === 'The deck, as promised')).toHaveLength(1)
+    expect(world.sentMail().filter(m => m.subject === 'Re: Coffee this week')).toHaveLength(1)
   })
 
   it('cancel deletes the draft and a later send is refused (undo has zero side effects)', async () => {

@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { HomeRes } from '@handshake/shared'
+import type { HomeRes, PersonRes } from '@handshake/shared'
 import { userFromToken } from '../src/auth/devices.ts'
 import { people, promises } from '../src/db/schema.ts'
 import { verifierQuery, verifyUser } from '../src/promises/verifier.ts'
@@ -46,6 +46,21 @@ describe('verifier (M9)', () => {
     expect(row?.evidenceUrl).toMatch(/^https:\/\/mail\.google\.com\/mail\/u\/0\/#all\/msg-/)
     const home = (await t.app.inject({ method: 'GET', url: '/v1/home', headers: auth(token) })).json() as HomeRes
     expect(home.recentlyKept.map(k => `${k.personName}:${k.object}`)).toEqual(['Omar Said:intro to Sara'])
+  })
+
+  it('Home and Person show kept items with their evidence source and date (D47)', async () => {
+    const token = await demoToken(t)
+    const { promiseId } = await introPromise(token)
+    t.time.now = new Date(t.time.now.getTime() + 5 * 60_000)
+    await injectIntro(token)
+    await t.app.inject({ method: 'POST', url: '/v1/verify/run', headers: auth(token) })
+    const home = (await t.app.inject({ method: 'GET', url: '/v1/home', headers: auth(token) })).json() as HomeRes
+    expect(home.recentlyKept.map(k => [k.id, k.evidenceLabel])).toEqual([[promiseId, "Omar's email, Nov 25"]])
+    const omarId = home.recentlyKept[0]!.personId
+    const person = (await t.app.inject({ method: 'GET', url: `/v1/people/${omarId}`, headers: auth(token) })).json() as PersonRes
+    // Newest first: the intro Omar just kept (his email), then the seeded pricing you kept 7 days ago (your email).
+    expect(person.keptItems?.map(k => `${k.object} | ${k.evidenceLabel}`)).toEqual(["intro to Sara | Omar's email, Nov 25", 'Acme pricing | your email, Nov 18'])
+    expect(person.youOwe.every(p => p.evidenceLabel === null)).toBe(true)
   })
 
   it('never touches a promise the user closed, and does nothing without evidence', async () => {

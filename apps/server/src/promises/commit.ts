@@ -3,6 +3,7 @@ import type { CommitDecision, ReviewItem, SessionCommitRes } from '@handshake/sh
 import type { Db } from '../db/client.ts'
 import { auditLog, meetings, people, promises, sessionItems, sessions, type PersonRow, type User } from '../db/schema.ts'
 import { GoogleError, type GoogleWorkspace } from '../google/types.ts'
+import { threaded } from '../google/thread.ts'
 import { atDayOffset, dayDiff, formatWeekday } from '../lib/time.ts'
 import { sql } from 'drizzle-orm'
 import { AppError, Errors } from '../lib/errors.ts'
@@ -130,11 +131,13 @@ async function saveItem(
     if (!item.toEmail) throw new AppError('no_recipient', 400, 'No email for the reschedule note', 'No email address. Not drafted.')
     const who = firstName(item.toName) ?? 'there'
     const me = firstName(user.name) ?? user.name
-    await d.google.gmail.createDraft({
-      to: item.toEmail,
-      subject: `Rescheduling: ${item.eventTitle}`.slice(0, 80),
-      body: `Hi ${who},\n\nSomething came up at the time of "${item.eventTitle}". Could we find another slot? Happy to work around your calendar.\n\nThanks,\n${me}`,
-    })
+    await d.google.gmail.createDraft(
+      await threaded(d.google.gmail, {
+        to: item.toEmail,
+        subject: `Rescheduling: ${item.eventTitle}`.slice(0, 80),
+        body: `Hi ${who},\n\nSomething came up at the time of "${item.eventTitle}". Could we find another slot? Happy to work around your calendar.\n\nThanks,\n${me}`,
+      }),
+    )
     res.draftsCreated++
     await d.db.insert(auditLog).values({ userId: user.id, action: 'draft_created', target: 'reschedule' })
     await markKept(d.db, item.id)

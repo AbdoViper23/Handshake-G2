@@ -157,6 +157,8 @@ ftr:  Tap: toggle | Hold: save all | 2x: back
 - Hold (long press, at least 600 ms): saves kept items, sends invites for kept meetings, creates reminder events for `You owe` with due dates.
 - Then a 2 s toast: `Saved 3. Reminder set for Thu.` and go Home.
 
+Kept items show their evidence (D47): `Kept: intro to Sara | Omar's email, Nov 27` on Home (context line) and on S6 (latest kept, above the keep rate). The first time the app opens after the verifier closed a promise, a 2.5 s toast says it once: header `KEPT`, `Omar kept: intro to Sara`, `Found in Omar's email, Nov 27. Closed for you.`, tap to dismiss.
+
 ### S6 PERSON
 
 ```

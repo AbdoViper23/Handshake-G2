@@ -146,14 +146,14 @@ export const homeWorst = (): HomeRes =>
     nowLabel: '12:59 PM',
     nextMeeting: { ...home().nextMeeting!, startLabel: '12:30 PM', inProgress: true, person: longPerson },
     loops: [longPromise, { ...longPromise, id: 'l2', direction: 'counterpart_owes' }, longPromise],
-    recentlyKept: [{ ...longPromise, id: 'l3', direction: 'counterpart_owes', status: 'kept' }],
+    recentlyKept: [{ ...longPromise, id: 'l3', direction: 'counterpart_owes', status: 'kept', evidenceLabel: "Maximilian's email, Sep 30" }],
     counts: { openLoopsToday: 99, dueToday: 99, owedToYou: 99, keptThisWeek: 99, totalThisWeek: 120 },
   })
 
 export const homeKept = (): HomeRes => ({
   ...homeLoops(),
   loops: [],
-  recentlyKept: [{ ...intro, status: 'kept' }],
+  recentlyKept: [{ ...intro, status: 'kept', dueLabel: null, evidenceLabel: "Omar's email, Nov 27" }],
   nowLabel: '4:31 PM',
 })
 
@@ -283,7 +283,20 @@ export const reviewFull: ReviewItem[] = [
   },
 ]
 
-export const personOmar: PersonRes = { person: omar, youOwe: [deck], theyOwe: [intro], kept: 1, total: 2 }
+/** Kept promises with their evidence (D47). */
+export const keptPricing: PromiseView = {
+  ...deck,
+  id: 'k1',
+  object: 'Acme pricing',
+  status: 'kept',
+  dueLabel: null,
+  late: false,
+  evidenceLabel: 'your email, Nov 18',
+}
+export const keptIntro: PromiseView = { ...intro, status: 'kept', dueLabel: null, evidenceLabel: "Omar's email, Nov 27" }
+
+export const personOmar: PersonRes = { person: omar, youOwe: [deck], theyOwe: [intro], kept: 1, total: 2, keptItems: [keptPricing] }
+export const personKept: PersonRes = { person: omar, youOwe: [], theyOwe: [], kept: 2, total: 2, keptItems: [keptIntro, keptPricing] }
 export const personEmpty: PersonRes = { person: sara, youOwe: [], theyOwe: [], kept: 0, total: 0 }
 export const personWorst: PersonRes = {
   person: longPerson,
@@ -294,6 +307,7 @@ export const personWorst: PersonRes = {
   ],
   kept: 120,
   total: 125,
+  keptItems: [{ ...longPromise, id: 'w5', status: 'kept', dueLabel: null, evidenceLabel: 'your email, Sep 30' }],
 }
 
 export const draft: ClosePrepareRes = {

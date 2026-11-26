@@ -85,7 +85,7 @@ describe('P5/6 review: close and notes', () => {
     }
     const res = await t.app.inject({ method: 'POST', url: `/v1/promises/${p!.id}/close/send`, headers: auth(token), payload: { draftId: r.draftId } })
     expect(res.statusCode).toBe(200)
-    expect(world.sentMail().filter(m => m.subject === 'The deck, as promised')).toHaveLength(1)
+    expect(world.sentMail().filter(m => m.subject === 'Re: Coffee this week')).toHaveLength(1)
     const [row] = await t.ctx.db.select().from(promises).where(eq(promises.id, p!.id))
     expect(row?.status).toBe('kept')
   })
