@@ -26,3 +26,4 @@ recordings/
 *.log
 .DS_Store
 eval/.cache/
+.live-device.json

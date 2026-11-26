@@ -72,7 +72,7 @@ export function keepRate(rows: PromiseRow[]): { kept: number; total: number } {
 }
 
 /** GET /v1/home (docs/02 M7, docs/03 S1). */
-export async function buildHome(db: Db, user: User, g: GoogleWorkspace, now: Date): Promise<HomeRes> {
+export async function buildHome(db: Db, user: User, g: GoogleWorkspace, now: Date, scripted = false): Promise<HomeRes> {
   const tz = user.tz
   const all = await userPromises(db, user.id)
 
@@ -134,7 +134,8 @@ export async function buildHome(db: Db, user: User, g: GoogleWorkspace, now: Dat
   return {
     now: toIsoWithOffset(now, tz),
     nowLabel: formatTime(now, tz),
-    demo: user.demo,
+    // Hard rule 8: DEMO when the data is seeded or the conversation is scripted (D52).
+    demo: user.demo || scripted,
     userName: user.name,
     nextMeeting: next,
     loops,

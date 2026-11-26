@@ -41,6 +41,8 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
   const liveStt = o.liveStt !== undefined ? o.liveStt : config.deepgram ? deepgramFactory(config.deepgram.apiKey, config.deepgram.model) : null
   const llm = o.llm ?? makeLlm(config, log)
   const rules = new FakeClaude()
+  /** D52: a scripted conversation (seeded demo users always; linked users when CONVERSATION_SOURCE=script). */
+  const scripted = (user: User): boolean => user.demo || config.conversationSource === 'script'
   const llmFor = (user: User): LlmClient => (user.demo && config.demoLlm === 'rules' ? rules : llm)
   const real = o.realGoogle ?? (config.google ? realWorkspaceFactory(config.google, config.tokenEncKey) : undefined)
   const google = new GoogleProvider(demo, real)
@@ -58,11 +60,11 @@ export function makeContext(config: Config, db: Db, clock: Clock, log: FastifyBa
     llmFor,
     log,
     live: new LiveRegistry(),
-    sttFor: user => (user.demo ? demoStt : liveStt),
+    sttFor: user => (scripted(user) ? demoStt : liveStt),
     makePipeline: user =>
       new Pipeline({ user, llm: llmFor(user), google: google.forUser(user), now: () => clock.nowFor(user.id), log, commitDebounceMs: o.commitDebounceMs, zeroTouch: config.zeroTouch }),
     noteSttFor: user =>
-      user.demo
+      scripted(user)
         ? fakeNoteTranscriber
         : o.liveNoteStt !== undefined
           ? o.liveNoteStt

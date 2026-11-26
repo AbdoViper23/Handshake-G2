@@ -10,7 +10,7 @@ export function homeRoutes(app: FastifyInstance, ctx: AppContext): void {
   app.get('/v1/home', async (req): Promise<HomeRes> => {
     const user = await requireUser(ctx, req)
     ctx.onAppOpen(user)
-    return buildHome(ctx.db, user, ctx.google.forUser(user), ctx.clock.nowFor(user.id))
+    return buildHome(ctx.db, user, ctx.google.forUser(user), ctx.clock.nowFor(user.id), ctx.config.conversationSource === 'script')
   })
 
   app.get('/v1/people/recent', async (req): Promise<RecentPeopleRes> => {

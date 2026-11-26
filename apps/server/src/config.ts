@@ -46,6 +46,11 @@ const EnvSchema = z.object({
   SEED_GOOGLE_ALLOWLIST: optionalString,
   DEMO_OMAR_EMAIL: optionalString.pipe(z.string().email().optional()),
   DEMO_SARA_EMAIL: optionalString.pipe(z.string().email().optional()),
+  CONVERSATION_SOURCE: z
+    .string()
+    .optional()
+    .transform(v => (v && v.trim() ? v.trim().toLowerCase() : 'mic'))
+    .pipe(z.enum(['mic', 'script'])),
   ZERO_TOUCH: z
     .string()
     .optional()
@@ -85,6 +90,12 @@ export interface Config {
   demoLlm: 'rules' | 'model'
   /** pnpm seed:google (D51): linked accounts allowed to receive the docs/13 calendar, and its attendees. */
   seedGoogle: { allowlist: string[]; omarEmail: string | undefined; saraEmail: string | undefined }
+  /**
+   * CONVERSATION_SOURCE (D52) for linked accounts: "mic" (default) streams the glasses mic to Deepgram; "script" plays
+   * the docs/13 conversation instead (testing live Calendar/Gmail/Drive without speaking), and the lens then shows
+   * DEMO. Seeded demo users (/preview) are always scripted.
+   */
+  conversationSource: 'mic' | 'script'
   /** ZERO_TOUCH (D48): a mutually agreed free slot on an open card books itself (with a 6 s undo). Default on. */
   zeroTouch: boolean
 }
@@ -170,6 +181,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     notion: e.NOTION_TOKEN && e.NOTION_DATABASE_ID ? { token: e.NOTION_TOKEN, databaseId: e.NOTION_DATABASE_ID } : undefined,
     privacyContact: e.PRIVACY_CONTACT,
     zeroTouch: e.ZERO_TOUCH === 'on',
+    conversationSource: e.CONVERSATION_SOURCE,
     seedGoogle: {
       allowlist: (e.SEED_GOOGLE_ALLOWLIST ?? '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean),
       omarEmail: e.DEMO_OMAR_EMAIL,

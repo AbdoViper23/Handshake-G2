@@ -50,4 +50,16 @@ export function devSeedRoutes(app: FastifyInstance, ctx: AppContext): void {
     const user = await seedTarget(ctx.db, ctx.config, req.body?.email)
     return runSeed(ctx.config, user, ctx.clock.realNow())
   })
+
+  /** Live-flow checks (scripts/live-flows.ts): real Calendar events and Gmail Sent, summaries only, localhost only. */
+  app.post<{ Body: { email?: string; from?: string; to?: string } }>('/v1/dev/inspect', async (req, reply) => {
+    if (!isDirectLocal(req)) return reply.status(404).send({ error: { code: 'not_found', message: 'not found', lens: 'Not found.' } })
+    const user = await seedTarget(ctx.db, ctx.config, req.body?.email)
+    const g = ctx.google.forUser(user)
+    const from = new Date(req.body?.from ?? Date.now() - 86_400_000)
+    const to = new Date(req.body?.to ?? Date.now() + 14 * 86_400_000)
+    const events = (await g.calendar.listEvents(from, to)).map(e => ({ id: e.id, summary: e.summary, start: e.start.toISOString(), attendees: e.attendees.filter(a => !a.self).map(a => `${a.email}:${a.responseStatus}`) }))
+    const sent = (await g.gmail.search(`in:sent after:${Math.floor(from.getTime() / 1000)}`, 10)).map(m => ({ id: m.id, threadId: m.threadId, to: m.to, subject: m.subject, snippet: m.snippet.slice(0, 120), date: m.date.toISOString() }))
+    return { account: user.email, events, sent }
+  })
 }
