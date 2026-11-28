@@ -73,7 +73,7 @@ Others are assistants for you. Handshake is an agreement between two people: wha
 Problem: People agree meeting times and make promises face to face, then double-book and forget. Calendars catch conflicts in email, not in the conversation.
 Who: founders, sales, BD and consultants who live in Google Workspace.
 How: Handshake listens only when you start a session. When a time is proposed it checks Google Calendar while you are still talking and shows the clash on the lens; when both people agree on a free time, it books it with no touch (6-second undo, no invite until you save). It captures promises in both directions, emails the other person a receipt to confirm or fix, shows what you owe before you meet again, sends the follow-up Gmail with the right Drive file as a thread reply (hold to send, 2 s undo), and checks Gmail to mark promises kept with the source.
-Track: 04 AI Assistants & Work (Google Calendar, Gmail, Drive, Claude).
+Track: 04 AI Assistants & Work (Google Calendar, Gmail, Drive, OpenRouter; Claude supported).
 
 ## Feature requests (submit up to 5)
 
