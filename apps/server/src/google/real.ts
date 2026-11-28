@@ -113,6 +113,14 @@ function header(headers: { name?: string | null; value?: string | null }[] | und
   return headers?.find(h => h.name?.toLowerCase() === name.toLowerCase())?.value ?? ''
 }
 
+/**
+ * D55: kept-alive connections (D54) can be closed by Google while idle; the next request on one fails before it is
+ * sent. Reads (GET and friends) are retried; writes (send, insert) never are, so nothing can be sent or booked twice.
+ */
+google.options({
+  retryConfig: { retry: 2, noResponseRetries: 2, retryDelay: 200, httpMethodsToRetry: ['GET', 'HEAD', 'OPTIONS'] },
+})
+
 /** Real Google Workspace over googleapis. `rootUrl` lets tests point it at a local fixture server. */
 export function realWorkspace(auth: OAuth2Client, opts: { rootUrl?: string } = {}): GoogleWorkspace {
   const base = { auth, ...(opts.rootUrl ? { rootUrl: opts.rootUrl } : {}) }
