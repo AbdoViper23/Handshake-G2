@@ -27,3 +27,4 @@ recordings/
 .DS_Store
 eval/.cache/
 .live-device.json
+media-out/
