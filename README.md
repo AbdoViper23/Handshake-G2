@@ -10,8 +10,8 @@ An Even Realities G2 app for face-to-face conversations, built on Google Calenda
 
 ## Try it
 
-- **Guided demo, no sign-in:** open **`/preview/`** on the hosted server (link on the DoraHacks BUIDL page), or run it locally (below) and open <http://localhost:8787/preview/>. It walks one conversation step by step with sample data, highlights the gesture to press, and every lens header says `DEMO`.
-- **Your own Google account:** open **`/link`** on the same server, sign in with Google, and enter the code shown on the lens. The OAuth app is in Google's Testing mode, so only accounts added as test users can sign in, and Google first shows a "Google hasn't verified this app" screen; choose Continue.
+- **Guided demo, no sign-in:** run the server locally (three commands below, no keys needed) and open <http://localhost:8787/preview/>. The demo video walks the same flow. It walks one conversation step by step with sample data, highlights the gesture to press, and every lens header says `DEMO`.
+- **Your own Google account:** with Google OAuth keys in `.env`, open <http://localhost:8787/link>, sign in with Google, and enter the code shown on the lens. The OAuth app is in Google's Testing mode, so only accounts added as test users can sign in, and Google first shows a "Google hasn't verified this app" screen; choose Continue.
 
 ```bash
 pnpm install
