@@ -143,14 +143,14 @@ G2 glasses ──BLE── Even app WebView (apps/glasses: Vite + TS + Even Hub 
 
 **Model:** the MVP runs fully free on **OpenRouter** (`LLM_PROVIDER=openrouter`) with `nvidia/nemotron-3.5-lightning:free`, picked on 2026-11-26 from the live list of free models with JSON output (two others timed out, spent all tokens on mandatory reasoning, or were throttled upstream). Claude remains supported and is the code default, but these numbers are **not** Claude numbers.
 
-| Metric | Measured (OpenRouter, nemotron-3.5-lightning:free, 2026-11-26) | Target |
+| Metric | Measured (OpenRouter, nemotron-3.5-lightning:free, 2026-11-26 to 28) | Target |
 |---|---|---|
 | Zero-touch auto-resolve precision | **1.00** (3 bookings, 0 wrong) | >= 0.90 |
 | Zero-touch auto-resolve recall | **0.75** (3 of 4 agreements) | >= 0.70 |
 | Agreement call latency p50 / p90 | **3.1 s / 6.0 s** (2 of 10 calls hit the 6 s timeout) | - |
-| Scheduling precision / recall (20 of 30 cases so far) | **0.93 / 0.88** (14 right, 1 wrong card, 2 missed) | >= 0.90 / >= 0.80 |
-| Start time exact match (same 20 cases) | **0.86** | - |
-| Scheduling call latency p50 / p90 | **3.2 s / 5.0 s** | - |
+| Scheduling precision / recall (30 cases) | **0.94 / 0.94** | >= 0.90 / >= 0.80 |
+| Start time exact match | **0.87** | - |
+| Scheduling call latency p50 / p90 | **3.0 s / 3.6 s** | - |
 | Commitment precision / recall, direction | pending: free-tier cap | >= 0.85 / >= 0.85 / >= 0.90 |
 
 How to read these: the agreement set has only 10 cases, and the deterministic check (below) was written while looking at them, so this is not a held-out score. The model alone scored precision 0.33 and recall 0.25 on the same 10 cases: it called one-sided and busy-slot lines "mutual" at 0.95, placed "Tuesday" a day late and read "six" as 6 AM. Zero-touch therefore needs two keys (D50): the model's "mutual" verdict, and a deterministic check that the latest line is a plain acceptance by the other speaker of a time that speaker put on the table. The time comes from the transcript and the day from the card, and a different day named out loud waits for a tap. With that check, zero-touch stays on by default.

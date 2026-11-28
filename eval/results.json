@@ -1,41 +1,41 @@
 {
-  "runAt": "2026-11-26T15:05:06.137Z",
+  "runAt": "2026-11-28T01:00:39.851Z",
   "provider": "OpenRouter (nvidia/nemotron-3.5-lightning:free)",
   "liveClaude": false,
   "live": true,
   "modelIds": [
     "nvidia/nemotron-3.5-lightning:free"
   ],
-  "date": "2026-11-26",
+  "date": "2026-11-28",
   "cases": {
     "scheduling": 30,
     "commitments": 60,
     "agreement": 10
   },
   "scored": {
-    "scheduling": 20,
+    "scheduling": 30,
     "commitments": 0,
-    "agreement": 0
+    "agreement": 10
   },
-  "incomplete": "rate limited for 535 min (daily cap?)",
-  "realCalls": 21,
-  "cachedAnswers": 0,
+  "incomplete": null,
+  "realCalls": 12,
+  "cachedAnswers": 28,
   "scheduling": {
-    "precision": 0.933,
-    "recall": 0.875,
-    "startExactMatch": 0.857,
-    "statusAccuracy": 0.567,
-    "tp": 14,
+    "precision": 0.938,
+    "recall": 0.938,
+    "startExactMatch": 0.867,
+    "statusAccuracy": 0.933,
+    "tp": 15,
     "fp": 1,
-    "fn": 2
+    "fn": 1
   },
   "autoResolve": {
-    "precision": null,
-    "recall": null,
-    "tp": 0,
+    "precision": 1,
+    "recall": 0.75,
+    "tp": 3,
     "fp": 0,
-    "fn": 0,
-    "status": "partial"
+    "fn": 1,
+    "status": "measured"
   },
   "commitments": {
     "precision": null,
@@ -47,8 +47,8 @@
   },
   "latencyMs": {
     "schedulingCall": {
-      "p50": 3211,
-      "p90": 5043
+      "p50": 3019,
+      "p90": 3581
     },
     "agreementCall": {
       "p50": null,
@@ -71,10 +71,6 @@
   },
   "failures": [
     {
-      "id": "sched-001",
-      "what": "missed: got openrouter: timeout (expected agreed)"
-    },
-    {
       "id": "sched-003",
       "what": "start 2026-11-26T11:30:00+02:00 != 2026-11-26T11:30:00+02:00"
     },
@@ -89,6 +85,10 @@
     {
       "id": "sched-018",
       "what": "missed: got proposed conf 0.95 (expected agreed)"
+    },
+    {
+      "id": "agree-001",
+      "what": "missed agreement: got one_sided conf 0.95"
     }
   ]
 }
