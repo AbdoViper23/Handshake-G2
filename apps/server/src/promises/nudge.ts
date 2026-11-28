@@ -64,7 +64,7 @@ export async function prepareNudge(d: CloseDeps, user: User, promiseId: string):
 export async function sendNudge(d: CloseDeps, user: User, promiseId: string, draftId: string): Promise<NudgeSendRes> {
   const { p, person } = await loadNudgeable(d.db, user, promiseId, d.now)
   const draft = await claimDraft(d.db, user, promiseId, draftId, 'sent')
-  let messageId = ''
+  let messageId: string
   try {
     messageId = (await d.google.gmail.sendDraft(draft.gmailDraftId)).messageId
   } catch (err) {
