@@ -25,6 +25,7 @@ import type { Utterance } from '../stt/types.ts'
 import { extractReview, type LiveHints } from './extraction.ts'
 import { buildConflictCard, buildSlotOkCard, prefilter, sameSlot } from './scheduling.ts'
 import { agreedTimeOnLines, anchorStart, timeOnTable, timesSaid } from './agreement-guard.ts'
+import { reconcileCommitment } from './commitment-guard.ts'
 import type { LiveSession, SessionLog, SessionPipeline } from './session.ts'
 
 export const SCHEDULING_THRESHOLD = 0.75 // docs/07 decision rule
@@ -539,9 +540,11 @@ export class Pipeline implements SessionPipeline {
       throw err
     }
     const before = new Set(this.commitments.keys())
+    const full = this.conversation(s, 400)
     for (const item of r?.items ?? []) {
       if (!quoteInTranscript(item.quote, s.utterances)) continue
-      mergeCommitment(this.commitments, item)
+      const checked = reconcileCommitment(item, full) // D55: two keys, like scheduling
+      if (checked) mergeCommitment(this.commitments, checked)
     }
     const fresh = [...this.commitments.entries()].filter(([k]) => !before.has(k)).map(([, v]) => v)
     s.counts.promises = this.commitments.size

@@ -64,13 +64,16 @@ export async function prepareNudge(d: CloseDeps, user: User, promiseId: string):
 export async function sendNudge(d: CloseDeps, user: User, promiseId: string, draftId: string): Promise<NudgeSendRes> {
   const { p, person } = await loadNudgeable(d.db, user, promiseId, d.now)
   const draft = await claimDraft(d.db, user, promiseId, draftId, 'sent')
+  let messageId = ''
   try {
-    await d.google.gmail.sendDraft(draft.gmailDraftId)
+    messageId = (await d.google.gmail.sendDraft(draft.gmailDraftId)).messageId
   } catch (err) {
     await d.db.update(drafts).set({ status: 'prepared' }).where(eq(drafts.id, draft.id))
     if (err instanceof GoogleError && err.kind === 'expired') throw Errors.googleExpired(d.linkLabel)
     throw Errors.gmailDown()
   }
   await d.db.insert(auditLog).values({ userId: user.id, action: 'nudge_sent', target: p.id })
+  // The verifier must not take our own reminder as evidence (D55).
+  if (messageId) await d.db.insert(auditLog).values({ userId: user.id, action: 'nudge_message', target: messageId })
   return { nudge: true, to: draft.toEmail, object: p.object, personName: person.displayName }
 }

@@ -1,3 +1,4 @@
+import { reconcileCommitment } from './commitment-guard.ts'
 import { randomUUID } from 'node:crypto'
 import {
   ReportSession,
@@ -127,7 +128,11 @@ export async function extractReview(
 
   const merged = new Map<string, CommitmentItem>()
   for (const c of hints.commitments) mergeCommitment(merged, c)
-  for (const c of final?.items ?? []) if (quoteInTranscript(c.quote, lines)) mergeCommitment(merged, c)
+  for (const c of final?.items ?? []) {
+    if (!ctx || !quoteInTranscript(c.quote, lines)) continue
+    const checked = reconcileCommitment(c, ctx) // D55
+    if (checked) mergeCommitment(merged, checked)
+  }
   const promises: ReviewPromise[] = [...merged.values()]
     .filter(c => c.confidence >= DROP_THRESHOLD)
     .map(c => {

@@ -195,6 +195,17 @@ describe('Handshake Receipt (D49)', () => {
     expect((await t.ctx.db.select().from(receiptItems).where(eq(receiptItems.id, item!.id)))[0]!.fixText).toBe('a b')
   })
 
+  it('the verifier never takes our own receipt email as evidence (D55)', async () => {
+    const a = await reviewWithReceipt()
+    await a.commit()
+    const deck = (await t.ctx.db.select().from(promises).where(and(eq(promises.userId, a.user.id), eq(promises.object, 'deck'))))[0]!
+    // The receipt mentions the deck and went to Omar, so it is the kind of mail a judge could mistake for delivery.
+    expect(receiptMails(a.world)).toHaveLength(1)
+    t.time.now = new Date(t.time.now.getTime() + 10 * 60_000)
+    await t.app.inject({ method: 'POST', url: '/v1/verify/run', headers: auth(a.token) })
+    expect((await t.ctx.db.select().from(promises).where(eq(promises.id, deck.id)))[0]!.status).toBe('open')
+  })
+
   it('retention: an expired receipt is deleted with every answer on it', async () => {
     const { runRetention } = await import('../src/promises/retention.ts')
     const a = await reviewWithReceipt()

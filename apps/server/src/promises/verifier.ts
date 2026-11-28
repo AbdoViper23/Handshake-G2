@@ -1,7 +1,7 @@
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { JudgeFulfillment, type VerifyRunRes } from '@handshake/shared'
 import type { Db } from '../db/client.ts'
-import { people, promises, sessions, type User } from '../db/schema.ts'
+import { people, promises, sessions, type User, auditLog, receipts } from '../db/schema.ts'
 import type { GoogleWorkspace } from '../google/types.ts'
 import { LlmUnavailable, TIMEOUTS, type LlmClient } from '../ai/llm.ts'
 import { JUDGE_SYSTEM, judgeUser, type JudgeContext } from '../ai/prompts.ts'
@@ -41,12 +41,19 @@ export async function verifyUser(d: VerifyDeps, user: User): Promise<VerifyRunRe
     .where(and(eq(promises.userId, user.id), eq(promises.status, 'open'), isNotNull(people.email)))
   let checked = 0
   let closed = 0
+  // D55: Handshake's own receipts and nudges are not evidence (a receipt that names "intro to Sara" once closed a
+  // promise in the live run). Their Gmail message ids are recorded when they are sent.
+  const own = new Set<string>()
+  if (rows.length > 0) {
+    for (const r of await d.db.select({ id: receipts.gmailMessageId }).from(receipts).where(eq(receipts.userId, user.id))) if (r.id) own.add(r.id)
+    for (const a of await d.db.select({ t: auditLog.target }).from(auditLog).where(and(eq(auditLog.userId, user.id), eq(auditLog.action, 'nudge_message')))) if (a.t) own.add(a.t)
+  }
   for (const { p, person, sessionStart } of rows) {
     if (!person.email) continue
     try {
       // From the conversation, not the Review save: an email sent during the meeting still counts (P7 review).
       const since = sessionStart && sessionStart < p.createdAt ? sessionStart : p.createdAt
-      const mails = await d.google.gmail.search(verifierQuery(p.direction, person.email, since), MAX_EMAILS)
+      const mails = (await d.google.gmail.search(verifierQuery(p.direction, person.email, since), MAX_EMAILS)).filter(m => !own.has(m.id))
       if (mails.length === 0) continue
       const newest = mails[0]?.id ?? ''
       if (d.judged?.get(p.id) === newest) continue

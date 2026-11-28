@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { AppContext } from '../context.ts'
-import { sessions, users, type User } from '../db/schema.ts'
+import { drafts, meetings, promises, receipts, sessions, users, type User } from '../db/schema.ts'
 import { discardSession } from './sessions.ts'
 import { driveChecklist, seedCalendar, seedPlan } from '../demo/google-seed.ts'
 import { oauthClient } from '../google/real.ts'
@@ -56,12 +56,23 @@ export function devSeedRoutes(app: FastifyInstance, ctx: AppContext): void {
   })
 
   /** Live-flow hygiene: discard every unsaved session of the seed account (and the events they booked). */
-  app.post<{ Body: { email?: string } }>('/v1/dev/cleanup', async (req, reply) => {
+  app.post<{ Body: { email?: string; ledger?: boolean } }>('/v1/dev/cleanup', async (req, reply) => {
     if (!isDirectLocal(req)) return reply.status(404).send({ error: { code: 'not_found', message: 'not found', lens: 'Not found.' } })
     const user = await seedTarget(ctx.db, ctx.config, req.body?.email)
     const open = await ctx.db.select({ id: sessions.id }).from(sessions).where(and(eq(sessions.userId, user.id), inArray(sessions.status, ['live', 'review'])))
     for (const s of open) await discardSession(ctx, user, s)
-    return { discarded: open.length }
+    if (!req.body?.ledger) return { discarded: open.length }
+    // Test runs only: forget what earlier runs saved on this allowlisted account, and delete the calendar events those
+    // runs created (meetings and reminders; sendUpdates none). Seeded events and real mail are untouched.
+    const cal = ctx.google.forUser(user).calendar
+    const ms = await ctx.db.select().from(meetings).where(eq(meetings.userId, user.id))
+    const ps = await ctx.db.select().from(promises).where(eq(promises.userId, user.id))
+    for (const id of [...ms.map(m => m.calendarEventId), ...ps.map(p => p.reminderEventId)]) if (id) await cal.deleteEvent(id).catch(() => {})
+    await ctx.db.delete(receipts).where(eq(receipts.userId, user.id))
+    await ctx.db.delete(meetings).where(eq(meetings.userId, user.id))
+    await ctx.db.delete(drafts).where(eq(drafts.userId, user.id))
+    await ctx.db.delete(promises).where(eq(promises.userId, user.id))
+    return { discarded: open.length, meetings: ms.length, promises: ps.length }
   })
 
   /** Live-flow checks (scripts/live-flows.ts): real Calendar events and Gmail Sent, summaries only, localhost only. */

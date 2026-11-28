@@ -168,7 +168,7 @@ export function fakeScheduling(c: ConversationContext, upTo = c.lines.length): R
 }
 
 /** Labels whose speaker calls the company "our"/"my team" are the counterpart (same cue as the real prompt). */
-function counterpartLabels(lines: Line[]): Set<string> {
+export function counterpartLabels(lines: Line[]): Set<string> {
   const s = new Set<string>()
   for (const l of lines) if (/\b(our|my team|my colleague)\b/i.test(l.text)) s.add(l.speaker)
   for (const l of lines) if (l.roleHint === 'other') s.add(l.speaker)

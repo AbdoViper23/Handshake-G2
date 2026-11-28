@@ -14,6 +14,7 @@ import { COMMITMENTS_SYSTEM, SCHEDULING_LIVE_SYSTEM, SCHEDULING_SYSTEM, commitme
 import { agreedOption, mergeCommitment, quoteInTranscript, SCHEDULING_THRESHOLD, SPOKEN_THRESHOLD } from '../apps/server/src/live/pipeline.ts'
 import { parseIsoInTz, zonedParts, zonedTime } from '../apps/server/src/lib/time.ts'
 import { anchorStart, timeOnTable, timesSaid } from '../apps/server/src/live/agreement-guard.ts'
+import { reconcileCommitment } from '../apps/server/src/live/commitment-guard.ts'
 import { prefilter } from '../apps/server/src/live/scheduling.ts'
 import { matchItems, percentile, ratio, tzForOffset, type PredItem } from './metrics.ts'
 
@@ -244,7 +245,11 @@ for (const c of sets.has('commitments') ? [...commitCases, ...schedCases] : []) 
   scored.commitments++
   if (r.real) commitLatency.push(r.ms)
   const merged = new Map<string, CommitmentItem>()
-  for (const it of r.v?.items ?? []) if (quoteInTranscript(it.quote, ctx.lines)) mergeCommitment(merged, it)
+  for (const it of r.v?.items ?? []) {
+    if (!quoteInTranscript(it.quote, ctx.lines)) continue
+    const checked = reconcileCommitment(it, ctx) // same rule as production (D55)
+    if (checked) mergeCommitment(merged, checked)
+  }
   const pred: PredItem[] = [...merged.values()]
     .filter(i => i.confidence >= 0.5)
     .map(i => {

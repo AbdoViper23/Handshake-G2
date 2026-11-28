@@ -85,7 +85,8 @@ if (body().includes('Enter code') || hdr().includes('LINK')) {
   if (hdr().includes('WELCOME')) bridge.double()
 }
 // ---------- hygiene: no session left open by an earlier run (its live bookings are deleted) ----------
-await fetch(`${BASE}/v1/dev/cleanup`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+// A fresh ledger too, so the flows start from the docs/13 state (allowlisted test account only).
+await fetch(`${BASE}/v1/dev/cleanup`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"ledger":true}' })
 let seedTz = 'UTC'
 // ---------- seed:google (D51) and the Drive file the close flow needs ----------
 for (let i = 0; ; i++) {
@@ -161,7 +162,15 @@ bridge.tap() // stop and review
 await until(() => hdr().includes('REVIEW'), 'review', 90_000)
 const rows = bridge.box('body').split('\n')
 results.reviewRows = rows
-check('review: meeting, deck, intro and the receipt row', rows.some(r => /Meeting Tue 4:00 PM/.test(r)) && rows.some(r => /deck/.test(r)) && rows.some(r => /intro to Sara/.test(r)) && rows.some(r => /Send receipt to Omar/.test(r)), rows.join(' / '))
+const reviewOk = rows.length === 4 && rows.some(r => /Meeting Tue 4:00 PM/.test(r)) && rows.some(r => /You owe: deck/.test(r)) && rows.some(r => /Omar owes: intro to Sara/.test(r)) && rows.some(r => /Send receipt to Omar/.test(r))
+check('review: exactly the meeting, "You owe: deck", "Omar owes: intro to Sara" and the receipt row', reviewOk, rows.join(' / '))
+if (!reviewOk) {
+  // Never save (or email a receipt) from a wrong review: leave it for later and stop.
+  bridge.double()
+  writeFileSync('docs/live-flows.json', `${JSON.stringify({ ...results, stoppedAt: 'review' }, null, 2)}\n`)
+  log('stopped before saving: the review is not what was said')
+  process.exit(1)
+}
 await sleep(800)
 bridge.holdStart()
 await sleep(800)
