@@ -1,0 +1,53 @@
+{
+  "startedAt": "2026-11-28T21:41:33.608Z",
+  "base": "http://127.0.0.1:8787",
+  "checks": [
+    {
+      "name": "home on the linked account shows DEMO (scripted conversation, hard rule 8)",
+      "ok": true,
+      "detail": "DEMO | HANDSHAKE | 11:42 PM"
+    },
+    {
+      "name": "home: the seeded meeting with Omar is now",
+      "ok": true,
+      "detail": "Now with Omar"
+    },
+    {
+      "name": "flow A: conflict card for Tue 3:00 PM with Sara",
+      "ok": true,
+      "detail": "Tue 3:00 PM clashes with Sara"
+    },
+    {
+      "name": "flow A: cursor on the first free slot",
+      "ok": true
+    },
+    {
+      "name": "3:00 agreed out loud is not booked automatically (book anyway needs a tap)",
+      "ok": true
+    },
+    {
+      "name": "one-sided \"let's do four\" waits",
+      "ok": true
+    },
+    {
+      "name": "zero-touch booked on the mutual agreement",
+      "ok": false,
+      "detail": "timed out (30000 ms) waiting for: zero-touch toast"
+    },
+    {
+      "name": "tap path: exactly one real event at Tue 4:00 PM",
+      "ok": false,
+      "detail": "[]"
+    },
+    {
+      "name": "review: exactly the meeting, \"You owe: deck\", \"Omar owes: intro to Sara\" and the receipt row",
+      "ok": false,
+      "detail": "▶ □ Meeting Tue 3:00 PM + invite (unsure) /      ■ Send receipt to Omar"
+    }
+  ],
+  "reviewRows": [
+    "▶ □ Meeting Tue 3:00 PM + invite (unsure)",
+    "     ■ Send receipt to Omar"
+  ],
+  "stoppedAt": "review"
+}

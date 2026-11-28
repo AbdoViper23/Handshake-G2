@@ -106,6 +106,20 @@ describe('OpenRouterClient', () => {
     expect(e).not.toBeInstanceOf(LlmRateLimited)
   })
 
+  it('a network error (a stale kept-alive connection) is retried once; a second one is LlmUnavailable', async () => {
+    let n = 0
+    const flaky = (async () => {
+      if (n++ === 0) throw new TypeError('fetch failed')
+      return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":true,"n":2}' } }] }), { status: 200 })
+    }) as typeof fetch
+    expect(await new OpenRouterClient({ apiKey: 'k', model: 'm', referer: 'r', log, fetchImpl: flaky }).generate(call)).toEqual({ ok: true, n: 2 })
+    expect(n).toBe(2)
+    const down = (async () => {
+      throw new TypeError('fetch failed')
+    }) as typeof fetch
+    await expect(new OpenRouterClient({ apiKey: 'k', model: 'm', referer: 'r', log, fetchImpl: down }).generate(call)).rejects.toThrow(/network error/)
+  })
+
   it('cooldownMs reads Retry-After or X-RateLimit-Reset and clamps', () => {
     const now = 1_800_000_000_000
     expect(cooldownMs(new Headers({ 'retry-after': '12' }), now)).toBe(12_000)

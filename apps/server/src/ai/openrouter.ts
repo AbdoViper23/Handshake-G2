@@ -140,7 +140,9 @@ export class OpenRouterClient implements LlmClient {
         this.o.log.info({ task: call.task, model, ms: this.now() - started, attempt }, 'openrouter call ok')
         return parsed.data
       }
-      this.o.log.warn({ task: call.task, model, attempt }, 'openrouter output failed validation')
+      // Which fields failed (paths and zod codes only, never the model's text).
+      const issues = 'issues' in parsed.error ? (parsed.error as { issues: { path: PropertyKey[]; code: string }[] }).issues.slice(0, 5).map(i => `${i.path.join('.')}:${i.code}`) : [String(parsed.error.message).slice(0, 60)]
+      this.o.log.warn({ task: call.task, model, attempt, issues }, 'openrouter output failed validation')
       user = `${call.user}\n\nYour previous answer did not match the required JSON schema (${String(parsed.error.message).slice(0, 200)}). Answer again with valid JSON only.`
     }
     return null
@@ -227,9 +229,17 @@ export class OpenRouterClient implements LlmClient {
     const ctrl = new AbortController()
     const timer = setTimeout(() => ctrl.abort(), timeoutMs)
     try {
-      return await this.fetchImpl(url, { ...init, signal: ctrl.signal })
-    } catch (e) {
-      throw new LlmUnavailable((e as Error).name === 'AbortError' ? 'openrouter: timeout' : 'openrouter: network error')
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await this.fetchImpl(url, { ...init, signal: ctrl.signal })
+        } catch (e) {
+          if ((e as Error).name === 'AbortError') throw new LlmUnavailable('openrouter: timeout')
+          // D55: a kept-alive connection the server already closed fails before the request is sent; one retry on a
+          // fresh connection (the request never reached the model, so it costs nothing).
+          if (attempt === 0) continue
+          throw new LlmUnavailable('openrouter: network error')
+        }
+      }
     } finally {
       clearTimeout(timer)
     }
