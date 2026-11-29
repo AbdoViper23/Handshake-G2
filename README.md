@@ -1,3 +1,5 @@
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/brand/svg/handshake-horizontal-dark.svg"><img src="docs/media/brand/svg/handshake-horizontal.svg" alt="Handshake" width="360"></picture></p>
+
 # Handshake
 
 **Others are assistants for you. Handshake is an agreement between two people: what you say out loud gets booked, tracked, confirmed by both sides, and verified.**

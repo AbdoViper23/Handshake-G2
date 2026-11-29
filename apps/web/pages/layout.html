@@ -4,23 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{title}} - Handshake</title>
+<link rel="icon" href="/media/brand/favicon.ico" sizes="48x48">
+<link rel="icon" href="/media/brand/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/media/brand/apple-touch-icon.png">
+<link rel="manifest" href="/media/brand/site.webmanifest">
+<meta name="theme-color" content="#101312">
 {{head}}
 <style>
-  :root { color-scheme: light dark; --fg: #232323; --dim: #7b7b7b; --bg: #fff; --card: #eeeeee; --input: rgba(35,35,35,.08); --accent: #fef991; --ok: #1f7a3a; --err: #c62828; --border: #e2e2e2; }
-  @media (prefers-color-scheme: dark) { :root { --fg: #fff; --dim: #8a8a8a; --bg: #111; --card: #1a1a1a; --input: rgba(255,255,255,.08); --ok: #6fe07a; --err: #ff6b6b; --border: #262626; } }
+  :root { color-scheme: dark; --fg: #eef1ee; --dim: #8f9893; --bg: #101312; --card: #171b19; --input: rgba(255,255,255,.07); --accent: #c8f55a; --ok: #c8f55a; --err: #ff6b6b; --border: #262d29; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 "FK Grotesk Neue", system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -0.01em; }
-  header { display: flex; align-items: center; gap: 10px; max-width: 720px; margin: 0 auto; padding: 20px 20px 0; }
-  .mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; font-weight: 800; color: #111; font-size: 15px; }
-  .brand { font-weight: 700; font-size: 18px; letter-spacing: -0.02em; color: inherit; text-decoration: none; }
+  body { margin: 0; background: radial-gradient(900px 500px at 20% -10%, #1a2116 0%, transparent 60%), var(--bg); color: var(--fg); font: 16px/1.55 "FK Grotesk Neue", system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: -0.01em; }
+  header { display: flex; align-items: center; gap: 10px; max-width: 720px; margin: 0 auto; padding: 22px 20px 0; }
+  .brand { display: flex; align-items: center; }
+  .brand img { height: 30px; width: auto; display: block; }
+  .nav { margin-left: auto; display: flex; gap: 4px; }
+  .nav a { font-size: 14px; color: var(--dim); text-decoration: none; padding: 7px 12px; border-radius: 999px; }
+  .nav a:hover { color: var(--fg); background: var(--input); }
   main { max-width: 720px; margin: 0 auto; padding: 24px 20px 64px; }
   h1 { font-size: 30px; line-height: 1.15; letter-spacing: -0.02em; margin: 8px 0 10px; }
   h2 { font-size: 18px; margin: 32px 0 8px; letter-spacing: -0.01em; }
   p { margin: 8px 0; }
   .muted { color: var(--dim); }
-  .card { background: var(--card); border-radius: 16px; padding: 20px; margin: 16px 0; }
-  .btn { display: inline-block; background: var(--accent); color: #111; font-weight: 600; border: 0; border-radius: 999px; padding: 14px 22px; font-size: 16px; text-decoration: none; cursor: pointer; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px; margin: 16px 0; }
+  .btn { display: inline-block; background: var(--accent); color: #101312; font-weight: 700; border: 0; border-radius: 999px; padding: 14px 22px; font-size: 16px; text-decoration: none; cursor: pointer; }
+  .btn:hover { background: #d6fb76; }
   .btn.ghost { background: var(--input); color: var(--fg); }
+  .btn.ghost:hover { background: rgba(255,255,255,.12); }
   .steps { list-style: none; padding: 0; margin: 16px 0; counter-reset: s; }
   .steps li { counter-increment: s; display: flex; gap: 14px; align-items: flex-start; padding: 10px 0; }
   .steps li::before { content: counter(s); flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--input); display: grid; place-items: center; font-weight: 700; }
@@ -44,7 +53,7 @@
 </style>
 </head>
 <body>
-<header><span class="mark" aria-hidden="true">H</span><a class="brand" href="/">Handshake</a></header>
+<header><a class="brand" href="/" aria-label="Handshake home"><img src="/media/brand/handshake-horizontal-dark.svg" alt="Handshake" width="122" height="30"></a><nav class="nav"><a href="/preview/">Live demo</a><a href="/privacy">Privacy</a></nav></header>
 <main>
 {{body}}
 </main>

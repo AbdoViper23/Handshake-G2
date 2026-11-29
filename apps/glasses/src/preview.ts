@@ -185,70 +185,136 @@ export const GUIDE: Step[] = [
 ]
 
 const CSS = `
-:root{color-scheme:dark}
-body{margin:0;background:#0d0f0d;color:#d6d9d6;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
-.wrap{max-width:1240px;margin:0 auto;padding:20px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px}
-@media (max-width:900px){.wrap{grid-template-columns:1fr;padding:12px}}
-h1{font-size:20px;margin:0}
-.sub{color:#8d948d;margin:2px 0 14px}
-.badge{display:inline-block;background:#fef991;color:#111;font-weight:700;font-size:12px;letter-spacing:.06em;border-radius:6px;padding:2px 8px;margin-left:8px;vertical-align:2px}
-.glasses{background:linear-gradient(#1b1e1b,#121412);border:1px solid #2a2e2a;border-radius:28px;padding:18px;box-shadow:0 10px 40px #0008}
-#lens{display:block;width:100%;aspect-ratio:2/1;border-radius:14px;background:#000;image-rendering:auto}
-.cap{min-height:52px;margin-top:14px;padding:10px 14px;border-left:3px solid #3cfa44;background:#151815;border-radius:8px}
-.cap b{color:#fff}.cap .why{color:#9aa39a;font-size:14px}
-.panel{background:#151815;border:1px solid #252925;border-radius:16px;padding:16px;align-self:start}
-.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#8d948d;margin:0 0 10px}
-.pad{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
-button{font:inherit;color:#e9ece9;background:#222722;border:1px solid #353b35;border-radius:10px;padding:10px 8px;cursor:pointer;touch-action:manipulation;user-select:none}
-button:hover{background:#2a302a}button:active,button.on{background:#3cfa44;color:#062b08;border-color:#3cfa44}
-button.want{outline:2px solid #fef991;outline-offset:2px;animation:pulse 1.2s infinite}
-@keyframes pulse{50%{outline-color:transparent}}
+:root{color-scheme:dark;--ink:#101312;--bg:#0b0d0c;--panel:#151917;--panel2:#1b201d;--line:#262d29;--text:#eef1ee;--dim:#8f9893;--lime:#c8f55a;--lens:#3cfa44}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 30% -10%,#1a2116 0%,transparent 60%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.005em;min-height:100vh}
+a{color:inherit}
+.top{position:sticky;top:0;z-index:5;background:rgba(16,19,18,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1280px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:16px}
+.logo{display:flex;align-items:center}.logo img{height:30px;width:auto;display:block}
+.tag{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--lime);border:1px solid rgba(200,245,90,.35);background:rgba(200,245,90,.08);border-radius:999px;padding:3px 10px}
+.nav{margin-left:auto;display:flex;gap:6px;align-items:center}
+.nav a{font-size:14px;color:var(--dim);text-decoration:none;padding:7px 12px;border-radius:999px}
+.nav a:hover{color:var(--text);background:var(--panel2)}
+.nav a.cta{background:var(--lime);color:var(--ink);font-weight:700}
+.nav a.cta:hover{background:#d6fb76;color:var(--ink)}
+.wrap{max-width:1280px;margin:0 auto;padding:28px 24px 40px;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:28px}
+@media (max-width:980px){.wrap{grid-template-columns:1fr;padding:18px 14px 32px}.nav a:not(.cta){display:none}.tag{display:none}.top-in{padding:10px 14px}.intro h1{font-size:23px}}
+.nav a.cta{white-space:nowrap}
+.intro h1{font-size:26px;line-height:1.2;letter-spacing:-.025em;margin:0 0 6px}
+.intro h1 span{color:var(--lime)}
+.intro p{color:var(--dim);margin:0 0 18px;max-width:820px;font-size:15px}
+.glasses{position:relative;background:linear-gradient(160deg,#1d2320,#111413 60%);border:1px solid var(--line);border-radius:30px;padding:20px;box-shadow:0 30px 80px -30px #000,inset 0 1px 0 rgba(255,255,255,.04)}
+.glasses::before{content:"";position:absolute;inset:-1px;border-radius:30px;padding:1px;background:linear-gradient(140deg,rgba(200,245,90,.35),transparent 40%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+#lens{display:block;width:100%;aspect-ratio:2/1;border-radius:16px;background:#000;box-shadow:0 0 0 1px #000,0 0 60px -10px rgba(60,250,68,.18)}
+.lens-meta{display:flex;justify-content:space-between;gap:10px;margin-top:12px;font-size:12px;color:var(--dim);letter-spacing:.02em}
+.lens-meta b{color:var(--text);font-weight:600}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4a524d;margin-right:6px;vertical-align:1px}
+.dot.on{background:#ff5a52;box-shadow:0 0 0 4px rgba(255,90,82,.18);animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.45}}
+.stepcard{margin-bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+.prog{height:4px;border-radius:4px;background:var(--panel2);overflow:hidden;margin-bottom:14px}
+.prog i{display:block;height:100%;width:0;background:var(--lime);border-radius:4px;transition:width .45s ease}
+.cap{min-height:64px}
+.cap b{display:block;font-size:19px;letter-spacing:-.015em;color:#fff;margin-bottom:4px}
+.cap .say{display:inline-block;margin:6px 0 8px;padding:8px 14px;border-radius:14px 14px 14px 4px;background:var(--panel2);border:1px solid var(--line);font-style:italic;color:#dfe5e0}
+.cap .why{color:var(--dim);font-size:14.5px}
+.trust{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.trust span{font-size:12.5px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:rgba(255,255,255,.015)}
+.trust span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--lime);margin-right:7px;vertical-align:1px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:18px;align-self:start;position:sticky;top:76px}
+@media (max-width:980px){.panel{position:static}}
+.panel h2{font-size:11.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin:18px 0 10px;font-weight:700}
+.panel h2:first-of-type{margin-top:16px}
+.modes{display:flex;gap:4px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:14px}
+.modes button{flex:1;border:0;background:transparent;color:var(--dim);border-radius:10px;padding:9px 8px;font-weight:600}
+.modes button.on{background:var(--panel2);color:var(--text);box-shadow:0 1px 0 rgba(255,255,255,.05)}
+.modes button:hover{background:var(--panel2)}
+.pad{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 10px;cursor:pointer;touch-action:manipulation;user-select:none;transition:background .15s,border-color .15s,transform .05s;display:flex;align-items:center;justify-content:center;gap:8px}
+button:hover{border-color:#36403a;background:#212723}
+button:active{transform:translateY(1px)}
+.pad button.on,.pad button:active{background:var(--lime);color:var(--ink);border-color:var(--lime)}
+button.want{border-color:var(--lime);box-shadow:0 0 0 3px rgba(200,245,90,.22);animation:pulse 1.3s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(200,245,90,0)}}
+kbd{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--dim);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:3px 5px}
+button.want kbd,button.on kbd{color:inherit;border-color:currentColor}
 .wide{grid-column:1/-1}
-.modes{display:flex;gap:6px;margin-bottom:12px}.modes button{flex:1}
-ol{padding-left:20px;margin:8px 0;color:#8d948d;font-size:13px}ol li.ok{color:#3cfa44}ol li.cur{color:#fff;font-weight:600}
-.keys,.note{color:#7d857d;font-size:12px}
-select{width:100%;font:inherit;background:#222722;color:#e9ece9;border:1px solid #353b35;border-radius:10px;padding:8px}
+ol{list-style:none;padding:0;margin:0;counter-reset:s;font-size:13.5px}
+ol li{counter-increment:s;position:relative;padding:6px 0 6px 34px;color:var(--dim);line-height:1.35}
+ol li::before{content:counter(s);position:absolute;left:0;top:4px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--dim)}
+ol li.ok{color:#b9c2bc}ol li.ok::before{content:"\\2713";background:var(--lime);border-color:var(--lime);color:var(--ink)}
+ol li.cur{color:#fff;font-weight:600}ol li.cur::before{border-color:var(--lime);color:var(--lime);box-shadow:0 0 0 3px rgba(200,245,90,.15)}
+.keys,.note{color:var(--dim);font-size:12px;margin:10px 0 0}
+select{width:100%;font:inherit;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px}
+#reset{width:100%;margin-top:14px;background:transparent;color:var(--dim)}
+#reset:hover{color:var(--text)}
+footer{max-width:1280px;margin:0 auto;padding:0 24px 40px;color:var(--dim);font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+footer img{height:18px;opacity:.85}
 `
 
 /** `getApp` returns the running app once started (the demo controls call its API with its own token). */
 export function mountPreview(bridge: MockBridge, getApp: () => App | null): void {
   const root = document.querySelector<HTMLDivElement>('#app')
   if (!root) return
-  document.title = 'Handshake - lens preview'
+  document.title = 'Handshake - live demo'
+  for (const [rel, href, type] of [
+    ['icon', '/media/brand/favicon.svg', 'image/svg+xml'],
+    ['apple-touch-icon', '/media/brand/apple-touch-icon.png', ''],
+  ] as const) {
+    const l = document.createElement('link')
+    l.rel = rel
+    l.href = href
+    if (type) l.type = type
+    document.head.append(l)
+  }
   const style = document.createElement('style')
   style.textContent = CSS
   document.head.append(style)
   root.innerHTML = `
+    <header class="top"><div class="top-in">
+      <a class="logo" href="/" aria-label="Handshake home"><img src="/media/brand/handshake-horizontal-dark.svg" alt="Handshake" width="122" height="30"></a>
+      <span class="tag">Live demo</span>
+      <nav class="nav"><a href="/">How it works</a><a href="/privacy">Privacy</a><a class="cta" href="/link">Link your glasses</a></nav>
+    </div></header>
     <div class="wrap">
       <main>
-        <h1>Handshake on Even G2 <span class="badge">DEMO DATA</span></h1>
-        <p class="sub"><b>Others are assistants for you. Handshake is an agreement between two people: what you say out loud gets booked, tracked, confirmed by both sides, and verified.</b><br>The real app and server with sample data and a scripted conversation. The lens is shown at 2x with the firmware's text widths and line breaks; the font itself is an approximation.</p>
-        <div class="glasses"><canvas id="lens" width="${W * 2}" height="${H * 2}" aria-label="Glasses display"></canvas></div>
-        <div class="cap" id="cap" aria-live="polite"><b>Guided demo</b><div class="why">Press the highlighted gesture. Each step says why the moment matters.</div></div>
+        <div class="intro">
+          <h1>An agreement between two people, <span>caught as you talk.</span></h1>
+          <p>Others are assistants for you. Handshake is an agreement between two people: what you say out loud gets booked, tracked, confirmed by both sides, and verified. This is the real app and server on an Even Realities G2 lens, with sample data and a scripted conversation.</p>
+        </div>
+        <section class="stepcard">
+          <div class="prog" aria-hidden="true"><i id="prog"></i></div>
+          <div class="cap" id="cap" aria-live="polite"><b>Guided demo</b><div class="why">Press the highlighted gesture. Each step says why the moment matters.</div></div>
+        </section>
+        <div class="glasses"><canvas id="lens" width="${W * 2}" height="${H * 2}" aria-label="Glasses display"></canvas>
+          <div class="lens-meta"><span><span class="dot" id="rec-dot"></span><b>Right lens</b> · 576 × 288, firmware text widths</span><span id="mic">Mic off</span></div>
+        </div>
+        <div class="trust"><span>Listens only when you start it</span><span>No audio stored</span><span>Nothing sent without a hold</span><span>Both sides see what was captured</span><span>Sample data: every lens header says DEMO</span></div>
         <pre id="lens-text" aria-live="polite" style="position:absolute;left:-9999px">lens</pre>
       </main>
       <aside class="panel">
         <div class="modes"><button id="m-guided" class="on">Guided demo</button><button id="m-free">Free mode</button></div>
         <h2>Gestures</h2>
         <div class="pad">
-          <button data-g="tap" title="Enter">Tap</button>
-          <button data-g="double" title="Backspace">Double tap</button>
-          <button data-g="up" title="Arrow up">Swipe up</button>
-          <button data-g="down" title="Arrow down">Swipe down</button>
-          <button data-g="hold" class="wide" title="Hold Space">Hold (press and hold)</button>
+          <button data-g="tap" title="Enter">Tap <kbd>Enter</kbd></button>
+          <button data-g="double" title="Backspace">Double tap <kbd>⌫</kbd></button>
+          <button data-g="up" title="Arrow up">Swipe up <kbd>↑</kbd></button>
+          <button data-g="down" title="Arrow down">Swipe down <kbd>↓</kbd></button>
+          <button data-g="hold" class="wide" title="Hold Space">Press and hold <kbd>Space</kbd></button>
+        </div>
+        <div id="guide"><h2>Steps</h2><ol id="steps"></ol></div>
+        <div id="free" hidden>
+          <h2>Demo controls</h2>
+          <div class="pad"><button data-act="later" class="wide">Two days later</button><button data-act="intro" class="wide">Omar sends the intro email</button></div>
         </div>
         <h2>Menu (tap, then hold)</h2>
         <select id="menu" aria-label="Contextual menu"><option value="">Choose a menu item...</option></select>
-        <div id="guide"><h2 style="margin-top:14px">Steps</h2><ol id="steps"></ol></div>
-        <div id="free" hidden>
-          <h2 style="margin-top:14px">Demo controls</h2>
-          <div class="pad"><button data-act="later" class="wide">Two days later</button><button data-act="intro" class="wide">Omar sends the intro email</button></div>
-        </div>
-        <button id="reset" class="wide" style="width:100%;margin-top:6px">Reset demo</button>
-        <p class="keys">Keys: Enter tap, Backspace double tap, arrows swipe, hold Space, 1-6 menu.</p>
-        <p class="note" id="mic">Mic off</p>
+        <button id="reset" class="wide">Reset demo</button>
+        <p class="keys">Keys: Enter tap · Backspace double tap · arrows swipe · hold Space · 1-6 menu</p>
       </aside>
-    </div>`
+    </div>
+    <footer><img src="/media/brand/handshake-symbol-white.svg" alt="" width="18" height="18"><span>Handshake for Even Realities G2 · Track 04: AI Assistants &amp; Work · Google Calendar, Gmail, Drive</span></footer>`
 
   const canvas = document.querySelector<HTMLCanvasElement>('#lens')
   const ctx = canvas?.getContext('2d')
@@ -288,7 +354,8 @@ export function mountPreview(bridge: MockBridge, getApp: () => App | null): void
       frames = null
     }
     if (micEl)
-      micEl.textContent = bridge.micOn ? 'Mic on: silent frames play the scripted conversation' : 'Mic off'
+      micEl.textContent = bridge.micOn ? 'Listening: the scripted conversation is playing' : 'Mic off'
+    document.querySelector('#rec-dot')?.classList.toggle('on', bridge.micOn)
   }, 200)
 
   // ---------- gestures (buttons + keys) ----------
@@ -349,7 +416,9 @@ export function mountPreview(bridge: MockBridge, getApp: () => App | null): void
   let step = 0
   let running = false
   stepsEl.innerHTML = GUIDE.map((s, i) => `<li data-i="${i}">${s.say}</li>`).join('')
+  const progEl = document.querySelector<HTMLElement>('#prog')
   const show = () => {
+    if (progEl) progEl.style.width = `${Math.round((Math.min(step, GUIDE.length) / GUIDE.length) * 100)}%`
     for (const b of buttons.values()) b.classList.remove('want')
     stepsEl.querySelectorAll('li').forEach((li, i) => {
       li.className = i < step ? 'ok' : i === step && guided ? 'cur' : ''
@@ -368,7 +437,7 @@ export function mountPreview(bridge: MockBridge, getApp: () => App | null): void
       return
     }
     if (s.gesture) buttons.get(s.gesture)?.classList.add('want')
-    capEl.innerHTML = `<b>${step + 1}/${GUIDE.length}. ${s.say}</b>${s.caption ? `<div>${s.caption}</div>` : ''}<div class="why">${s.why}</div>`
+    capEl.innerHTML = `<b>${step + 1}/${GUIDE.length}. ${s.say}</b>${s.caption ? `<div class="say">${s.caption}</div>` : ''}<div class="why">${s.why}</div>`
   }
   const advance = async () => {
     if (!guided || running) return
