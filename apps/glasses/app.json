@@ -10,7 +10,7 @@
       "name": "network",
       "desc": "Connects to the Handshake server for calendar, email and transcription.",
       "whitelist": [
-        "http://localhost:8787"
+        "https://handshake-r9su.onrender.com"
       ]
     },
     {

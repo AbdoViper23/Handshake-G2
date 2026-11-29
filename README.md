@@ -10,8 +10,10 @@ An Even Realities G2 app for face-to-face conversations, built on Google Calenda
 
 ## Try it
 
-- **Guided demo, no sign-in:** run the server locally (three commands below, no keys needed) and open <http://localhost:8787/preview/>. The demo video walks the same flow. It walks one conversation step by step with sample data, highlights the gesture to press, and every lens header says `DEMO`.
-- **Your own Google account:** with Google OAuth keys in `.env`, open <http://localhost:8787/link>, sign in with Google, and enter the code shown on the lens. The OAuth app is in Google's Testing mode, so only accounts added as test users can sign in, and Google first shows a "Google hasn't verified this app" screen; choose Continue.
+- **Guided demo, no sign-in, hosted:** open <https://handshake-r9su.onrender.com/preview/>. It walks one conversation step by step with sample data, highlights the gesture to press, and every lens header says `DEMO`. The demo video walks the same flow. The server runs on Render's free tier: if it has been idle, the first load can take up to a minute while it wakes up.
+- **On G2 or in the simulator:** `handshake.ehpk` (attached to the GitHub release) is built against the hosted server (`https://handshake-r9su.onrender.com`). Tap on the pair screen to try the demo without an account. To build it yourself: `VITE_API_BASE_URL=https://handshake-r9su.onrender.com VITE_WS_URL=wss://handshake-r9su.onrender.com/v1/live pnpm run pack`.
+- **Your own Google account:** open <https://handshake-r9su.onrender.com/link>, sign in with Google, and enter the code shown on the lens. The OAuth app is in Google's Testing mode, so only accounts added as test users can sign in, and Google first shows a "Google hasn't verified this app" screen; choose Continue.
+- **Locally, no keys needed:** the three commands below, then <http://localhost:8787/preview/>.
 
 ```bash
 pnpm install
