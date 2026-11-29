@@ -15,7 +15,8 @@ services:
     # Migrations run on start (openDb, drizzle migrator) before the server listens.
     startCommand: cd apps/server && ./node_modules/.bin/tsx src/index.ts
     healthCheckPath: /healthz
-    autoDeploy: false
+    # Every push to main deploys (D43 follow-up: judging window, keep the live demo current).
+    autoDeploy: true
     envVars:
       - key: NODE_ENV
         value: production
