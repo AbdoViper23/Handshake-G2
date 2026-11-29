@@ -54,7 +54,7 @@ describe('/link and Google OAuth (P10)', () => {
     expect(r.body).toContain('demo mode')
     const landing = await t.app.inject({ method: 'GET', url: '/' })
     expect(landing.statusCode).toBe(200)
-    for (const x of ['Try the demo', 'href="/preview/"', 'href="/privacy"', '/media/hero.gif'])
+    for (const x of ['Try the live demo', 'href="/preview/"', 'href="/privacy"', '/media/lens/32-conflict.png'])
       expect(landing.body).toContain(x)
     expect(r.headers['content-security-policy']).toContain("default-src 'self'")
   })

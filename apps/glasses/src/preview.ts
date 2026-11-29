@@ -185,9 +185,10 @@ export const GUIDE: Step[] = [
 ]
 
 const CSS = `
+@font-face{font-family:Inter;src:url(/media/fonts/inter-latin-wght.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:dark;--ink:#101312;--bg:#0b0d0c;--panel:#151917;--panel2:#1b201d;--line:#262d29;--text:#eef1ee;--dim:#8f9893;--lime:#c8f55a;--lens:#3cfa44}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(1200px 600px at 30% -10%,#1a2116 0%,transparent 60%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.005em;min-height:100vh}
+body{margin:0;background:radial-gradient(1200px 600px at 30% -10%,#1a2116 0%,transparent 60%),var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.005em;min-height:100vh}
 a{color:inherit}
 .top{position:sticky;top:0;z-index:5;background:rgba(16,19,18,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .top-in{max-width:1280px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:16px}
@@ -273,7 +274,7 @@ export function mountPreview(bridge: MockBridge, getApp: () => App | null): void
   document.head.append(style)
   root.innerHTML = `
     <header class="top"><div class="top-in">
-      <a class="logo" href="/" aria-label="Handshake home"><img src="/media/brand/handshake-horizontal-dark.svg" alt="Handshake" width="122" height="30"></a>
+      <a class="logo" href="/" aria-label="Handshake home"><img src="/media/brand/handshake-horizontal-lime.svg" alt="Handshake" width="122" height="30"></a>
       <span class="tag">Live demo</span>
       <nav class="nav"><a href="/">How it works</a><a href="/privacy">Privacy</a><a class="cta" href="/link">Link your glasses</a></nav>
     </div></header>

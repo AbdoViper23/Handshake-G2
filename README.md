@@ -198,6 +198,7 @@ Built during Nov 23-29, 2026. What existed before Nov 23:
 - The official Even Hub `asr` template ([even-realities/evenhub-templates](https://github.com/even-realities/evenhub-templates)), imported unchanged in commit `b9873dc` and then rewritten.
 - Official SDKs and tools: `@evenrealities/even_hub_sdk`, `@evenrealities/pretext`, `@evenrealities/evenhub-cli`, `@evenrealities/evenhub-simulator`, `@anthropic-ai/sdk`, `googleapis`.
 - Open-source libraries: Fastify (`@fastify/cors`, `@fastify/websocket`, `@fastify/static`, `@fastify/cookie`), zod, Drizzle ORM, PGlite, postgres.js, chrono-node, ws, Vite, TypeScript, Vitest, ESLint, Prettier, tsx, Playwright, pngjs and gifenc (screenshot and GIF scripts only).
+- The Inter typeface (SIL Open Font License, `apps/web/public/fonts/`), self-hosted for the web pages.
 
 Nothing else: all product code, docs, prompts and eval cases were written during the build week.
 

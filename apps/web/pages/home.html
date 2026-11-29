@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handshake · Say it. Book it. Keep it.</title>
+<meta name="description" content="Handshake for Even Realities G2: the calendar clash shows up while you are still talking, a time you both agree on books itself, both sides confirm a receipt, and Gmail verifies promises kept.">
+<link rel="icon" href="/media/brand/favicon.ico" sizes="48x48">
+<link rel="icon" href="/media/brand/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/media/brand/apple-touch-icon.png">
+<link rel="manifest" href="/media/brand/site.webmanifest">
+<meta name="theme-color" content="#101312">
+<meta property="og:title" content="Handshake · Say it. Book it. Keep it.">
+<meta property="og:description" content="Others are assistants for you. Handshake is an agreement between two people.">
+<meta property="og:image" content="/media/brand/handshake-horizontal-dark.png">
+<link rel="preload" href="/media/fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Inter;src:url(/media/fonts/inter-latin-wght.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--ink:#101312;--bg:#0a0c0b;--s1:#121614;--s2:#181d1a;--line:#232a26;--line2:#2e3631;--text:#f1f4f1;--dim:#959e98;--mute:#6b746e;--lime:#c8f55a;--lime2:#d9fb84;--lens:#3cfa44;--r:22px}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.011em;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;height:auto;display:block}
+.c{max-width:1200px;margin:0 auto;padding:0 28px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--lime);background:rgba(200,245,90,.07);border:1px solid rgba(200,245,90,.22);border-radius:999px;padding:6px 14px}
+.eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 4px rgba(200,245,90,.15)}
+.btn{display:inline-flex;align-items:center;gap:10px;font-weight:650;font-size:16px;border-radius:14px;padding:15px 24px;transition:transform .15s,background .15s,border-color .15s;white-space:nowrap}
+.btn:hover{transform:translateY(-1px)}
+.btn.p{background:var(--lime);color:var(--ink);box-shadow:0 10px 30px -12px rgba(200,245,90,.55)}
+.btn.p:hover{background:var(--lime2)}
+.btn.g{border:1px solid var(--line2);color:var(--text);background:rgba(255,255,255,.02)}
+.btn.g:hover{border-color:#46514a;background:rgba(255,255,255,.05)}
+.btn svg{width:18px;height:18px}
+h1,h2,h3{letter-spacing:-.035em;line-height:1.05;margin:0}
+.sec{padding:120px 0}
+.sec-h{max-width:760px;margin:0 0 56px}
+.sec-h .k{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--lime);margin-bottom:16px}
+.sec-h h2{font-size:clamp(34px,4.6vw,54px);font-weight:750}
+.sec-h p{color:var(--dim);font-size:19px;margin:18px 0 0;line-height:1.55}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:20;background:rgba(10,12,11,.72);backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid rgba(255,255,255,.05)}
+.nav .c{display:flex;align-items:center;gap:28px;height:70px}
+.nav .logo img{height:28px;width:auto}
+.nav .links{display:flex;gap:6px;margin-left:12px}
+.nav .links a{font-size:15px;color:var(--dim);padding:8px 12px;border-radius:10px}
+.nav .links a:hover{color:var(--text);background:rgba(255,255,255,.04)}
+.nav .right{margin-left:auto;display:flex;gap:10px;align-items:center}
+.nav .btn{padding:10px 18px;font-size:15px;border-radius:12px}
+
+/* hero */
+.hero{position:relative;padding:96px 0 110px;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:-30% -10% auto 30%;height:900px;background:radial-gradient(closest-side,rgba(200,245,90,.13),transparent 70%);pointer-events:none}
+.hero::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse 70% 60% at 50% 30%,#000,transparent 75%);pointer-events:none}
+.hero .c{position:relative;z-index:1;display:grid;grid-template-columns:1.02fr 1fr;gap:64px;align-items:center}
+.hero h1{font-size:clamp(48px,7vw,88px);font-weight:800;margin:26px 0 24px;letter-spacing:-.05em;line-height:.98}
+.hero h1 em{font-style:normal;color:var(--lime)}
+.hero .lead{font-size:20px;color:#c9d0cb;max-width:540px;margin:0 0 36px;line-height:1.55}
+.hero .lead b{color:var(--text);font-weight:600}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.hero .note{margin-top:22px;font-size:14px;color:var(--mute)}
+.stage{position:relative}
+.frame{position:relative;border-radius:34px;padding:16px;background:linear-gradient(155deg,#252c28,#0f1211 55%);border:1px solid var(--line2);box-shadow:0 50px 120px -40px rgba(0,0,0,.9),0 0 0 1px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06)}
+.frame .lens{border-radius:20px;overflow:hidden;background:#000;box-shadow:0 0 80px -20px rgba(60,250,68,.35)}
+.frame .bar{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--mute);padding:12px 6px 0}
+.frame .bar b{color:var(--dim);font-weight:600}
+.rec{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff5a52;margin-right:7px;box-shadow:0 0 0 4px rgba(255,90,82,.16);animation:bl 1.6s infinite}
+@keyframes bl{50%{opacity:.4}}
+.chip{position:absolute;display:flex;align-items:center;gap:10px;background:rgba(18,22,20,.92);backdrop-filter:blur(10px);border:1px solid var(--line2);border-radius:16px;padding:12px 16px;font-size:14px;font-weight:600;box-shadow:0 20px 50px -20px #000;animation:fl 6s ease-in-out infinite}
+.chip small{display:block;font-weight:500;color:var(--dim);font-size:12.5px}
+.chip .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:rgba(200,245,90,.12);color:var(--lime);flex:none}
+.chip .ic svg{width:18px;height:18px}
+.chip.a{left:-40px;bottom:-62px}
+.chip.b{right:-22px;top:-26px;animation-delay:-3s}
+@keyframes fl{50%{transform:translateY(-8px)}}
+.quote{position:absolute;left:24px;top:-56px;background:var(--text);color:var(--ink);font-weight:600;font-size:15px;border-radius:18px 18px 18px 4px;padding:11px 16px;box-shadow:0 20px 40px -20px #000}
+.quote span{color:#5a625d;font-weight:500}
+
+/* works with */
+.with{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--s1)}
+.with .c{display:flex;align-items:center;gap:40px;justify-content:space-between;flex-wrap:wrap;padding-top:26px;padding-bottom:26px}
+.with .t{font-size:13px;color:var(--mute);letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.with .l{display:flex;gap:38px;flex-wrap:wrap}
+.with .l span{font-weight:650;color:#aeb6b0;font-size:17px;letter-spacing:-.02em;display:flex;align-items:center;gap:9px}
+.with .l span i{width:8px;height:8px;border-radius:2px;background:var(--line2)}
+
+/* problem */
+.problem .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.pcard{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:30px}
+.pcard .n{font-size:15px;font-weight:700;color:var(--mute);margin-bottom:46px}
+.pcard h3{font-size:24px;font-weight:700;letter-spacing:-.025em;margin-bottom:10px;line-height:1.2}
+.pcard p{color:var(--dim);margin:0}
+
+/* during band */
+.during{background:linear-gradient(180deg,var(--bg),var(--s1))}
+.tl{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:0;border:1px solid var(--line);border-radius:28px;overflow:hidden;background:var(--s1)}
+.tl > div{padding:38px 34px;position:relative}
+.tl > div + div{border-left:1px solid var(--line)}
+.tl .ph{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.tl h3{font-size:26px;font-weight:700;margin:18px 0 10px;letter-spacing:-.03em;line-height:1.2}
+.tl p{color:var(--dim);margin:0}
+.tl .who{margin-top:26px;font-size:14px;color:var(--mute);font-weight:600}
+.tl .hs{background:radial-gradient(120% 90% at 50% 0%,rgba(200,245,90,.12),transparent 70%),#151a16}
+.tl .hs .ph,.tl .hs .who{color:var(--lime)}
+.tl .hs h3{color:#fff}
+
+/* how */
+.steps{display:flex;flex-direction:column;gap:22px}
+.step{display:grid;grid-template-columns:1fr 1.1fr;gap:56px;align-items:center;background:var(--s1);border:1px solid var(--line);border-radius:30px;padding:44px}
+.step:nth-child(even){grid-template-columns:1.1fr 1fr}
+.step:nth-child(even) .txt{order:2}
+.step .num{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgba(200,245,90,.1);color:var(--lime);font-weight:750;font-size:15px;margin-bottom:22px}
+.step h3{font-size:clamp(28px,3vw,38px);font-weight:750;margin-bottom:16px;line-height:1.1}
+.step p{color:var(--dim);font-size:17.5px;margin:0 0 20px}
+.step ul{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.step li{display:flex;gap:10px;align-items:flex-start;color:#c3cac5;font-size:15.5px}
+.step li::before{content:"";flex:none;width:18px;height:18px;margin-top:3px;border-radius:50%;background:rgba(200,245,90,.14)}
+.step li{position:relative}
+.step li::after{content:"";position:absolute;left:6px;top:7.5px;width:4px;height:7px;border:solid var(--lime);border-width:0 2.2px 2.2px 0;transform:rotate(45deg)}
+.shot{position:relative;border-radius:24px;padding:12px;background:linear-gradient(155deg,#232a26,#0e1110 60%);border:1px solid var(--line2);box-shadow:0 30px 80px -40px #000}
+.shot img{border-radius:14px;box-shadow:0 0 60px -24px rgba(60,250,68,.4)}
+.shot.two{display:grid;gap:10px}
+.shot .cap{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute);padding:10px 4px 0}
+.tag0{position:absolute;right:20px;top:-16px;background:var(--lime);color:var(--ink);font-weight:750;font-size:14px;border-radius:999px;padding:7px 14px;box-shadow:0 12px 30px -10px rgba(200,245,90,.6)}
+
+/* trust */
+.trust .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.tcard{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:30px;transition:border-color .2s}
+.tcard:hover{border-color:var(--line2)}
+.tcard .ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--s2);border:1px solid var(--line2);color:var(--lime);margin-bottom:22px}
+.tcard .ic svg{width:22px;height:22px}
+.tcard h3{font-size:20px;font-weight:700;letter-spacing:-.02em;margin-bottom:8px;line-height:1.25}
+.tcard p{color:var(--dim);margin:0;font-size:15.5px}
+
+/* numbers */
+.nums{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:28px;overflow:hidden}
+.nums > div{padding:44px 36px;background:var(--s1)}
+.nums > div + div{border-left:1px solid var(--line)}
+.nums .v{font-size:clamp(46px,5.4vw,68px);font-weight:800;letter-spacing:-.05em;line-height:1;color:var(--lime)}
+.nums .l{font-size:18px;font-weight:650;margin:16px 0 6px;letter-spacing:-.02em}
+.nums .d{color:var(--mute);font-size:14.5px}
+.fine{color:var(--mute);font-size:14px;margin-top:18px}
+
+/* final */
+.final{padding:40px 0 120px}
+.final .box{position:relative;overflow:hidden;border-radius:36px;padding:84px 60px;text-align:center;background:radial-gradient(90% 120% at 50% 0%,rgba(200,245,90,.18),transparent 60%),var(--s1);border:1px solid var(--line2)}
+.final .mark{width:64px;height:64px;margin:0 auto 28px;opacity:.95}
+.final h2{font-size:clamp(36px,5vw,62px);font-weight:800;letter-spacing:-.045em}
+.final p{color:var(--dim);font-size:19px;margin:18px auto 36px;max-width:560px}
+.final .cta{justify-content:center}
+
+footer{border-top:1px solid var(--line);padding:40px 0 56px;color:var(--mute);font-size:14px}
+footer .c{display:flex;gap:30px;align-items:center;flex-wrap:wrap}
+footer img{height:24px;width:auto}
+footer nav{display:flex;gap:22px;flex-wrap:wrap;margin-left:auto}
+footer nav a:hover{color:var(--text)}
+
+@media (max-width:1000px){
+  .hero .c,.step,.step:nth-child(even){grid-template-columns:1fr}
+  .step:nth-child(even) .txt{order:0}
+  .hero{padding:64px 0 90px}
+  .stage{margin-top:40px}
+  .problem .grid,.trust .grid,.nums,.tl{grid-template-columns:1fr}
+  .tl > div + div,.nums > div + div{border-left:0;border-top:1px solid var(--line)}
+  .nav .links{display:none}
+  .sec{padding:84px 0}
+  .step{padding:28px;gap:30px}
+  .chip.a{position:relative;left:auto;bottom:auto;margin-top:16px;display:inline-flex}.chip.b{right:8px}
+}
+@media (max-width:560px){
+  .c{padding:0 18px}
+  .nav .g{display:none}
+  .quote{display:none}
+  .final .box{padding:60px 24px}
+  .chip.b{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="nav"><div class="c">
+  <a class="logo" href="/" aria-label="Handshake home"><img src="/media/brand/handshake-horizontal-lime.svg" alt="Handshake" width="114" height="28"></a>
+  <nav class="links"><a href="#how">How it works</a><a href="#during">Why during</a><a href="#trust">Trust</a><a href="/privacy">Privacy</a></nav>
+  <div class="right"><a class="btn g" href="/link">Link glasses</a><a class="btn p" href="/preview/">Live demo</a></div>
+</div></header>
+
+<section class="hero"><div class="c">
+  <div>
+    <span class="eyebrow"><i></i>For Even Realities G2 glasses</span>
+    <h1>Say it.<br>Book it.<br><em>Keep it.</em></h1>
+    <p class="lead"><b>Others are assistants for you. Handshake is an agreement between two people:</b> what you say out loud gets booked, tracked, confirmed by both sides, and verified.</p>
+    <div class="cta">
+      <a class="btn p" href="/preview/">Try the live demo <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="btn g" href="/link">Link your Google account</a>
+    </div>
+    <p class="note">No account needed for the demo · Works with Google Calendar, Gmail and Drive</p>
+  </div>
+  <div class="stage">
+    <div class="quote">“Tuesday at three?” <span>Omar</span></div>
+    <div class="frame">
+      <div class="lens"><img src="/media/lens/32-conflict.png" width="1152" height="576" alt="The G2 lens mid-conversation: Tue 3:00 PM clashes with Sara, with Omar at 4:00 PM and 5:00 PM offered first"></div>
+      <div class="bar"><span><span class="rec"></span><b>Mid-conversation</b> · the real app on the G2 lens</span><span>576 × 288</span></div>
+    </div>
+    <div class="chip b"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span>Calendar checked<small>before you said yes</small></span></div>
+    <div class="chip a"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Booked Tue 4:00 PM<small>both agreed out loud · taps used: 0</small></span></div>
+  </div>
+</div></section>
+
+<section class="with"><div class="c">
+  <span class="t">Built on</span>
+  <div class="l"><span><i></i>Even Realities G2</span><span><i></i>Google Calendar</span><span><i></i>Gmail</span><span><i></i>Google Drive</span></div>
+</div></section>
+
+<section class="sec problem"><div class="c">
+  <div class="sec-h">
+    <div class="k">The problem</div>
+    <h2>The biggest commitments of your day are never typed.</h2>
+    <p>They are spoken, face to face, and nobody writes them down. So they break in the same three ways.</p>
+  </div>
+  <div class="grid">
+    <div class="pcard"><div class="n">01</div><h3>“Sure, Tuesday at three.”</h3><p>You said yes before checking. You already had Sara at three, and now somebody gets an apology.</p></div>
+    <div class="pcard"><div class="n">02</div><h3>“I’ll send you the deck.”</h3><p>A promise made in passing, gone by Thursday. The other side remembers it. You don’t.</p></div>
+    <div class="pcard"><div class="n">03</div><h3>“He said he’d intro me.”</h3><p>What they owe you lives in your head. There is no shared record, so nobody can check.</p></div>
+  </div>
+</div></section>
+
+<section class="sec during" id="during"><div class="c">
+  <div class="sec-h">
+    <div class="k">Why during</div>
+    <h2>Other apps brief you before and remind you after. Handshake works during.</h2>
+    <p>The moment that matters is the one where you say yes. That is where Handshake sits: on the lens, while you are still talking.</p>
+  </div>
+  <div class="tl">
+    <div><div class="ph">Before</div><h3>Briefings and prep</h3><p>Useful, but nothing has been agreed yet.</p><div class="who">Other apps</div></div>
+    <div class="hs"><div class="ph">During</div><h3>The clash, the booking and the promises, as they are said</h3><p>Checked against your calendar before you answer. Booked when you both agree. Promises caught in both directions.</p><div class="who">Handshake</div></div>
+    <div><div class="ph">After</div><h3>Reminders and recaps</h3><p>By then the double booking already happened.</p><div class="who">Other apps</div></div>
+  </div>
+</div></section>
+
+<section class="sec" id="how"><div class="c">
+  <div class="sec-h">
+    <div class="k">How it works</div>
+    <h2>One conversation, start to finish.</h2>
+    <p>Real screens from the app on the G2 lens. Tap once to start listening; REC stays on the lens the whole time.</p>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <div class="txt"><span class="num">01</span><h3>Catches the clash while you talk</h3><p>Omar asks for Tuesday at three. Before you answer, Handshake has checked Google Calendar: three o’clock is Sara, and the free slots are already on the lens.</p>
+        <ul><li>Calendar checked as the time is said</li><li>Nearest free slots first, never a double booking</li></ul></div>
+      <div class="shot"><img src="/media/lens/32-conflict.png" width="1152" height="576" alt="Conflict card on the lens"></div>
+    </div>
+    <div class="step">
+      <div class="txt"><span class="num">02</span><h3>Books what you both agree on</h3><p>You say “let’s do four.” Omar says “four works for me.” That is an agreement, so it books itself.</p>
+        <ul><li>Zero taps, no invite until you save</li><li>Six seconds to undo; one-sided or unsure lines wait for you</li></ul></div>
+      <div class="shot"><span class="tag0">Taps used: 0</span><img src="/media/lens/39-auto-booked.png" width="1152" height="576" alt="Heard: 4:00 PM agreed, booked"></div>
+    </div>
+    <div class="step">
+      <div class="txt"><span class="num">03</span><h3>Both sides hold the same receipt</h3><p>Promises are caught in both directions. One hold saves it all, sends the invite, and emails Omar a plain receipt in your thread. He confirms with one tap, no app or account.</p>
+        <ul><li>You owe the deck. Omar owes the intro.</li><li>Omar’s confirmation shows on your lens</li></ul></div>
+      <div class="shot two"><img src="/media/lens/47-review.png" width="1152" height="576" alt="Review: save 3 of 3"><img src="/media/lens/15-home-receipt-confirmed.png" width="1152" height="576" alt="Omar confirmed the agreement"></div>
+    </div>
+    <div class="step">
+      <div class="txt"><span class="num">04</span><h3>Closes the loop, with proof</h3><p>Before you meet again, the lens shows only what is open between you two. One hold sends the real email with the right Drive file. When Omar keeps his word, Gmail proves it and the promise closes itself.</p>
+        <ul><li>Hold to send, two seconds to undo</li><li>Verified from Gmail, not just reminded</li></ul></div>
+      <div class="shot two"><img src="/media/lens/77-close.png" width="1152" height="576" alt="Ready to send the deck to Omar"><img src="/media/lens/70-verified-toast.png" width="1152" height="576" alt="Omar kept: intro to Sara, found in Omar's email"></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="sec trust" id="trust"><div class="c">
+  <div class="sec-h">
+    <div class="k">Trust, by design</div>
+    <h2>A third party in the room has to earn it.</h2>
+    <p>Handshake is built so that the other person would agree to it too.</p>
+  </div>
+  <div class="grid">
+    <div class="tcard"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg></div><h3>Listens only when you start it</h3><p>One tap to start, REC on the lens the whole time, one tap to stop.</p></div>
+    <div class="tcard"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/></svg></div><h3>No audio is stored</h3><p>Speech is transcribed and dropped. Only the lines behind a meeting or promise are kept, for 30 days.</p></div>
+    <div class="tcard"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3>Nothing sent without a hold</h3><p>Emails and invites need a hold on the glasses, then a two-second undo.</p></div>
+    <div class="tcard"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2.5 20c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5M10.5 20c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/></svg></div><h3>Both sides see what was captured</h3><p>The other person gets the receipt and can confirm or fix any line.</p></div>
+    <div class="tcard"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div><h3>No face or voice recognition</h3><p>No biometrics, no camera. People are named from your calendar and what was said.</p></div>
+    <div class="tcard"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div><h3>Keys stay on the server</h3><p>Google tokens are encrypted at rest and never reach the glasses. Delete your data any time.</p></div>
+  </div>
+</div></section>
+
+<section class="sec" style="padding-top:0"><div class="c">
+  <div class="sec-h">
+    <div class="k">Measured</div>
+    <h2>Numbers, not adjectives.</h2>
+  </div>
+  <div class="nums">
+    <div><div class="v">0</div><div class="l">taps to book an agreed time</div><div class="d">Two keys: the model’s verdict and a deterministic check of the transcript.</div></div>
+    <div><div class="v">0.94</div><div class="l">precision and recall</div><div class="d">Meeting detection, 30 cases, on a free model.</div></div>
+    <div><div class="v">~3 s</div><div class="l">from words to card</div><div class="d">Median, on a free model. The demo runs on deterministic rules.</div></div>
+  </div>
+</div></section>
+
+<section class="final"><div class="c">
+  <div class="box">
+    <img class="mark" src="/media/brand/handshake-symbol-white.svg" alt="" width="64" height="64">
+    <h2>Keep your word.</h2>
+    <p>Walk through one full conversation in your browser: the clash, the booking, the receipt and the proof. Sample data, no account, about a minute.</p>
+    <div class="cta"><a class="btn p" href="/preview/">Try the live demo <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn g" href="/link">Link your glasses</a></div>
+  </div>
+</div></section>
+
+<footer><div class="c">
+  <img src="/media/brand/handshake-horizontal-lime.svg" alt="Handshake" width="98" height="24">
+  <span>For Even Realities G2 · Google Calendar, Gmail, Drive</span>
+  <nav><a href="/preview/">Live demo</a><a href="/link">Link glasses</a><a href="/privacy">Privacy</a><a href="https://github.com/AbdoViper23/Handshake-G2">GitHub</a></nav>
+</div></footer>
+
+</body>
+</html>
