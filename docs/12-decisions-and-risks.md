@@ -6,7 +6,7 @@ Record of decisions (ADR style). Add new entries at the bottom with date, decisi
 
 D1. Track 04 (AI Assistants & Work). Track 01 and the crypto tracks are crowded with near-identical apps. Track 04 had 4 builds on Nov 24 and none in our space. Track 04 apps fit the use case (Calendar, Gmail, Drive, Claude).
 
-D2. Headline feature is the live conversation conflict check, not a meeting brief. The organizers' own example is "a short brief before your next meeting", so a brief is table stakes. Live conflict handling plus a two-way promise ledger with auto-verification is not offered by Conversate, Halliday, or any hackathon build we found.
+D2. Headline feature is the live conversation conflict check, not a meeting brief. The organizers' own example is "a short brief before your next meeting", so a brief is table stakes. Live conflict handling plus a two-way promise ledger with auto-verification is not offered by the built-in glasses features or any hackathon build we found.
 
 D3. Claude as the LLM. Claude is a Track 04 app, so using it strengthens eligibility. Gemini is not in Track 04 and is excluded.
 

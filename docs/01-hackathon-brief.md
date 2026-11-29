@@ -88,21 +88,14 @@ Track 04 example prompts from the organizers: "Get a short brief before your nex
 - External calls must be whitelisted in `app.json` and pass CORS. Never ship API keys in the app.
 - Google sign-in does not work inside the WebView. Use a separate login page plus a pairing code.
 
-## Competition snapshot (read on 2026-11-24, 54 builds, 470 hackers)
+## Landscape (read on 2026-11-24)
 
-- Track 01: more than 20 builds, almost all "Telegram inbox + AI draft + tap to send".
-- Tracks 02 and 03: more than 20 builds: price tickers, Polymarket odds, paper trading, liquidation monitors (PerpWatch, WickSight, PulseHUD, Riskline, FUSE Session), an agentic shopping wallet (GlanceCart).
-- Track 04 (ours): 4 builds:
-  - FUSE Brief: pre-meeting brief from Calendar (.ics), Gmail (Takeout mbox export) and Notion; ranked lines, cited answers, one spoken command. No people memory, no promise tracking, not live OAuth.
-  - Nod: Gmail triage with Claude, 3 reply drafts, Gmail draft in 3 taps; strong eval (precision/recall on a 50-email test inbox).
-  - Aside: Notion tasks on the lens, voice capture to a task.
-  - FixGuide AI: phone-repair guides.
-- Nobody does live conversation scheduling conflict checks, two-way promise tracking, or promise auto-verification.
+No other team or product is named in this repo, by choice; the notes below describe categories only.
 
-Outside the hackathon (be honest in the pitch, and differentiate):
-- Conversate (built into G2) gives live transcripts, AI cues and a post-conversation summary with next steps. It has no Calendar or Gmail actions.
-- Halliday G2 "Meeting Flow" gives live prompts and flags incomplete action items. No calendar conflict handling documented.
-- Desktop tools track promises in email/Slack (Littlebird Promise Tracker, readywhen, Vortyx, Cunplo). They work on email and recorded meetings, report later, and are not on a heads-up display.
+- Most builds in the other tracks are inbox triage with AI drafts, market tickers and trading monitors.
+- In Track 04, the builds we saw were pre-meeting briefs, email triage with reply drafts, task capture to a notes app, and how-to guides.
+- Nobody we saw does live conversation scheduling conflict checks, two-way promise tracking, or promise auto-verification.
+- Outside the hackathon, live transcripts with AI cues and post-meeting summaries exist on smart glasses, and desktop tools track promises in email and recorded meetings. They report after the fact, take no Calendar or Gmail action during the conversation, and are not on a heads-up display.
 
 Our one-line positioning: "Calendars catch conflicts in email. Handshake catches them in the conversation, and keeps your word after it."
 

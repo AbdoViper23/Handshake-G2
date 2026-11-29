@@ -149,9 +149,9 @@ G2 glasses ──BLE── Even app WebView (apps/glasses: Vite + TS + Even Hub 
 
 | Metric | Measured (OpenRouter, nemotron-3.5-lightning:free, 2026-11-26 to 28) | Target |
 |---|---|---|
-| Zero-touch auto-resolve precision | **1.00** (3 bookings, 0 wrong) | >= 0.90 |
+| Zero-touch auto-resolve precision | **1.00** (3 bookings, 0 wrong) | >= 0.95 |
 | Zero-touch auto-resolve recall | **0.75** (3 of 4 agreements) | >= 0.70 |
-| Agreement call latency p50 / p90 | **3.1 s / 6.0 s** (2 of 10 calls hit the 6 s timeout) | - |
+| Agreement call latency p50 / p90 | **3.1 s / 6.0 s** (first, uncached run; 2 of 10 calls hit the 6 s timeout, since raised to 15 s; later runs answer from the cache and record no latency) | - |
 | Scheduling precision / recall (30 cases) | **0.94 / 0.94** | >= 0.90 / >= 0.80 |
 | Start time exact match | **0.87** | - |
 | Scheduling call latency p50 / p90 | **3.0 s / 3.6 s** | - |
@@ -163,7 +163,7 @@ Scheduling uses the same two-key idea (D54): the model says whether a meeting is
 
 The free tier allows 50 model requests a day; a full eval needs about 100. `pnpm eval` caches every answer (`eval/.cache/`), paces calls under 20 a minute, stops cleanly at `EVAL_MAX_CALLS` or a daily cap, and resumes the next day, so the pending rows fill in without paying for any answer twice: `LLM_PROVIDER=openrouter OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free EVAL_SETS=scheduling EVAL_MAX_CALLS=40 pnpm eval`. With a paid key, `LLM_PROVIDER=anthropic pnpm eval` runs everything at once on Claude.
 
-What is measured today, with tests: 355 unit and integration tests plus 14 end-to-end tests (`pnpm verify`). The e2e test drives the real glasses app (on a mock bridge) against the real server through flows A-E. The steps are: the conflict card with Free 4:00/5:00, "let's do four" waiting, Omar's "four works for me" booking 4:00 with no touch and no invite, a tap undoing it, a tap booking it, review with the receipt row, hold to save (invites and the receipt only now, as a thread reply), Omar confirming the receipt, the late deck two days later, close with hold and countdown sending exactly one email, and the verifier closing Omar's promise with its source. A Playwright test walks the same flow in the browser preview, including Omar's confirm.
+What is measured today, with tests: 367 unit and integration tests plus 14 end-to-end tests (`pnpm verify`). The e2e test drives the real glasses app (on a mock bridge) against the real server through flows A-E. The steps are: the conflict card with Free 4:00/5:00, "let's do four" waiting, Omar's "four works for me" booking 4:00 with no touch and no invite, a tap undoing it, a tap booking it, review with the receipt row, hold to save (invites and the receipt only now, as a thread reply), Omar confirming the receipt, the late deck two days later, close with hold and countdown sending exactly one email, and the verifier closing Omar's promise with its source. A Playwright test walks the same flow in the browser preview, including Omar's confirm.
 
 Known failure modes we designed for: speaker labels are not identities (who-owes-whom comes from wording and is fixable on Review with "Flip owner"); spoken hours without am/pm are read as business hours; a card is dropped rather than guessed when Claude or Calendar is unavailable.
 
