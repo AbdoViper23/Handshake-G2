@@ -14,7 +14,7 @@ An Even Realities G2 app for face-to-face conversations, built on Google Calenda
 
 - **Guided demo, no sign-in, hosted:** open <https://handshake-r9su.onrender.com/preview/>. It walks one conversation step by step with sample data, highlights the gesture to press, and every lens header says `DEMO`. The demo video walks the same flow. The server runs on Render's free tier: if it has been idle, the first load can take up to a minute while it wakes up.
 - **On G2 or in the simulator:** `handshake.ehpk` (attached to the GitHub release) is built against the hosted server (`https://handshake-r9su.onrender.com`). Tap on the pair screen to try the demo without an account. To build it yourself: `VITE_API_BASE_URL=https://handshake-r9su.onrender.com VITE_WS_URL=wss://handshake-r9su.onrender.com/v1/live pnpm run pack`.
-- **Your own Google account:** open <https://handshake-r9su.onrender.com/link>, sign in with Google, and enter the code shown on the lens. The OAuth app is in Google's Testing mode, so only accounts added as test users can sign in, and Google first shows a "Google hasn't verified this app" screen; choose Continue.
+- **Your own Google account:** open <https://handshake-r9su.onrender.com/link>, sign in with Google, and enter the code shown on the lens. Any Google account can sign in. Google has not verified the app yet (it asks for Gmail scopes, which need Google's review), so Google first shows a "Google hasn't verified this app" screen: choose Advanced, then Go to Handshake.
 - **Locally, no keys needed:** the three commands below, then <http://localhost:8787/preview/>.
 
 ```bash
@@ -112,7 +112,7 @@ npx evenhub-simulator http://localhost:5173     # tap = demo mode
 
 **c) On G2:** `pnpm run pack` builds `handshake.ehpk` (sideload), or `npx evenhub qr --url http://<lan-ip>:5173` with Developer Mode. Set `VITE_API_BASE_URL` to a server the phone can reach; the `app.json` network whitelist is generated from it.
 
-**d) With your own Google account:** copy `.env.example` to `.env`, fill in the Google OAuth client, `ANTHROPIC_API_KEY` and `DEEPGRAM_API_KEY` (`pnpm check:env` shows which are set, never the values), restart, open `http://localhost:8787/link`, sign in, and enter the code shown on the lens. The Google OAuth app is in Testing mode, so your account must be added as a test user.
+**d) With your own Google account:** copy `.env.example` to `.env`, fill in the Google OAuth client, `ANTHROPIC_API_KEY` and `DEEPGRAM_API_KEY` (`pnpm check:env` shows which are set, never the values), restart, open `http://localhost:8787/link`, sign in, and enter the code shown on the lens. With your own OAuth client in Testing mode, add your account as a test user (or publish the app to Production).
 
 **e) Free tier, no paid keys:** set `LLM_PROVIDER=openrouter` and `OPENROUTER_API_KEY` to run every AI call on an OpenRouter `:free` model instead of Claude. Pin one with `OPENROUTER_MODEL` (pick it from the live list, see [docs/HUMAN_TODO.md](docs/HUMAN_TODO.md)), or leave it empty and the server picks one at first use. The default is `LLM_PROVIDER=anthropic`. Free models have request caps: on a 429 the server pauses AI calls until the reset time instead of retrying, and the lens says `AI limit reached`.
 

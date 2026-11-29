@@ -52,7 +52,7 @@ Principles: the lens big and sharp (2x, nearest-neighbor), real Google Calendar 
 ## README structure (judge-facing, public)
 
 1. Title, the positioning line, then the hero GIF: the conflict card appearing mid-conversation and the zero-touch booking.
-2. Try it, right away: /preview (no sign-in, guided demo) and /link (real Google sign-in for test users; one line about Google's "unverified app" screen in Testing mode).
+2. Try it, right away: /preview (no sign-in, guided demo) and /link (real Google sign-in for any account; one line about Google's "unverified app" screen until Google reviews the Gmail scopes).
 3. Both sides confirm (the receipt), then verified from Gmail, then everything else below.
 4. Track: 04 AI Assistants & Work. Apps used: Google Calendar, Gmail, Drive, Claude (and Notion if shipped). STT: Deepgram (infrastructure).
 5. The problem (3 bullets) and who it is for.
